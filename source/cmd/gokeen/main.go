@@ -15,6 +15,7 @@ import (
 
 	"gokeen/assets"
 	"gokeen/engine/animations"
+	"gokeen/engine/audio"
 	"gokeen/engine/core"
 	maths "gokeen/engine/mathematics"
 	"gokeen/engine/physics"
@@ -62,6 +63,8 @@ type gameRuntime struct {
 	uiMouseX        float32
 	uiMouseY        float32
 	lastMenuMessage string
+	audio           *audio.Mixer
+	settings        gameSettings
 }
 
 type activeEnemy struct {
@@ -139,24 +142,35 @@ func run(cfg config, start levels.LevelID) error {
 	}
 	defer window.Destroy()
 	defer window.ReleaseMouse()
-	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	signals := make(chan os.Signal, 4)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
 	defer signal.Stop(signals)
 	renderer, err := vulkan.New(window, cfg.width, cfg.height)
 	if err != nil {
 		return err
 	}
 	defer renderer.Destroy()
+	settings := loadSettings()
+	renderer.SetPostSettings(settings.Exposure, settings.Bloom, settings.FXAA)
+	renderer.SetShadowsEnabled(settings.Shadows)
+	renderer.SetSSAOEnabled(settings.SSAO)
 
 	player := players.New(maths.Vec3{})
 	player.PogoEnabled = cfg.pogo
 	player.PogoDeployed = cfg.pogo
 	player.HasGun = true
 	player.Ammo = 50
+	var mixer *audio.Mixer
+	if dev, aerr := sdl2.OpenAudio(); aerr == nil {
+		mixer = audio.NewMixer(pack.Audio, dev)
+		mixer.SetVolumes(settings.MasterVolume, settings.SFXVolume, 0.85, settings.AmbienceVolume)
+		mixer.Start()
+		defer mixer.Close()
+	}
 	rt := &gameRuntime{
 		window: window, renderer: renderer, store: store, pack: pack, cfg: cfg,
 		keys: make(map[int]bool), mouse: make(map[int]bool),
-		clock: core.NewWallClock(), player: player, signals: signals,
+		clock: core.NewWallClock(), player: player, signals: signals, audio: mixer, settings: settings,
 	}
 	if cfg.menu {
 		return rt.runMenu()

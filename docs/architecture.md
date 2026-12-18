@@ -40,12 +40,18 @@ structure. This table is the quick reference for what actually exists.
 | Vulkan UI/2D rendering | Implemented (alpha-blended quads, bitmap font atlas) |
 | Vulkan sprite/skybox rendering | Not implemented |
 | Blinn-Phong + lightmap | Implemented |
-| HDR/post/shadows | Not implemented |
+| HDR/post/shadows | Implemented: RGBA16F HDR, ACES/FXAA/bloom, 3-cascade sun shadows, half-res SSAO + blur, actor blob fallback |
 | BVH/raycast/capsule | Implemented; capsule-vs-capsule separation and grid navigation added for sessions; step-up tuning partial |
 | Session simulation | Implemented: N human slots, teams, Yorp/Garg bots, hit-scan, respawn, score |
 | Practice arena | Implemented: first-party brush compiler, embedded level, first-person solo runtime |
 | LAN multiplayer | Implemented listen-server host + clients: discovery, TCP lobby, UDP input/snapshots; no prediction/interpolation yet |
-| UI pipeline and menus | Implemented: 2D alpha UI, bitmap font, main/host/join/lobby/pause/HUD |
+| UI pipeline and menus | Implemented: 2D alpha UI, bitmap font, main/host/join/lobby/options/pause/HUD |
+| Audio | Implemented: SDL queued device, procedural 35-clip pack, spatial software mixer |
+| Combat FX | Implemented: additive/alpha FX pipelines, particles, beams, blood, decals, per-instance flash |
+| Lighting/environment | Implemented: 32-light forward pass, emissive materials, point/spot lights, fog, procedural sky, zone textures |
+| HDR/bloom/post | Implemented: RGBA16F scene target, ACES composite, exposure, FXAA-style edge smoothing, half-res bloom |
+| Shadows/SSAO | Implemented: 2048²/1024²/512² 3-cascade sun shadows with PCF + blend, actor blob fallback, half-res depth SSAO + 3×3 blur |
+| Mouse/cursor lifecycle | Relative mode only (no SDL_ShowCursor(DISABLE)); release on ESC/quit/window close/SIGINT/SIGTERM/SIGHUP/SIGQUIT |
 | Text input bridge | Implemented (SDL_TEXTINPUT via `EventText`) |
 | Player controller (legacy) | Implemented |
 | Pogo | Implemented; governed by explicit per-level rule |
@@ -235,11 +241,10 @@ Planned but not implemented:
 
 - Validation layers/debug messenger.
 - Staging-buffer uploads and device-local vertex/index buffers.
-- Alpha-test, additive sprite, and skybox pipelines (an alpha-blended UI
-  pipeline exists).
+- Alpha-test and cubemap skybox pipelines (an alpha-blended UI pipeline and
+  procedural sky pass exist).
 - Multi-frame-in-flight synchronization.
-- HDR target, tone mapping, FXAA, bloom, SSAO.
-- Shadow maps and frustum culling.
+- Frustum culling, spatial batching, and per-cascade shadow caster culling.
 
 ### Pipelines
 

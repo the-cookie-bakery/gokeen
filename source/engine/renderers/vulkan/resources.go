@@ -12,6 +12,7 @@ import (
 	"image"
 	"image/draw"
 	"image/png"
+	"math"
 	"unsafe"
 
 	"gokeen/assets"
@@ -39,6 +40,7 @@ type gpuMaterial struct {
 	descriptorSet C.VkDescriptorSet
 	baseColor     [4]float32
 	parameters    [4]float32
+	emissive      [4]float32
 }
 
 type drawItem struct {
@@ -47,6 +49,7 @@ type drawItem struct {
 	model      maths.Mat4
 	indexStart uint32
 	indexCount uint32
+	flash      float32
 }
 
 type MeshInstance struct {
@@ -62,18 +65,59 @@ func (m *MeshInstance) SetTransform(model maths.Mat4) {
 	}
 }
 
+// SetFlash sets a per-instance hit flash amount in [0,1].
+func (m *MeshInstance) SetFlash(flash float32) {
+	if m == nil {
+		return
+	}
+	for i := range m.draws {
+		m.draws[i].flash = flash
+	}
+}
+
+const maxSceneLights = 32
+
+type gpuLight struct {
+	PosRadius      [4]float32 // xyz position, w radius
+	ColorIntensity [4]float32 // rgb color * intensity
+	DirType        [4]float32 // xyz spot direction, w 0=point 1=spot
+	Cone           [4]float32 // x cos(inner), y cos(outer)
+}
+
+// DynamicLight is a transient world light (muzzle flash, impacts, etc.).
+type DynamicLight struct {
+	Position  maths.Vec3
+	Color     [3]float32
+	Radius    float32
+	Intensity float32
+}
+
 type sceneUniforms struct {
 	ViewProjection maths.Mat4
 	CameraPosition [4]float32
 	LightDirection [4]float32
 	LightColor     [4]float32
 	AmbientColor   [4]float32
+	FogColor       [4]float32
+	FogParams      [4]float32 // x=start, y=end, w=enabled
+	SkyZenith      [4]float32
+	SkyHorizon     [4]float32
+	SkyGround      [4]float32
+	LightParams    [4]float32 // x=count
+	ShadowMatrices [shadowCascadeCount]maths.Mat4
+	ShadowParams   [4]float32 // x=enabled, y=texel size, z=bias, w=strength
+	ShadowSplits   [4]float32 // x=split0, y=split1, z=far, w=blend fraction
+	ShadowBiases   [4]float32
+	ShadowTexels   [4]float32 // per-cascade 1/size
+	CameraForward  [4]float32
+	Lights         [maxSceneLights]gpuLight
 }
 
 type pushConstants struct {
 	Model      maths.Mat4
 	BaseColor  [4]float32
 	Parameters [4]float32
+	Emissive   [4]float32
 }
 
 func (r *Renderer) createUniformBuffer() error {
@@ -97,7 +141,7 @@ func (r *Renderer) createPipeline() error {
 	defer C.free(frag)
 	var layout C.VkPipelineLayout
 	var pipeline C.VkPipeline
-	res := C.gk_vk_create_mesh_pipeline(r.device, r.renderPass, r.descriptorLayout, nil, 0,
+	res := C.gk_vk_create_mesh_pipeline(r.device, r.scenePass, r.descriptorLayout, nil, 0,
 		(*C.uint32_t)(vert), C.size_t(len(shaders.MeshVertex)),
 		(*C.uint32_t)(frag), C.size_t(len(shaders.MeshFragment)),
 		&layout, &pipeline)
@@ -116,7 +160,7 @@ func (r *Renderer) createSkinnedPipeline() error {
 	defer C.free(frag)
 	var layout C.VkPipelineLayout
 	var pipeline C.VkPipeline
-	res := C.gk_vk_create_mesh_pipeline(r.device, r.renderPass, r.descriptorLayout, r.boneLayout, 1,
+	res := C.gk_vk_create_mesh_pipeline(r.device, r.scenePass, r.descriptorLayout, r.boneLayout, 1,
 		(*C.uint32_t)(vert), C.size_t(len(shaders.SkinnedVertex)),
 		(*C.uint32_t)(frag), C.size_t(len(shaders.MeshFragment)),
 		&layout, &pipeline)
@@ -181,7 +225,7 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 			}
 			var material *gpuMaterial
 			if sub.Material == "" {
-				material = &gpuMaterial{baseColor: [4]float32{1, 1, 1, 1}, parameters: [4]float32{0, 16, 0, 0}}
+				material = &gpuMaterial{baseColor: [4]float32{1, 1, 1, 1}, parameters: [4]float32{0, 16, 0, 1}}
 			} else {
 				if !materialSet[sub.Material] {
 					mat, err := store.Material(sub.Material)
@@ -218,7 +262,8 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 			gm := r.materials[item.id]
 			gm.descriptorSet = sets[i]
 			gm.baseColor = item.mat.BaseColor
-			gm.parameters = [4]float32{0, item.mat.Shininess, 0, 0}
+			gm.parameters = [4]float32{0, item.mat.Shininess, 0, 1}
+			gm.emissive = [4]float32{item.mat.Emissive[0], item.mat.Emissive[1], item.mat.Emissive[2], 1}
 			base, lightmap, hasLightmap, err := r.materialTextures(store, item.mat)
 			if err != nil {
 				return err
@@ -229,21 +274,25 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 			if gm.parameters[1] < 1 {
 				gm.parameters[1] = 16
 			}
-			C.gk_vk_update_descriptors(r.device, gm.descriptorSet, r.uniformBuffer,
-				base.view, base.sampler, lightmap.view, lightmap.sampler)
+			sv, ss := r.shadowDescriptorViews()
+			C.gk_vk_update_descriptors_shadow(r.device, gm.descriptorSet, r.uniformBuffer,
+				base.view, base.sampler, lightmap.view, lightmap.sampler,
+				sv[0], ss[0], sv[1], ss[1], sv[2], ss[2])
 		}
 	}
 	// Draw items without a material still need a descriptor set. Use the first
 	// material if present; otherwise keep a default material with white textures.
 	if len(pending) == 0 {
-		fallback := &gpuMaterial{baseColor: [4]float32{1, 1, 1, 1}, parameters: [4]float32{0, 16, 0, 0}}
+		fallback := &gpuMaterial{baseColor: [4]float32{1, 1, 1, 1}, parameters: [4]float32{0, 16, 0, 1}}
 		sets := make([]C.VkDescriptorSet, 1)
 		if res := C.gk_vk_allocate_descriptor_sets(r.device, pool, r.descriptorLayout, 1, &sets[0]); res != 0 {
 			return fmt.Errorf("allocate fallback descriptor set: %d", res)
 		}
 		fallback.descriptorSet = sets[0]
-		C.gk_vk_update_descriptors(r.device, fallback.descriptorSet, r.uniformBuffer,
-			r.whiteTexture.view, r.whiteTexture.sampler, r.whiteTexture.view, r.whiteTexture.sampler)
+		sv, ss := r.shadowDescriptorViews()
+		C.gk_vk_update_descriptors_shadow(r.device, fallback.descriptorSet, r.uniformBuffer,
+			r.whiteTexture.view, r.whiteTexture.sampler, r.whiteTexture.view, r.whiteTexture.sampler,
+			sv[0], ss[0], sv[1], ss[1], sv[2], ss[2])
 		for i := range r.draws {
 			r.draws[i].material = fallback
 		}
@@ -265,6 +314,64 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 	}
 	a := level.Environment.Ambient
 	r.ambientColor = [4]float32{a[0], a[1], a[2], 1}
+	// Fog and sky colors. When a level has no fog, use a subtle deep-space
+	// horizon so the sky is still more interesting than a flat clear color.
+	fogCol := [3]float32{0.10, 0.11, 0.22}
+	r.fogParams = [4]float32{80, 400, 0, 0}
+	if level.Environment.Fog != nil {
+		f := level.Environment.Fog
+		fogCol = [3]float32{f.Color[0], f.Color[1], f.Color[2]}
+		r.fogParams = [4]float32{f.Start, f.End, 0, 1}
+	}
+	r.fogColor = [4]float32{fogCol[0], fogCol[1], fogCol[2], 1}
+	r.skyHorizon = [4]float32{fogCol[0]*0.85 + 0.03, fogCol[1]*0.85 + 0.035, fogCol[2]*0.85 + 0.07, 1}
+	r.skyGround = [4]float32{fogCol[0] * 0.35, fogCol[1] * 0.35, fogCol[2] * 0.4, 1}
+	r.skyZenith = [4]float32{fogCol[0]*0.22 + 0.015, fogCol[1]*0.24 + 0.022, fogCol[2]*0.4 + 0.065, 1}
+	r.levelLights = r.levelLights[:0]
+	for _, spec := range level.Lights {
+		var l gpuLight
+		pos := spec.Transform.Position.Vector()
+		dir := spec.Transform.Rotation.Quaternion().Rotate(maths.V3(0, 0, -1))
+		if dir.LengthSquared() < 1e-6 {
+			dir = maths.V3(0, -1, 0)
+		}
+		dir = dir.Normalize()
+		col := spec.Color
+		intensity := spec.Intensity
+		radius := spec.Range
+		if radius <= 0 {
+			radius = 18
+		}
+		switch spec.Type {
+		case levels.LightPoint:
+			l = gpuLight{
+				PosRadius:      [4]float32{pos.X, pos.Y, pos.Z, radius},
+				ColorIntensity: [4]float32{col[0] * intensity, col[1] * intensity, col[2] * intensity, 1},
+				DirType:        [4]float32{0, 0, 0, 0},
+			}
+		case levels.LightSpot:
+			inner := float32(20) * maths.DegToRad
+			outer := float32(35) * maths.DegToRad
+			if spec.InnerCone > 0 {
+				inner = spec.InnerCone * maths.DegToRad
+			}
+			if spec.OuterCone > 0 {
+				outer = spec.OuterCone * maths.DegToRad
+			}
+			l = gpuLight{
+				PosRadius:      [4]float32{pos.X, pos.Y, pos.Z, radius},
+				ColorIntensity: [4]float32{col[0] * intensity, col[1] * intensity, col[2] * intensity, 1},
+				DirType:        [4]float32{dir.X, dir.Y, dir.Z, 1},
+				Cone:           [4]float32{float32(math.Cos(float64(inner))), float32(math.Cos(float64(outer))), 0, 0},
+			}
+		default:
+			continue
+		}
+		if len(r.levelLights) < maxSceneLights {
+			r.levelLights = append(r.levelLights, l)
+		}
+	}
+	r.dynamicLights = nil
 	return nil
 }
 
@@ -307,14 +414,16 @@ func (r *Renderer) ensureDefaultMaterial(store *assets.Store) (*gpuMaterial, err
 	if mat, ok := r.materials[""]; ok && mat.descriptorSet != nil {
 		return mat, nil
 	}
-	fallback := &gpuMaterial{baseColor: [4]float32{1, 1, 1, 1}, parameters: [4]float32{0, 16, 0, 0}}
+	fallback := &gpuMaterial{baseColor: [4]float32{1, 1, 1, 1}, parameters: [4]float32{0, 16, 0, 1}}
 	sets := make([]C.VkDescriptorSet, 1)
 	if res := C.gk_vk_allocate_descriptor_sets(r.device, r.descriptorPool, r.descriptorLayout, 1, &sets[0]); res != 0 {
 		return nil, fmt.Errorf("allocate fallback descriptor set: %d", int(res))
 	}
 	fallback.descriptorSet = sets[0]
-	C.gk_vk_update_descriptors(r.device, fallback.descriptorSet, r.uniformBuffer,
-		r.whiteTexture.view, r.whiteTexture.sampler, r.whiteTexture.view, r.whiteTexture.sampler)
+	sv, ss := r.shadowDescriptorViews()
+	C.gk_vk_update_descriptors_shadow(r.device, fallback.descriptorSet, r.uniformBuffer,
+		r.whiteTexture.view, r.whiteTexture.sampler, r.whiteTexture.view, r.whiteTexture.sampler,
+		sv[0], ss[0], sv[1], ss[1], sv[2], ss[2])
 	r.materials[""] = fallback
 	return fallback, nil
 }
@@ -343,8 +452,10 @@ func (r *Renderer) ensureMaterial(store *assets.Store, id assets.MaterialID) (*g
 		return nil, fmt.Errorf("allocate descriptor set for %q: %d", id, int(res))
 	}
 	gm.descriptorSet = sets[0]
-	C.gk_vk_update_descriptors(r.device, gm.descriptorSet, r.uniformBuffer,
-		base.view, base.sampler, lightmap.view, lightmap.sampler)
+	sv, ss := r.shadowDescriptorViews()
+	C.gk_vk_update_descriptors_shadow(r.device, gm.descriptorSet, r.uniformBuffer,
+		base.view, base.sampler, lightmap.view, lightmap.sampler,
+		sv[0], ss[0], sv[1], ss[1], sv[2], ss[2])
 	r.materials[id] = gm
 	return gm, nil
 }

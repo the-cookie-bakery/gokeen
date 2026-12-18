@@ -423,7 +423,40 @@ Rule of thumb:
 - Host pause currently stops the authoritative simulation for everyone. Do
   not describe the pause overlay as local-only for a host.
 
-## 10. High-Risk Areas for Future Work
+## 10. Audio, FX, and Lighting
+
+- SDL audio is opened with an exact 48 kHz signed-16 stereo format and
+  `SDL_QueueAudio`. The mixer goroutine must keep ~50 ms buffered; the audio
+  device may be unavailable on headless machines and must never block startup.
+- Synthesized clips need short edge fades; otherwise every shot/voice starts
+  and ends with an audible click. The generator normalizes each clip and then
+  applies fades.
+- Spatial panning uses the listener's horizontal forward/right basis, not the
+  camera's pitched forward vector, so looking up/down does not move sounds
+  between ears.
+- Ambient monster vocals are rate-limited authoritative session events, not
+  client-local random timers, so solo, host, and LAN clients stay consistent.
+- FX pipelines render after skinned meshes with depth test on and depth write
+  off: alpha decals/blood and additive beams/flashes both respect geometry.
+  The atlas uses 0.5 texel insets to avoid bilinear bleed into neighbouring
+  cells.
+- Blood decals need a surface normal and a raycast onto the collision mesh.
+  `EventShot` now carries the world-hit normal; death splats use downward rays
+  near the death position and are capped/faded by the decal ring buffer.
+- The 32-light scene UBO adds 2048 bytes; vertex shaders may keep declaring
+  only the leading fields because the descriptor range is `VK_WHOLE_SIZE`, but
+  fragment shaders using lights must match the Go struct layout exactly.
+- Mesh/skinned push constants grew to 112 bytes (added `emissive`). Any new
+  pipeline using the mesh layout must update C `push.size` and the GLSL block
+  together.
+- The arena collision mesh and visual mesh are now built separately so lamp
+  fixtures and skyline towers can be visual-only. Never add playable-height
+  decorative geometry without collision.
+- Emissive materials add color directly in the fragment shader; values above
+  1.0 are currently clamped by the sRGB swapchain. True bloom waits on the HDR
+  offscreen target.
+
+## 11. High-Risk Areas for Future Work
 
 1. Changing quaternion conversion without re-checking walk animation and
    attachment points.
@@ -438,3 +471,22 @@ Rule of thumb:
    walkable surfaces.
 7. Adding more Vulkan pipelines without depth, alpha, and pipeline-layout
    consistency checks.
+
+## Shadow orthographic projection handedness
+
+`OrthographicRH` must map right-handed view-space `-Z` depths to Vulkan NDC
+`[0, 1]` by negating both the Z scale and the Y axis (matching
+`PerspectiveRH`'s Y flip). A right-handed ortho built like an OpenGL/LH matrix
+produced negative NDC depths in the shadow pass, clipping all shadow casters
+and silently disabling sun shadows. Keep an explicit unit test for near/far
+depth range and Y flip.
+
+## Cascaded shadow map details
+
+Use separate cascade depth images/samplers rather than one shared sampler when
+cascades have different resolutions (2048/1024/512). Pass per-cascade texel
+sizes and biases in the scene UBO, blend adjacent cascades over a narrow band
+around split depths, and snap each cascade's light-space bounds to texel
+increments to reduce shimmer. Keep actor blob shadows as a fallback outside
+cascade coverage or when shadows are disabled; avoid clearing the per-frame
+blob list in paused render paths so paused frames keep their grounding.

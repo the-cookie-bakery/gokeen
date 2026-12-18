@@ -89,6 +89,10 @@ func (s *Session) gargCommand(a *Actor, target *Actor, targetYaw, distHoriz, dy,
 			a.Charge = ChargeDashing
 			a.ChargeTimer = GargChargeTime
 			a.ChargeHit = false
+			s.events = append(s.events, Event{
+				Tick: s.tick, Type: EventChargeDash, Actor: a.ID, Target: target.ID,
+				Team: a.Team, Direction: a.ChargeDir, Point: a.Position,
+			})
 		}
 		return Command{Yaw: a.Yaw}
 	case ChargeDashing:
@@ -247,6 +251,10 @@ func (s *Session) resolveAlienAttacks() {
 					dx, dz := t.Position.X-a.Position.X, t.Position.Z-a.Position.Z
 					reach := p.Radius + profiles[t.Kind].Radius + 0.45
 					if dx*dx+dz*dz <= reach*reach {
+						s.events = append(s.events, Event{
+							Tick: s.tick, Type: EventChargeImpact, Actor: a.ID, Target: t.ID,
+							Team: a.Team, Point: t.Center(),
+						})
 						s.applyDamage(t, a, GargChargeDamage, false, t.Center())
 						a.ChargeHit = true
 						s.endCharge(a)
@@ -268,15 +276,22 @@ func (s *Session) resolveAlienAttacks() {
 		}
 		dx, dz := target.Position.X-a.Position.X, target.Position.Z-a.Position.Z
 		dist := float32(math.Sqrt(float64(dx*dx + dz*dz)))
-		reach := p.Radius + profiles[target.Kind].Radius
 		switch a.Kind {
 		case KindYorp:
-			if dist <= YorpAttackRange && dist <= reach+YorpAttackRange {
+			if dist <= YorpAttackRange {
+				s.events = append(s.events, Event{
+					Tick: s.tick, Type: EventYorpAttack, Actor: a.ID, Target: target.ID,
+					Team: a.Team, Point: target.Center(),
+				})
 				s.applyDamage(target, a, YorpAttackDamage, false, target.Center())
 				a.AttackCooldown = YorpAttackDelay
 			}
 		case KindGarg:
 			if dist <= GargBiteRange {
+				s.events = append(s.events, Event{
+					Tick: s.tick, Type: EventGargBite, Actor: a.ID, Target: target.ID,
+					Team: a.Team, Point: target.Center(),
+				})
 				s.applyDamage(target, a, GargBiteDamage, false, target.Center())
 				a.AttackCooldown = GargBiteDelay
 			}

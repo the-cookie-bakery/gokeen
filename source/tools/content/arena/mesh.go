@@ -193,22 +193,20 @@ func (b *meshBuilder) addRamp(slot Slot, min, max maths.Vec3, high HighSide) {
 
 // buildMeshes concatenates per-slot geometry into a single indexed mesh with
 // one submesh per material in deterministic order.
-func buildMeshes(b *meshBuilder, visualID, collisionID assets.MeshID) (assets.Mesh, assets.Mesh, error) {
+func buildMeshes(visualBuilder, collisionBuilder *meshBuilder, visualID, collisionID assets.MeshID) (assets.Mesh, assets.Mesh, error) {
 	order := MaterialOrder()
 	visual := assets.Mesh{ID: visualID, Name: "arena visual"}
 	collision := assets.Mesh{ID: collisionID, Name: "arena collision"}
 	for _, slot := range order {
-		g, ok := b.slots[slot]
+		g, ok := visualBuilder.slots[slot]
 		if !ok || len(g.indices) == 0 {
 			continue
 		}
 		base := uint32(len(visual.Vertices))
 		visual.Vertices = append(visual.Vertices, g.verts...)
-		collision.Vertices = append(collision.Vertices, g.verts...)
 		start := uint32(len(visual.Indices))
 		for _, idx := range g.indices {
 			visual.Indices = append(visual.Indices, idx+base)
-			collision.Indices = append(collision.Indices, idx+base)
 		}
 		visual.Submeshes = append(visual.Submeshes, assets.Submesh{
 			Material:   MaterialID(slot),
@@ -216,8 +214,19 @@ func buildMeshes(b *meshBuilder, visualID, collisionID assets.MeshID) (assets.Me
 			IndexCount: uint32(len(g.indices)),
 		})
 	}
+	for _, slot := range order {
+		g, ok := collisionBuilder.slots[slot]
+		if !ok || len(g.indices) == 0 {
+			continue
+		}
+		base := uint32(len(collision.Vertices))
+		collision.Vertices = append(collision.Vertices, g.verts...)
+		for _, idx := range g.indices {
+			collision.Indices = append(collision.Indices, idx+base)
+		}
+	}
 	visual.Bounds = meshBounds(visual.Vertices)
-	collision.Bounds = visual.Bounds
+	collision.Bounds = meshBounds(collision.Vertices)
 	return visual, collision, nil
 }
 

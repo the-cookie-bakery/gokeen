@@ -22,8 +22,23 @@ Status values in the `Verified` column:
 | A1-02 | Scene/menu shell and text input | Manual flow + build | partial | Main, solo, host setup, join, lobby, pause, errors, SDL text input; no options screen yet. |
 | A1-03 | LAN discovery, lobby/control channel, UDP gameplay | Protocol tests + two-process loopback smoke | partial | Host/client/multi-client works on loopback; real two-machine LAN test and in-game event feed pending. |
 | A1-04 | Client prediction, reconciliation, snapshot interpolation | Predictor parity + interpolation tests + two-process smoke | partial | Local Keen predicts with 120 Hz shared movement kernel and replays unacked inputs; remote actors interpolate 50 ms behind. No lag compensation for hitscan yet. |
-| A1-07 | LAN in-game event replication (shots, hits, charge warnings) | Protocol round-trip + snapshot test + manual firing | yes | Events are packed into snapshot datagrams (capped at 12); clients drive tracers, hit markers, reload/charge messages. |
+| A1-07 | LAN in-game event replication (shots, hits, charge warnings) | Protocol round-trip + snapshot test + manual firing | yes | Events packed into snapshot datagrams (capped at 12); clients drive tracers, hit markers, reload/charge messages. |
 | A1-08 | Dedicated server / join-in-progress / reconnect | Integration tests | no | Current sessions are lobby-join only and end when the host leaves. |
+| P1-01 | SDL audio bridge + Go spatial mixer | Mixer unit tests + dummy-device smoke | partial | Real hardware listening/tuning pass pending. |
+| P1-02 | Procedural sound pack (35 clips) and pack validation | sfx synth/source tests + assetcheck | yes | Weapons, Yorp/Garg voices, Keen, UI/lobby, ambience loop. |
+| P1-03 | Event-driven arena audio (solo/host/client) | Event mapping + dummy smoke | partial | Same listening/tuning caveat; replicated LAN events included. |
+| P2-01 | FX atlas + additive/alpha renderer pipelines | FX unit tests + visual smoke | yes | World-space billboards, beams, decals; depth-tested, depth-write off. |
+| P2-02 | Combat effects and blood splatter | FX lifecycle/cap tests + visual | yes | Tracers, muzzle/world impacts, blood hit/death, scorch/ichor decals, charge/respawn FX. |
+| P2-03 | Per-instance hit flash and emissive material shading | Shader compile + visual | yes | Push constants extended to 112 bytes. |
+| P3-01 | Multi-light forward shader + arena lights | Shader compile + visual | yes | 32-light UBO, point/spot, 25 static arena lights, FX pulse lights. |
+| P3-02 | Sky pass, distance fog, fog/environment config | Shader compile + visual | yes | Procedural twilight sky, fog colors/range for arena. |
+| P3-03 | Arena zone textures, emissive fixtures, skyline towers | Visual smoke + arena tests | yes | Five procedural textures; visual-only lamps and towers excluded from collision. |
+| P3-04 | Options screen (volume, gore, sensitivity) + persistence | Manual + settings helpers | yes | Saved to user config dir. |
+| P4-01 | HDR target + tone mapping/exposure + FXAA | Renderer smoke + visual | yes | RGBA16F scene pass, ACES composite, 5-tap FXAA-style smoothing; exposure/FXAA options live. |
+| P4-02 | Bloom (bright extract/blur/combine) | Visual + smoke | yes | Half-res bright pass + 9-tap H/V Gaussian blur + composite add; option toggle live. |
+| P4-03 | Directional shadow map | Visual + smoke | yes | Three cascades (2048²/1024²/512²) with static+skinned shadow pipelines, PCF 3×3 + blend, options toggle, blob fallback. |
+| P4-04 | SSAO | Visual + smoke | yes | Half-res depth-only 12-tap hemisphere SSAO + 3×3 Gaussian blur + composite multiply, options toggle; no G-buffer normals. |
+| P4-05 | Mouse capture/cursor lifecycle hardening | Signal smoke + manual | partial | Removed redundant SDL_ShowCursor(DISABLE); SIGINT/SIGTERM/SIGHUP/SIGQUIT cleanup; SIGKILL cannot be intercepted. |
 | A1-05 | Yorp skinned animation | Asset check + visual smoke | yes | `yorp_skinned` + `skel_yorp` clips walk/think/think2/conk/die; arena uses walk/think/conk/die. |
 | A1-06 | Bot movement tuning: ramp speed, local avoidance, tactical roles | Sim tests + playtest | partial | Paths and charges work; ramps slow horizontal motion. |
 
@@ -61,14 +76,14 @@ Status values in the `Verified` column:
 |---|---|---|---|---|
 | M3-02 | Full lightmap/material-layer validation | Visual comparison on Level 1/5 | partial | Base + lightmap path works; broader layer combinations unverified. |
 | M3-03 | Point/spot lights from JSON | Unit test light parsing + visual test | partial | Directional sun + ambient active; point/spot pending. |
-| M3-04 | HDR offscreen target | Renderer smoke test | no | Current rendering goes directly to the sRGB swapchain. |
-| M3-05 | Tone mapping/gamma composite | Shader compile + visual test | no | Depends on HDR target. |
+| M3-04 | HDR offscreen target | Renderer smoke test | yes | RGBA16F scene target feeding bloom/SSAO/composite. |
+| M3-05 | Tone mapping/gamma composite | Shader compile + visual test | yes | ACES composite with exposure, bloom, FXAA, SSAO multiply, vignette. |
 | M3-06 | Alpha-test/alpha-blend/additive pipelines | Visual test | no | Signs, glass, effects need these. |
-| M3-07 | FXAA or MSAA | Visual test | no | Not implemented. |
-| M3-08 | Skybox and fog | Visual test | no | Not implemented. |
-| M3-09 | Blob shadows | Visual test | no | No character grounding shadow yet. |
-| M3-10 | Directional shadow maps | Visual test + performance check | no | Not implemented. |
-| M3-11 | Optional SSAO/bloom | Visual test | no | Not implemented. |
+| M3-07 | FXAA or MSAA | Visual test | yes | 5-tap FXAA-style composite smoothing; option toggle. |
+| M3-08 | Skybox and fog | Visual test | yes | Procedural sky pass and distance fog. |
+| M3-09 | Blob shadows | Visual + FX unit test | yes | Surface-aligned actor contact shadows; stronger fallback outside sun cascades or when shadows disabled. |
+| M3-10 | Directional shadow maps | Visual + smoke | yes | Three cascades (2048²/1024²/512²) with 3×3 PCF and split blending; no per-cascade culling. |
+| M3-11 | Optional SSAO/bloom | Visual + smoke | yes | Half-res 12-tap depth SSAO + 3×3 blur, half-res bright/blur bloom; options toggles. |
 | M3-12 | Normal mapping support | Visual test | no | Tangents/normal maps not wired. |
 
 ## Player, Physics, Camera, Animation

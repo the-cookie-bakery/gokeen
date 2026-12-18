@@ -10,6 +10,7 @@ import (
 	"gokeen/assets"
 	"gokeen/levels"
 	"gokeen/tools/content/arena"
+	"gokeen/tools/content/sfx"
 	"gokeen/tools/legacy/gltf"
 	"gokeen/tools/legacy/importer"
 )
@@ -84,6 +85,9 @@ func run(game, packPath, levelDir, sourceDir, reportPath, backportPath string, f
 	conv.AddProceduralAssets()
 	if err := arena.AddToPack(conv.Pack()); err != nil {
 		return fmt.Errorf("build arena assets: %w", err)
+	}
+	if err := sfx.AddToPack(conv.Pack()); err != nil {
+		return fmt.Errorf("build sound effects: %w", err)
 	}
 	for _, job := range modelJobs {
 		fmt.Printf("importing model %s (%s)\n", job.meshID, job.legacy)
@@ -161,6 +165,10 @@ func run(game, packPath, levelDir, sourceDir, reportPath, backportPath string, f
 	if err := arena.WriteLevel(filepath.Join(levelDir, string(arena.LevelID)+".json"), levels.StoreResolver{Store: store}); err != nil {
 		return fmt.Errorf("write arena level: %w", err)
 	}
+	audioSources, err := sfx.WriteSources(filepath.Join(filepath.Dir(sourceDir), "audio"))
+	if err != nil {
+		return fmt.Errorf("write audio sources: %w", err)
+	}
 	packData, err := assets.WritePack(conv.Pack())
 	if err != nil {
 		return err
@@ -175,7 +183,7 @@ func run(game, packPath, levelDir, sourceDir, reportPath, backportPath string, f
 	if err := writeReport(reportPath, report); err != nil {
 		return err
 	}
-	if err := writeSourceManifest(filepath.Join(filepath.Dir(sourceDir), "manifest.json"), jobs, modelJobs); err != nil {
+	if err := writeSourceManifest(filepath.Join(filepath.Dir(sourceDir), "manifest.json"), jobs, modelJobs, audioSources); err != nil {
 		return err
 	}
 	if err := updateBackport(backportPath, jobs); err != nil {
@@ -202,8 +210,9 @@ func writeSourceManifest(path string, jobs []levelJob, models []struct {
 	legacy string
 	meshID string
 	prefix string
-}) error {
+}, extra []assets.SourceAsset) error {
 	manifest := assets.SourceManifest{FormatVersion: assets.SourceManifestVersion}
+	manifest.Assets = append(manifest.Assets, extra...)
 	manifest.Assets = append(manifest.Assets, assets.SourceAsset{
 		ID:     string(arena.VisualMesh),
 		Kind:   "mesh",

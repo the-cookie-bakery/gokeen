@@ -57,9 +57,11 @@ func TestInputAndSnapshotRoundTrip(t *testing.T) {
 	snap := session.Snapshot{
 		Tick: 123, Time: 4.5, Score: [3]int{0, 3, 2}, Winner: session.TeamKeen,
 		Events: []session.Event{
-			{Type: session.EventShot, Actor: 1, Slot: 0, Team: session.TeamKeen, Origin: maths.V3(1, 2, 3), Direction: maths.V3(0, 0, -1), Point: maths.V3(1, 2, -5)},
+			{Type: session.EventShot, Actor: 1, Slot: 0, Team: session.TeamKeen, Origin: maths.V3(1, 2, 3), Direction: maths.V3(0, 0, -1), Point: maths.V3(1, 2, -5), Normal: maths.V3(0, 0, 1)},
 			{Type: session.EventHit, Actor: 1, Target: 2, Slot: 0, Team: session.TeamKeen, Amount: 68, Headshot: true, Point: maths.V3(1, 2, -5)},
 			{Type: session.EventKill, Actor: 1, Target: 2, Slot: 0, Team: session.TeamKeen, Score: 3},
+			{Type: session.EventChargeDash, Actor: 9, Target: 1, Team: session.TeamAlien, Direction: maths.V3(1, 0, 0), Point: maths.V3(4, 0, 1)},
+			{Type: session.EventYorpVoice, Actor: 5, Team: session.TeamAlien, Amount: 2, Point: maths.V3(4, 0, 1)},
 		},
 		Actors: []session.Actor{
 			{ID: 1, Kind: session.KindKeen, Team: session.TeamKeen, Owner: 0, Alive: true, Health: 80, MaxHealth: 100,
@@ -79,12 +81,15 @@ func TestInputAndSnapshotRoundTrip(t *testing.T) {
 	if token != 99 || ack != 77 || decoded.Tick != snap.Tick || decoded.Score != snap.Score || decoded.Winner != snap.Winner || len(decoded.Actors) != 2 {
 		t.Fatalf("snapshot header mismatch: token=%d ack=%d %+v", token, ack, decoded)
 	}
-	if len(decoded.Events) != 3 {
+	if len(decoded.Events) != 5 {
 		t.Fatalf("events: %+v", decoded.Events)
 	}
 	ev0 := decoded.Events[0]
-	if ev0.Type != session.EventShot || ev0.Origin != maths.V3(1, 2, 3) || ev0.Direction != maths.V3(0, 0, -1) || ev0.Point != maths.V3(1, 2, -5) {
+	if ev0.Type != session.EventShot || ev0.Origin != maths.V3(1, 2, 3) || ev0.Direction != maths.V3(0, 0, -1) || ev0.Point != maths.V3(1, 2, -5) || ev0.Normal != maths.V3(0, 0, 1) {
 		t.Fatalf("shot event mismatch: %+v", ev0)
+	}
+	if decoded.Events[3].Type != session.EventChargeDash || decoded.Events[4].Type != session.EventYorpVoice {
+		t.Fatalf("new event types lost: %+v", decoded.Events[3:])
 	}
 	ev1 := decoded.Events[1]
 	if ev1.Type != session.EventHit || ev1.Target != 2 || ev1.Amount != 68 || !ev1.Headshot {

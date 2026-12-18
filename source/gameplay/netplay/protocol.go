@@ -186,17 +186,23 @@ func DecodeInput(data []byte) (token, seq uint32, cmd session.Command, err error
 }
 
 var eventTypeCodes = map[session.EventType]uint8{
-	session.EventShot:        1,
-	session.EventHit:         2,
-	session.EventKill:        3,
-	session.EventSpawn:       4,
-	session.EventRespawn:     5,
-	session.EventReloadStart: 6,
-	session.EventReloadDone:  7,
-	session.EventEmpty:       8,
-	session.EventChargeStart: 9,
-	session.EventChargeEnd:   10,
-	session.EventMatchWon:    11,
+	session.EventShot:         1,
+	session.EventHit:          2,
+	session.EventKill:         3,
+	session.EventSpawn:        4,
+	session.EventRespawn:      5,
+	session.EventReloadStart:  6,
+	session.EventReloadDone:   7,
+	session.EventEmpty:        8,
+	session.EventChargeStart:  9,
+	session.EventChargeEnd:    10,
+	session.EventMatchWon:     11,
+	session.EventChargeDash:   12,
+	session.EventChargeImpact: 13,
+	session.EventYorpVoice:    14,
+	session.EventGargVoice:    15,
+	session.EventYorpAttack:   16,
+	session.EventGargBite:     17,
 }
 
 var codeEventTypes = func() map[uint8]session.EventType {
@@ -322,6 +328,7 @@ func EncodeSnapshot(token, ackSeq uint32, snap session.Snapshot) ([]byte, error)
 				ev.Origin.X, ev.Origin.Y, ev.Origin.Z,
 				ev.Direction.X, ev.Direction.Y, ev.Direction.Z,
 				ev.Point.X, ev.Point.Y, ev.Point.Z,
+				ev.Normal.X, ev.Normal.Y, ev.Normal.Z,
 			} {
 				if err := write(v); err != nil {
 					return nil, err
@@ -482,7 +489,7 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 			continue
 		}
 		if code == eventTypeCodes[session.EventShot] {
-			var vals [9]float32
+			var vals [12]float32
 			for j := range vals {
 				if err := read(&vals[j]); err != nil {
 					return 0, 0, snap, err
@@ -491,6 +498,7 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 			ev.Origin = maths.V3(vals[0], vals[1], vals[2])
 			ev.Direction = maths.V3(vals[3], vals[4], vals[5])
 			ev.Point = maths.V3(vals[6], vals[7], vals[8])
+			ev.Normal = maths.V3(vals[9], vals[10], vals[11])
 		}
 		snap.Events = append(snap.Events, ev)
 	}

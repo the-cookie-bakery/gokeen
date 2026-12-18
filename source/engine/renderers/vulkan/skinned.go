@@ -41,6 +41,7 @@ type SkinnedInstance struct {
 	boneSet    C.VkDescriptorSet
 	submeshes  []skinnedSubmesh
 	model      maths.Mat4
+	flash      float32
 	pose       animations.Pose
 }
 
@@ -151,6 +152,13 @@ func (s *SkinnedInstance) SetHeadPitch(pitch float32) {
 
 func (s *SkinnedInstance) SetTransform(model maths.Mat4) {
 	s.model = model
+}
+
+// SetFlash sets a per-instance hit flash amount in [0,1].
+func (s *SkinnedInstance) SetFlash(flash float32) {
+	if s != nil {
+		s.flash = flash
+	}
 }
 
 func (s *SkinnedInstance) Update(dt float32) {

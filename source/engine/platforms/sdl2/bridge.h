@@ -33,3 +33,10 @@ void gk_set_title(SDL_Window *window, const char *title);
 void gk_show_cursor(int show);
 void gk_capture_mouse(SDL_Window *window);
 void gk_release_mouse(SDL_Window *window);
+
+int gk_audio_open(int sample_rate, int channels);
+void gk_audio_close(void);
+int gk_audio_queue(const uint8_t *data, int len);
+unsigned int gk_audio_queued(void);
+void gk_audio_clear(void);
+void gk_audio_pause(int pause);

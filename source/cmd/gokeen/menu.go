@@ -22,6 +22,7 @@ const (
 	screenHostSetup
 	screenJoin
 	screenLobby
+	screenOptions
 )
 
 type menuAction int
@@ -38,6 +39,7 @@ const (
 	actStartHostGame
 	actLeaveLobby
 	actStartClientGame
+	actOpenOptions
 )
 
 type discoveryResult struct {
@@ -68,10 +70,11 @@ type menuState struct {
 	discoverCancel context.CancelFunc
 	discovering    bool
 
-	host      *netplay.Host
-	client    *netplay.Client
-	lobbyHost bool
-	lobbySel  int
+	host       *netplay.Host
+	client     *netplay.Client
+	lobbyHost  bool
+	lobbySel   int
+	optionsSel int
 }
 
 func defaultPlayerName() string {
@@ -198,26 +201,37 @@ func (g *gameRuntime) runMenu() error {
 			return nil
 		}
 		w, h := float32(in.Width), float32(in.Height)
-		action := st.handleInput(in, w, h)
+		action := st.handleInput(in, w, h, g)
 		switch action {
 		case actQuit:
+			g.playUISound("sfx_ui_back", 0.45)
 			st.cleanup()
 			return nil
 		case actOpenHostSetup:
+			g.playUISound("sfx_ui_click", 0.5)
 			st.screen = screenHostSetup
 			st.hostActive = 0
 			st.status = ""
 		case actOpenJoin:
+			g.playUISound("sfx_ui_click", 0.5)
 			st.screen = screenJoin
 			st.joinActive = 1
 			st.status = ""
 			st.startDiscovery()
+		case actOpenOptions:
+			g.playUISound("sfx_ui_click", 0.5)
+			st.screen = screenOptions
+			st.optionsSel = 0
+			st.status = ""
 		case actRefreshLAN:
+			g.playUISound("sfx_ui_click", 0.45)
 			st.startDiscovery()
 		case actHostBegin:
 			if err := st.beginHost(); err != nil {
+				g.playUISound("sfx_ui_back", 0.4)
 				st.status = err.Error()
 			} else {
+				g.playUISound("sfx_lobby_join", 0.5)
 				st.screen = screenLobby
 				st.lobbyHost = true
 				st.lobbySel = 0
@@ -225,19 +239,23 @@ func (g *gameRuntime) runMenu() error {
 			}
 		case actJoinConnect:
 			if err := st.beginJoin(); err != nil {
+				g.playUISound("sfx_ui_back", 0.4)
 				st.status = err.Error()
 			} else {
+				g.playUISound("sfx_lobby_join", 0.5)
 				st.screen = screenLobby
 				st.lobbyHost = false
 				st.lobbySel = 0
 				st.status = ""
 			}
 		case actLeaveLobby:
+			g.playUISound("sfx_lobby_leave", 0.5)
 			st.resetToMain("", g)
 		case actStartHostGame:
 			if st.host == nil {
 				break
 			}
+			g.playUISound("sfx_ui_click", 0.5)
 			players, err := st.host.StartGame("arena")
 			if err != nil {
 				st.status = err.Error()
@@ -260,6 +278,7 @@ func (g *gameRuntime) runMenu() error {
 			st.resetToMain(msg, g)
 			continue
 		case actSolo:
+			g.playUISound("sfx_ui_click", 0.5)
 			next, quit, err := g.playArena("arena")
 			_ = next
 			if err != nil {
@@ -288,6 +307,8 @@ func (g *gameRuntime) runMenu() error {
 			st.drawJoin(&batch, w, h, in)
 		case screenLobby:
 			st.drawLobby(&batch, w, h, in)
+		case screenOptions:
+			st.drawOptions(&batch, w, h, in, g)
 		}
 		g.renderer.SetUI(batch.Vertices)
 		if err := g.renderer.Frame(); err != nil {
@@ -388,7 +409,7 @@ func (st *menuState) beginJoin() error {
 	return nil
 }
 
-func (st *menuState) handleInput(in uiInput, w, h float32) menuAction {
+func (st *menuState) handleInput(in uiInput, w, h float32, g *gameRuntime) menuAction {
 	switch st.screen {
 	case screenMain:
 		rects := mainButtonRects(w, h)
@@ -399,10 +420,10 @@ func (st *menuState) handleInput(in uiInput, w, h float32) menuAction {
 			}
 		}
 		if in.pressed(keyUp) {
-			st.mainSel = (st.mainSel + 3) % 4
+			st.mainSel = (st.mainSel + 4) % 5
 		}
 		if in.pressed(keyDown) {
-			st.mainSel = (st.mainSel + 1) % 4
+			st.mainSel = (st.mainSel + 1) % 5
 		}
 		if hover >= 0 && (in.MouseMoved || in.Clicked) {
 			st.mainSel = hover
@@ -427,6 +448,8 @@ func (st *menuState) handleInput(in uiInput, w, h float32) menuAction {
 		case 2:
 			return actOpenJoin
 		case 3:
+			return actOpenOptions
+		case 4:
 			return actQuit
 		}
 	case screenHostSetup:
@@ -435,6 +458,8 @@ func (st *menuState) handleInput(in uiInput, w, h float32) menuAction {
 		return st.handleJoin(in, w, h)
 	case screenLobby:
 		return st.handleLobby(in, w, h)
+	case screenOptions:
+		return st.handleOptions(in, w, h, g)
 	}
 	return actNone
 }
@@ -611,13 +636,186 @@ func (st *menuState) handleLobby(in uiInput, w, h float32) menuAction {
 	return actNone
 }
 
+const optionRowCount = 10
+
+func optionPanelRect(w, h float32) uiRect {
+	return uiRect{X: w*0.5 - 380, Y: h*0.5 - 350, W: 760, H: 700}
+}
+
+func optionRowY(w, h float32, index int) float32 {
+	return h*0.5 - 254 + float32(index)*44
+}
+
+func optionArrowRects(w, h float32, index int) (uiRect, uiRect) {
+	cx := w * 0.5
+	y := optionRowY(w, h, index) - 4
+	return uiRect{X: cx + 86, Y: y, W: 48, H: 38}, uiRect{X: cx + 274, Y: y, W: 48, H: 38}
+}
+
+func optionBackRect(w, h float32) uiRect {
+	return uiRect{X: w*0.5 - 110, Y: h*0.5 + 212, W: 220, H: 44}
+}
+
+func (st *menuState) adjustOption(index, dir int, g *gameRuntime) {
+	s := g.settings
+	switch index {
+	case 0:
+		s.MasterVolume = clamp01f(s.MasterVolume + float32(dir)*0.05)
+	case 1:
+		s.SFXVolume = clamp01f(s.SFXVolume + float32(dir)*0.05)
+	case 2:
+		s.AmbienceVolume = clamp01f(s.AmbienceVolume + float32(dir)*0.05)
+	case 3:
+		s.Gore = (s.Gore + dir + 3) % 3
+	case 4:
+		s.MouseSensitivity += float32(dir) * 0.1
+		if s.MouseSensitivity < 0.3 {
+			s.MouseSensitivity = 0.3
+		}
+		if s.MouseSensitivity > 2.5 {
+			s.MouseSensitivity = 2.5
+		}
+	case 5:
+		s.Exposure += float32(dir) * 0.05
+		if s.Exposure < 0.5 {
+			s.Exposure = 0.5
+		}
+		if s.Exposure > 2.5 {
+			s.Exposure = 2.5
+		}
+	case 6:
+		if dir != 0 {
+			s.Bloom = !s.Bloom
+		}
+	case 7:
+		if dir != 0 {
+			s.FXAA = !s.FXAA
+		}
+	case 8:
+		if dir != 0 {
+			s.Shadows = !s.Shadows
+		}
+	case 9:
+		if dir != 0 {
+			s.SSAO = !s.SSAO
+		}
+	}
+	g.applySettings(s)
+	g.playUISound("sfx_ui_click", 0.35)
+}
+
+func clamp01f(v float32) float32 {
+	if v < 0 {
+		return 0
+	}
+	if v > 1 {
+		return 1
+	}
+	return v
+}
+
+func (st *menuState) handleOptions(in uiInput, w, h float32, g *gameRuntime) menuAction {
+	if in.pressed(keyEscape) {
+		st.screen = screenMain
+		g.playUISound("sfx_ui_back", 0.4)
+		return actNone
+	}
+	if in.pressed(keyUp) {
+		st.optionsSel = (st.optionsSel + optionRowCount - 1) % optionRowCount
+	}
+	if in.pressed(keyDown) {
+		st.optionsSel = (st.optionsSel + 1) % optionRowCount
+	}
+	dir := 0
+	if in.pressed(keyLeft) || in.pressed(int('a')) {
+		dir = -1
+	}
+	if in.pressed(keyRight) || in.pressed(int('d')) {
+		dir = 1
+	}
+	back := optionBackRect(w, h)
+	if in.Clicked {
+		for i := 0; i < optionRowCount; i++ {
+			l, r := optionArrowRects(w, h, i)
+			if l.contains(in.ClickX, in.ClickY) {
+				st.optionsSel = i
+				dir = -1
+			} else if r.contains(in.ClickX, in.ClickY) {
+				st.optionsSel = i
+				dir = 1
+			}
+		}
+		if back.contains(in.ClickX, in.ClickY) {
+			st.screen = screenMain
+			g.playUISound("sfx_ui_back", 0.4)
+			return actNone
+		}
+	}
+	if dir != 0 {
+		st.adjustOption(st.optionsSel, dir, g)
+	}
+	return actNone
+}
+
+func (st *menuState) drawOptions(b *ui.Batch, w, h float32, in uiInput, g *gameRuntime) {
+	cx := w * 0.5
+	panel := optionPanelRect(w, h)
+	drawPanel(b, panel.X, panel.Y, panel.W, panel.H)
+	b.TextCentered(cx, panel.Y+24, 4, "OPTIONS", ui.ColorWhite)
+	b.TextCentered(cx, panel.Y+70, 1.6, "CHANGES APPLY IMMEDIATELY AND ARE SAVED FOR THE NEXT RUN", ui.ColorDim)
+	s := g.settings
+	goreNames := []string{"OFF", "REDUCED", "FULL"}
+	onOff := func(v bool) string {
+		if v {
+			return "ON"
+		}
+		return "OFF"
+	}
+	values := []string{
+		fmt.Sprintf("%d%%", int(s.MasterVolume*100+0.5)),
+		fmt.Sprintf("%d%%", int(s.SFXVolume*100+0.5)),
+		fmt.Sprintf("%d%%", int(s.AmbienceVolume*100+0.5)),
+		goreNames[s.Gore],
+		fmt.Sprintf("%.1fX", s.MouseSensitivity),
+		fmt.Sprintf("%.2f", s.Exposure),
+		onOff(s.Bloom),
+		onOff(s.FXAA),
+		onOff(s.Shadows),
+		onOff(s.SSAO),
+	}
+	labels := []string{
+		"MASTER VOLUME", "SFX VOLUME", "AMBIENCE VOLUME", "GORE / BLOOD EFFECTS",
+		"MOUSE SENSITIVITY", "EXPOSURE", "HDR BLOOM", "FXAA", "SUN SHADOWS", "SSAO",
+	}
+	for i := 0; i < optionRowCount; i++ {
+		y := optionRowY(w, h, i)
+		selected := i == st.optionsSel
+		if selected {
+			b.Rect(panel.X+28, y-6, panel.W-56, 44, ui.RGBA(0.12, 0.26, 0.30, 0.6))
+			b.Outline(panel.X+28, y-6, panel.W-56, 44, 1, ui.ColorLine)
+		}
+		labelColor := ui.ColorWhite
+		if selected {
+			labelColor = ui.ColorGold
+		}
+		b.Text(panel.X+48, y, 2.1, labels[i], labelColor)
+		l, r := optionArrowRects(w, h, i)
+		drawButton(b, l, "<", l.contains(in.MouseX, in.MouseY), 2.6)
+		drawButton(b, r, ">", r.contains(in.MouseX, in.MouseY), 2.6)
+		b.TextCentered(cx+204, y, 2.1, values[i], ui.ColorWhite)
+	}
+	back := optionBackRect(w, h)
+	drawButton(b, back, "BACK", back.contains(in.MouseX, in.MouseY), 2.5)
+	b.TextCentered(cx, panel.Y+panel.H-30, 1.5, "UP/DOWN SELECT   LEFT/RIGHT OR A/D ADJUST   ESC BACK", ui.ColorDim)
+}
+
 // ---- layouts -------------------------------------------------------------
 
-func mainButtonRects(w, h float32) [4]uiRect {
-	bw, bh, gap := float32(340), float32(52), float32(12)
+func mainButtonRects(w, h float32) [5]uiRect {
+	bw, bh, gap := float32(340), float32(48), float32(10)
 	x := w*0.5 - bw*0.5
-	y0 := h*0.5 - 90
-	var out [4]uiRect
+	y0 := h*0.5 - 108
+	var out [5]uiRect
 	for i := range out {
 		out[i] = uiRect{X: x, Y: y0 + float32(i)*(bh+gap), W: bw, H: bh}
 	}
@@ -698,7 +896,7 @@ func (st *menuState) drawMain(b *ui.Batch, w, h float32, in uiInput) {
 	b.TextCentered(cx, h*0.13, 8, "GOKEEN", ui.ColorWhite)
 	b.TextCentered(cx, h*0.13+84, 2, "PRACTICE ARENA  /  KEENS VS ALIENS  /  LAN SKIRMISH", ui.ColorLine)
 	rects := mainButtonRects(w, h)
-	labels := []string{"SOLO PRACTICE", "HOST LAN GAME", "JOIN LAN GAME", "QUIT"}
+	labels := []string{"SOLO PRACTICE", "HOST LAN GAME", "JOIN LAN GAME", "OPTIONS", "QUIT"}
 	for i, label := range labels {
 		hovered := i == st.mainSel || rects[i].contains(in.MouseX, in.MouseY)
 		scale := float32(3)

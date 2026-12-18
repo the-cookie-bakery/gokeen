@@ -111,6 +111,19 @@ func TestPerspectiveDepthRange(t *testing.T) {
 	}
 }
 
+func TestOrthographicRHRange(t *testing.T) {
+	m := OrthographicRH(-10, 10, -5, 5, 1, 51)
+	nearPoint := m.TransformPoint(V3(0, 0, -1))
+	farPoint := m.TransformPoint(V3(0, 0, -51))
+	if !close32(nearPoint.Z, 0) || !close32(farPoint.Z, 1) {
+		t.Fatalf("ortho depth: near=%v far=%v", nearPoint, farPoint)
+	}
+	above := m.TransformPoint(V3(0, 5, -1))
+	if !(above.Y < 0) {
+		t.Fatalf("expected Vulkan Y flip for ortho, got %v", above)
+	}
+}
+
 func TestLookAtRH(t *testing.T) {
 	view := LookAtRH(V3(0, 0, 5), V3(0, 0, 0), V3(0, 1, 0))
 	got := view.TransformPoint(V3(0, 0, 0))

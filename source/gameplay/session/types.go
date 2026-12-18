@@ -211,6 +211,7 @@ type Actor struct {
 	HitFlash        float32
 	RespawnTimer    float32
 	LastAttacker    ActorID
+	VoiceCooldown   float32
 
 	// Garg charge state.
 	Charge      ChargeState
@@ -271,17 +272,23 @@ func YawFromDirection(d maths.Vec3) float32 {
 type EventType string
 
 const (
-	EventShot        EventType = "shot"
-	EventHit         EventType = "hit"
-	EventKill        EventType = "kill"
-	EventSpawn       EventType = "spawn"
-	EventRespawn     EventType = "respawn"
-	EventReloadStart EventType = "reload_start"
-	EventReloadDone  EventType = "reload_done"
-	EventEmpty       EventType = "empty"
-	EventChargeStart EventType = "charge_start"
-	EventChargeEnd   EventType = "charge_end"
-	EventMatchWon    EventType = "match_won"
+	EventShot         EventType = "shot"
+	EventHit          EventType = "hit"
+	EventKill         EventType = "kill"
+	EventSpawn        EventType = "spawn"
+	EventRespawn      EventType = "respawn"
+	EventReloadStart  EventType = "reload_start"
+	EventReloadDone   EventType = "reload_done"
+	EventEmpty        EventType = "empty"
+	EventChargeStart  EventType = "charge_start"
+	EventChargeDash   EventType = "charge_dash"
+	EventChargeImpact EventType = "charge_impact"
+	EventChargeEnd    EventType = "charge_end"
+	EventYorpVoice    EventType = "yorp_voice"
+	EventGargVoice    EventType = "garg_voice"
+	EventYorpAttack   EventType = "yorp_attack"
+	EventGargBite     EventType = "garg_bite"
+	EventMatchWon     EventType = "match_won"
 )
 
 // Event describes something that happened during a tick. Clients use these for
@@ -299,6 +306,7 @@ type Event struct {
 	Origin    maths.Vec3
 	Direction maths.Vec3
 	Point     maths.Vec3
+	Normal    maths.Vec3
 }
 
 // Snapshot is a plain copy of the session state. It is not yet the wire

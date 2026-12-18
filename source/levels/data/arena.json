@@ -12,22 +12,31 @@
   },
   "environment": {
     "ambient": [
-      0.3,
-      0.32,
-      0.36
+      0.24,
+      0.25,
+      0.32
     ],
     "sun": {
       "direction": [
-        -0.45,
-        -1,
-        0.3
+        -0.5,
+        -0.62,
+        0.35
       ],
       "color": [
         1,
-        0.96,
-        0.88
+        0.88,
+        0.72
       ],
-      "intensity": 1.05
+      "intensity": 0.9
+    },
+    "fog": {
+      "color": [
+        0.12,
+        0.11,
+        0.24
+      ],
+      "start": 52,
+      "end": 155
     }
   },
   "rules": {
@@ -372,6 +381,582 @@
       "properties": {}
     }
   ],
-  "lights": [],
+  "lights": [
+    {
+      "id": "light_high_keen_l",
+      "type": "point",
+      "transform": {
+        "position": [
+          -31,
+          7,
+          -3.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        1,
+        0.72,
+        0.4
+      ],
+      "intensity": 2,
+      "range": 17
+    },
+    {
+      "id": "light_high_keen_r",
+      "type": "point",
+      "transform": {
+        "position": [
+          -31,
+          7,
+          3.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        1,
+        0.72,
+        0.4
+      ],
+      "intensity": 2,
+      "range": 17
+    },
+    {
+      "id": "light_high_alien_l",
+      "type": "point",
+      "transform": {
+        "position": [
+          31,
+          7,
+          -3.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        1,
+        0.56,
+        0.3
+      ],
+      "intensity": 2,
+      "range": 17
+    },
+    {
+      "id": "light_high_alien_r",
+      "type": "point",
+      "transform": {
+        "position": [
+          31,
+          7,
+          3.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        1,
+        0.56,
+        0.3
+      ],
+      "intensity": 2,
+      "range": 17
+    },
+    {
+      "id": "light_ramp_keen_-8",
+      "type": "point",
+      "transform": {
+        "position": [
+          -18.5,
+          2.7,
+          -7.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.35,
+        0.78,
+        1
+      ],
+      "intensity": 1.6,
+      "range": 13
+    },
+    {
+      "id": "light_ramp_alien_-8",
+      "type": "point",
+      "transform": {
+        "position": [
+          18.5,
+          2.7,
+          -7.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.78,
+        0.4,
+        1
+      ],
+      "intensity": 1.6,
+      "range": 13
+    },
+    {
+      "id": "light_ramp_keen_+8",
+      "type": "point",
+      "transform": {
+        "position": [
+          -18.5,
+          2.7,
+          7.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.35,
+        0.78,
+        1
+      ],
+      "intensity": 1.6,
+      "range": 13
+    },
+    {
+      "id": "light_ramp_alien_+8",
+      "type": "point",
+      "transform": {
+        "position": [
+          18.5,
+          2.7,
+          7.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.78,
+        0.4,
+        1
+      ],
+      "intensity": 1.6,
+      "range": 13
+    },
+    {
+      "id": "light_overlook_keen",
+      "type": "point",
+      "transform": {
+        "position": [
+          -21,
+          3,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.35,
+        0.78,
+        1
+      ],
+      "intensity": 1.5,
+      "range": 11
+    },
+    {
+      "id": "light_overlook_alien",
+      "type": "point",
+      "transform": {
+        "position": [
+          21,
+          3,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.78,
+        0.4,
+        1
+      ],
+      "intensity": 1.5,
+      "range": 11
+    },
+    {
+      "id": "light_center_0",
+      "type": "point",
+      "transform": {
+        "position": [
+          -4.5,
+          3.4,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.62,
+        0.35,
+        1
+      ],
+      "intensity": 1.4,
+      "range": 9.5
+    },
+    {
+      "id": "light_center_1",
+      "type": "point",
+      "transform": {
+        "position": [
+          0,
+          3.4,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.62,
+        0.35,
+        1
+      ],
+      "intensity": 1.4,
+      "range": 9.5
+    },
+    {
+      "id": "light_center_2",
+      "type": "point",
+      "transform": {
+        "position": [
+          4.5,
+          3.4,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.62,
+        0.35,
+        1
+      ],
+      "intensity": 1.4,
+      "range": 9.5
+    },
+    {
+      "id": "light_side_-14_0",
+      "type": "point",
+      "transform": {
+        "position": [
+          -12,
+          3.4,
+          -13.7
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.35,
+        0.78,
+        1
+      ],
+      "intensity": 1.3,
+      "range": 9.5
+    },
+    {
+      "id": "light_side_-14_1",
+      "type": "point",
+      "transform": {
+        "position": [
+          -4,
+          3.4,
+          -13.7
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.35,
+        0.78,
+        1
+      ],
+      "intensity": 1.3,
+      "range": 9.5
+    },
+    {
+      "id": "light_side_-14_2",
+      "type": "point",
+      "transform": {
+        "position": [
+          4,
+          3.4,
+          -13.7
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.78,
+        0.4,
+        1
+      ],
+      "intensity": 1.3,
+      "range": 9.5
+    },
+    {
+      "id": "light_side_-14_3",
+      "type": "point",
+      "transform": {
+        "position": [
+          12,
+          3.4,
+          -13.7
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.78,
+        0.4,
+        1
+      ],
+      "intensity": 1.3,
+      "range": 9.5
+    },
+    {
+      "id": "light_side_+14_0",
+      "type": "point",
+      "transform": {
+        "position": [
+          -12,
+          3.4,
+          13.7
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.35,
+        0.78,
+        1
+      ],
+      "intensity": 1.3,
+      "range": 9.5
+    },
+    {
+      "id": "light_side_+14_1",
+      "type": "point",
+      "transform": {
+        "position": [
+          -4,
+          3.4,
+          13.7
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.35,
+        0.78,
+        1
+      ],
+      "intensity": 1.3,
+      "range": 9.5
+    },
+    {
+      "id": "light_side_+14_2",
+      "type": "point",
+      "transform": {
+        "position": [
+          4,
+          3.4,
+          13.7
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.78,
+        0.4,
+        1
+      ],
+      "intensity": 1.3,
+      "range": 9.5
+    },
+    {
+      "id": "light_side_+14_3",
+      "type": "point",
+      "transform": {
+        "position": [
+          12,
+          3.4,
+          13.7
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.78,
+        0.4,
+        1
+      ],
+      "intensity": 1.3,
+      "range": 9.5
+    },
+    {
+      "id": "light_maze_0_0",
+      "type": "point",
+      "transform": {
+        "position": [
+          -6.5,
+          1.8,
+          -6.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.35,
+        0.78,
+        1
+      ],
+      "intensity": 1,
+      "range": 8
+    },
+    {
+      "id": "light_maze_0_1",
+      "type": "point",
+      "transform": {
+        "position": [
+          -6.5,
+          1.8,
+          6.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.35,
+        0.78,
+        1
+      ],
+      "intensity": 1,
+      "range": 8
+    },
+    {
+      "id": "light_maze_1_0",
+      "type": "point",
+      "transform": {
+        "position": [
+          6.5,
+          1.8,
+          -6.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.78,
+        0.4,
+        1
+      ],
+      "intensity": 1,
+      "range": 8
+    },
+    {
+      "id": "light_maze_1_1",
+      "type": "point",
+      "transform": {
+        "position": [
+          6.5,
+          1.8,
+          6.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "color": [
+        0.78,
+        0.4,
+        1
+      ],
+      "intensity": 1,
+      "range": 8
+    }
+  ],
   "triggers": []
 }

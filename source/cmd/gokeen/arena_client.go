@@ -8,6 +8,7 @@ import (
 
 	"gokeen/engine/animations"
 	core "gokeen/engine/core"
+	"gokeen/engine/fx"
 	maths "gokeen/engine/mathematics"
 	"gokeen/engine/platforms/sdl2"
 	"gokeen/engine/renderers/vulkan"
@@ -48,7 +49,6 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 	g.window.SetTitle("GoKeen Arena (LAN)")
 	g.window.ReleaseMouse()
 	g.window.CaptureMouse()
-	g.window.SetCursorVisible(false)
 	gunInst, err := g.renderer.AddMeshInstance(g.store, "item_gun")
 	if err != nil {
 		return "", false, fmt.Errorf("add viewmodel: %w", err)
@@ -136,6 +136,16 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 	hud := arenaHudState{}
 	spawnAngles := spawnPitchYaw(level)
 	hud.viewYaw = spawnAngles.yaw
+	kindLookup := func(id session.ActorID) session.ActorKind {
+		if a, ok := actorCopies[id]; ok {
+			return a.Kind
+		}
+		return 0
+	}
+	defer g.stopArenaAmbience()
+	g.startArenaAmbience()
+	g.updateAudioListener(level.Spawn.Position.Vector().Add(maths.V3(0, 2.75, 0)), session.AimDirection(hud.viewYaw, 0))
+	fxSys := fx.NewSystem(0xC0FFEE)
 	paused := false
 	pauseSelection := 0
 	wall := core.NewWallClock()
@@ -217,11 +227,18 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 		view := maths.LookAtRH(eye, eye.Add(aim), up)
 		proj := maths.PerspectiveRH(75*maths.DegToRad, float32(w)/float32(h), 0.05, 250)
 		g.renderer.SetCamera(proj.Mul(view), eye)
+		g.updateAudioListener(eye, aim)
+		right := aim.Cross(up).Normalize()
+		if right.LengthSquared() < 1e-6 {
+			right = maths.V3(1, 0, 0)
+		}
+		camUp := right.Cross(aim).Normalize()
+		if camUp.LengthSquared() < 1e-6 {
+			camUp = up
+		}
+		fxSys.Build(eye, right, camUp)
+		g.renderer.SetFX(fxSys.Additive, fxSys.Alpha)
 		if human != nil && human.Alive {
-			right := aim.Cross(up).Normalize()
-			if right.LengthSquared() < 1e-6 {
-				right = maths.V3(1, 0, 0)
-			}
 			recoil := hud.recoilTTL / 0.08
 			if recoil < 0 {
 				recoil = 0
@@ -269,6 +286,8 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 	}
 
 	refreshSnapshot := func(dt float32) error {
+		fxSys.Update(dt)
+		g.applyFXLights(fxSys)
 		// Decay visual prediction correction and message timers.
 		if dt > 0 {
 			if correctionOffset.LengthSquared() > 1e-6 {
@@ -347,6 +366,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 		}
 		wasAlive = human != nil && human.Alive
 
+		fxSys.ClearBlobShadows()
 		for _, id := range order {
 			v := visuals[id]
 			switch {
@@ -357,11 +377,19 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 			case v.keen != nil:
 				updateKeenVisual(v, keenScale, keenOffsetY, dt)
 			}
+			g.addActorBlobShadow(fxSys, world, v.actor)
 		}
 
 		// Replicated gameplay events drive tracers, hit markers, and alerts.
 		events := client.TakeEvents()
 		handleArenaEvents(events, &hud, tracers, human)
+		var humanID session.ActorID
+		if human != nil {
+			humanID = human.ID
+			g.updateAudioListener(human.Eye(), session.AimDirection(hud.viewYaw, hud.viewPitch))
+		}
+		g.handleArenaAudioEvents(events, humanID, localIndex, kindLookup)
+		g.handleArenaFX(fxSys, world, events, humanID, kindLookup)
 		for i := range tracers {
 			if tracers[i].ttl <= 0 {
 				continue
@@ -432,7 +460,6 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 			if in.pressed(keyEscape) || (activate && pauseSelection == 0) {
 				paused = false
 				g.window.CaptureMouse()
-				g.window.SetCursorVisible(false)
 				g.keys = make(map[int]bool)
 				g.mouse = make(map[int]bool)
 				wall = core.NewWallClock()
@@ -483,8 +510,8 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 			case sdl2.EventMouseButton:
 				g.mouse[event.Button] = event.Action != 0
 			case sdl2.EventMouseMove:
-				hud.viewYaw += float32(event.MouseDX) * 0.0022
-				hud.viewPitch -= float32(event.MouseDY) * 0.0022
+				hud.viewYaw += float32(event.MouseDX) * 0.0022 * g.settings.MouseSensitivity
+				hud.viewPitch -= float32(event.MouseDY) * 0.0022 * g.settings.MouseSensitivity
 				hud.viewPitch = clamp(hud.viewPitch, -1.45, 1.45)
 			case sdl2.EventResize:
 				if event.Width > 0 && event.Height > 0 {

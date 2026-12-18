@@ -16,3 +16,42 @@ var UIVertex []byte
 
 //go:embed generated/ui.frag.spv
 var UIFragment []byte
+
+//go:embed generated/fx.vert.spv
+var FXVertex []byte
+
+//go:embed generated/fx.frag.spv
+var FXFragment []byte
+
+//go:embed generated/sky.vert.spv
+var SkyVertex []byte
+
+//go:embed generated/sky.frag.spv
+var SkyFragment []byte
+
+//go:embed generated/post.vert.spv
+var PostVertex []byte
+
+//go:embed generated/bright.frag.spv
+var BrightFragment []byte
+
+//go:embed generated/blur.frag.spv
+var BlurFragment []byte
+
+//go:embed generated/composite.frag.spv
+var CompositeFragment []byte
+
+//go:embed generated/shadow.vert.spv
+var ShadowVertex []byte
+
+//go:embed generated/shadow_skinned.vert.spv
+var ShadowSkinnedVertex []byte
+
+//go:embed generated/shadow.frag.spv
+var ShadowFragment []byte
+
+//go:embed generated/ssao.frag.spv
+var SSAOFragment []byte
+
+//go:embed generated/ssao_blur.frag.spv
+var SSAOBlurFragment []byte

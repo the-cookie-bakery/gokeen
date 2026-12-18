@@ -20,15 +20,23 @@ GoKeen is now a runnable Linux prototype with:
   and a 2D HUD/crosshair/hit markers.
 - A 2D UI pipeline (alpha-blended quads, procedural bitmap font) with a main
   menu, Solo Practice, Host LAN Game setup, Join LAN Game with LAN discovery,
-  lobby, pause overlay, and HUD.
+  lobby, options, pause overlay, and HUD.
 - A LAN listen-server implementation: TCP lobby/control channel, UDP input and
   snapshot transport, host discovery beacons, and multi-human Keen clients
   rendered on every peer.
-- Skinned walk/jump/shoot animation for Keen and skinned Garg clips.
+- A procedural audio pack and spatial software mixer covering weapons, alien
+  voices/attacks/deaths, player feedback, UI/lobby cues, and arena ambience.
+- Event-driven combat FX: additive beams/muzzle flashes/sparks/rings, blood
+  splatter, surface scorch/ichor decals, and gore intensity settings.
+- A lighting and environment pass: 32-light forward shading, 25 arena lights,
+  emissive lamps/strips, procedural sky, distance fog, textured arena zones,
+  and skyline towers.
+- Skinned Yorp and Garg idle/walk/hit/death animation, plus Keen's
+  walk/jump/shoot/death clips.
 - Pickups, player state, exit triggers, and legacy level transitions.
 
-It is not yet a complete game. The menu/UI pipeline, LAN networking, audio,
-full HUD art, and the legacy levels' gameplay loops are still pending.
+It is not yet a complete game. Full HUD art, final audio listening tuning on
+real hardware, and the legacy levels' gameplay loops are still pending.
 
 ## Build and Run
 
@@ -106,14 +114,15 @@ Current pack:
 
 - 25 meshes (including the generated arena visual/collision meshes and
   skinned Yorp)
-- 131 materials
-- 37 textures
+- 134 materials
+- 41 textures (including five generated arena zone textures)
 - 4 skeletons (Keen 26 bones, legacy death 6 bones, Garg 18 bones, Yorp 13
   bones)
+- 35 synthesized audio clips
 - 16 animation clips (Keen `walk`/`jump`/`shoot`/`pogo`/`die`, legacy `death`,
   Garg `think`/`walk`/`run`/`die`/`dead`, Yorp
   `walk`/`think`/`think2`/`conk`/`die`)
-- approximately 6.2 MiB
+- approximately 8.4 MiB
 
 ### Rendering
 
@@ -133,12 +142,10 @@ Current pack:
 
 Not implemented in the renderer yet:
 
-- Alpha-test, additive, sprite, and skybox pipelines.
-- HDR target, tone mapping, FXAA, bloom, SSAO.
-- Shadow maps.
-- Point/spot lights.
+- Alpha-test and cubemap skybox pipelines (procedural sky and additive/alpha FX exist).
 - Validation layers.
 - Frustum culling and spatial batching.
+- Per-cascade caster culling and shadow-map profiling.
 
 ### Physics and player
 
@@ -357,8 +364,130 @@ local X11 display. There is no automated pixel test yet.
   Y scale.
 - `K` triggers death, the death pose holds for 1.2s, then Keen respawns.
 
+## Audio, Effects, and Lighting
+
+### Audio
+
+- `engine/platforms/sdl2` exposes a queued 48 kHz signed 16-bit stereo audio
+  device (`SDL_OpenAudioDevice` + `SDL_QueueAudio`). Missing/failed devices
+  disable sound cleanly without aborting startup.
+- `tools/content/sfx` deterministically synthesizes 35 mono clips: pulse rifle
+  fire/world impact/flesh impact/headshot/dry fire/reload, Yorp idle variants/
+  alert/attack/hurt/die, Garg idle/alert/windup/charge/bite/hurt/die, Keen
+  hurt/die/respawn/spawn, hit marker, UI hover/click/back, lobby join/leave,
+  match win/lose, and an 8-second seamless arena ambience loop.
+- Generated WAV sources are written under `assets/sources/audio/`; pack
+  validation checks channels, sample rate, alignment, and length limits.
+- `engine/audio` mixes voices in float internally with master/SFX/UI/ambience
+  buses, 32-voice cap with priority stealing, tag coalescing/min intervals,
+  subtractive spatial attenuation and stereo panning relative to the listener,
+  per-sound pitch variation, and soft clipping. A goroutine keeps roughly
+  50 ms queued in SDL.
+- Arena audio maps authoritative events to sounds (including replicated LAN
+  events), uses dry/full-volume sound for the local player, attenuates and pans
+  remote/alien sounds, and starts/stops the ambience loop per match.
+
+### Combat FX
+
+- `engine/fx` is a CPU particle/decal/beam/light system with a procedural
+  256x256 sprite atlas (glow, spark, ring, smoke, dust, droplet, four splat
+  masks, scorch, muzzle star, beam, flash, mist, gib).
+- The Vulkan renderer has depth-tested, depth-write-disabled alpha and additive
+  FX pipelines with a dynamic vertex buffer, rendered after skinned meshes and
+  before UI.
+- Events now drive:
+  - additive tracer beams, muzzle flashes, and transient muzzle/impact lights;
+  - wall impact sparks, flash, smoke, and surface-aligned scorch decals;
+  - Yorp lime and Garg ember blood droplets, mist, gibs, and floor splats on
+    death (raycast onto the collision mesh);
+  - Garg charge rings/dust and impact flashes, melee bite flashes, and
+    respawn/spawn rings.
+- Per-instance hit flash is supported through the mesh/skinned draw parameters.
+- Gore setting in Options: `Off` replaces blood with non-gory impact flashes,
+  `Reduced` halves particle/mist/decal counts, `Full` uses all effects.
+
+### HDR, post-processing, and bloom
+
+- Scene rendering uses an offscreen `VK_FORMAT_R16G16B16A16_SFLOAT` color
+  target plus a depth attachment; pipeline creation now targets separate
+  scene, post-process, and final swapchain render passes.
+- Bloom runs at half resolution: bright-pass extraction -> horizontal 9-tap
+  Gaussian blur -> vertical 9-tap Gaussian blur, combined during composite.
+- Composite shader applies optional 5-tap FXAA-style edge smoothing, bloom
+  add, exposure, ACES filmic tone mapping, and vignette before writing to the
+  sRGB swapchain. UI is drawn afterward as a crisp final overlay.
+- Renderer post settings (`Exposure`, `Bloom`, `FXAA`) are persisted in
+  Options and applied live; resize recreates scene/bloom/SSAO targets,
+  framebuffers, descriptor sets, and post pipelines as needed.
+- Post-process resources are released before render passes/device during
+  shutdown.
+
+### Shadows and ambient occlusion
+
+- Directional sunlight renders into three camera-fitted cascades (practical
+  split, 140 m maximum distance): 2048² near, 1024² mid, and 512² far depth
+  maps. Each cascade uses texel-snapped orthographic bounds and a depth-only
+  pass drawing static geometry, mesh instances, and skinned characters with
+  dedicated static/skinned shadow pipelines. The main fragment shader selects
+  the cascade by view depth, blends adjacent cascades near splits, and applies
+  a 3×3 PCF comparison with per-cascade depth bias and normal offset. Sun
+  direct/specular terms are shadowed; ambient and local point lights remain
+  unshadowed.
+- Actors also emit soft surface-aligned blob shadows. They are subtle when the
+  actor is inside an active sun cascade and become the stronger grounding
+  fallback when shadows are disabled or the actor is beyond cascade coverage.
+- SSAO runs at half resolution after the scene pass: it reconstructs world
+  positions from the sampled scene depth using the inverse view-projection
+  matrix, derives a geometric normal from screen-space derivatives, samples a
+  rotated 12-point hemisphere kernel, writes AO to a half-res target, then
+  applies a 3×3 Gaussian blur pass to remove sampling noise. Composite
+  multiplies the scene by the upsampled blurred AO.
+- Options expose `SUN SHADOWS` and `SSAO` toggles, applied live and persisted.
+- Scene depth images are created with sampled usage and transition to
+  `DEPTH_STENCIL_READ_ONLY_OPTIMAL` after the scene pass for SSAO sampling.
+- Mouse capture no longer calls `SDL_ShowCursor(SDL_DISABLE)` in gameplay
+  loops; relative mouse mode hides the pointer and ReleaseMouse restores the
+  arrow. Signal handling covers SIGINT, SIGTERM, SIGHUP, and SIGQUIT, and
+  ESC/quit/window-close paths release the mouse. SIGKILL cannot be caught, but
+  the SDL window teardown/X connection close releases the grab; a root-cursor
+  restoration helper was used once to recover the local X cursor after a
+  forcibly killed test process.
+
+### Lighting and environment
+
+- The scene uniform block carries up to 32 lights (point and spot), fog,
+  sky palette, and per-material emissive terms. Mesh/skinned fragment shading
+  evaluates the directional sun plus all active lights, applies material
+  emissive, per-instance hit flash, and distance fog.
+- Level point/spot lights are uploaded from `level.Lights`; the arena has 25
+  static lights (high-ground floodlights, cyan Keen-side ramps/overlooks,
+  violet alien-side ramps/overlooks, central tunnel, side tunnels, maze cover
+  markers). FX pulse lights fill remaining slots each frame.
+- Arena materials use five procedural textures (grid, panel seams/rivets,
+  hazard stripes, ribbed tunnel metal, plain metal), and emissive warm/cool/
+  violet lamp fixtures are visual-only geometry outside the collision mesh.
+- The arena environment now has a low warm sun, cooler ambient, violet-blue
+  distance fog, and six visual-only skyline towers with emissive bands/spires.
+- A procedural fullscreen sky pass draws a twilight gradient, sun glow, stars,
+  and a soft nebula band before world geometry.
+- Options screen persists volume/gore/sensitivity/exposure/bloom/FXAA
+  settings to `$XDG_CONFIG_HOME/gokeen/settings.json`.
+
 ## Known Limitations
 
+- World geometry now renders into an RGBA16F HDR offscreen target and composites
+  to the sRGB swapchain with ACES tone mapping, exposure, 5-tap FXAA-style edge
+  smoothing, vignette, and half-resolution bright-extract/blur bloom.
+- Shadow cascades cover 140 m; the far cascade is 512² and all casters are
+  submitted to every cascade (no per-cascade culling yet). Cascade bounds are
+  texel-snapped, not fully stabilized against rotation.
+- SSAO is a half-resolution, depth-only 12-tap effect with a 3×3 Gaussian blur
+  (no G-buffer normals) tuned for the arena; it is subtle by design.
+- Options covers audio volumes, gore, mouse sensitivity, exposure, bloom,
+  FXAA, sun shadows, and SSAO.
+- Audio has been verified structurally, with dummy-device smoke runs, and by
+  event mapping; it still needs a listening/tuning pass on real speakers and
+  stereo hardware.
 - LAN clients predict only their own Keen's movement with the shared movement
   kernel and replay unacknowledged inputs on correction. Weapon firing,
   damage, bot simulation, and actor-actor collision remain host-authoritative;
@@ -379,9 +508,8 @@ local X11 display. There is no automated pixel test yet.
   there is no local avoidance beyond actor collision and no tactical squad AI.
 - The `.dat` entity format is only partially decoded; enemy/item/exit placement
   is currently authored JSON rather than fully recovered from legacy data.
-- The renderer has an alpha-blended UI pass, but no alpha-test, additive
-  sprite, skybox, or post-processing passes yet.
-- Audio is initialised through SDL but no device/mixer is created yet.
+- The renderer has alpha UI, additive/alpha FX, HDR/post, shadows, SSAO, and a
+  procedural sky pass, but no alpha-test or cubemap skybox pass yet.
 - The pogo mesh uses rigid material-to-bone weights. Its hands stay in the
   legacy pogo pose; the pogo clip is bind-pose only, so the feet do not animate
   and there is no hand IK.

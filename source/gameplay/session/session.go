@@ -143,6 +143,7 @@ func (s *Session) spawnActor(kind ActorKind, team Team, owner int, name string, 
 	} else {
 		a.SpawnProtection = 1.0
 		a.Yaw = float32(math.Pi)
+		a.VoiceCooldown = 2.5 + float32((uint32(a.ID)*37)%45)/10
 	}
 	s.actors = append(s.actors, a)
 	evType := EventSpawn
@@ -343,6 +344,8 @@ func (s *Session) Step(dt float32) []Event {
 				}
 				if a.Kind == KindKeen {
 					a.Magazine = a.Weapon.Magazine
+				} else {
+					a.VoiceCooldown = 2.5 + float32((uint32(a.ID)*37)%45)/10
 				}
 				s.events = append(s.events, Event{
 					Tick: s.tick, Type: EventRespawn, Actor: a.ID, Slot: a.Owner,
@@ -350,6 +353,31 @@ func (s *Session) Step(dt float32) []Event {
 				})
 			}
 		}
+	}
+
+	// Rate-limited ambient vocalizations so nearby aliens feel alive without
+	// flooding the event stream or network snapshots.
+	for _, a := range s.actors {
+		if !a.Alive || a.Owner >= 0 || a.Kind == KindKeen {
+			continue
+		}
+		a.VoiceCooldown -= dt
+		if a.VoiceCooldown > 0 {
+			continue
+		}
+		a.VoiceCooldown = 5.5 + float32((uint32(a.ID)*17+uint32(s.tick))%50)/10
+		target := s.nearestEnemy(a)
+		if target == nil || target.Position.Distance(a.Position) > 48 {
+			continue
+		}
+		evType := EventYorpVoice
+		if a.Kind == KindGarg {
+			evType = EventGargVoice
+		}
+		s.events = append(s.events, Event{
+			Tick: s.tick, Type: evType, Actor: a.ID, Target: target.ID, Team: a.Team,
+			Amount: int(a.Kind), Point: a.Position,
+		})
 	}
 
 	// Translate inputs into per-actor commands. Bots use the same command

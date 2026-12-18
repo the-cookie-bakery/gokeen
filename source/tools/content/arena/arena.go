@@ -18,15 +18,18 @@ import (
 type Slot string
 
 const (
-	SlotFloor    Slot = "floor"
-	SlotHigh     Slot = "high"
-	SlotRamp     Slot = "ramp"
-	SlotWall     Slot = "wall"
-	SlotCover    Slot = "cover"
-	SlotTunnel   Slot = "tunnel"
-	SlotOverlook Slot = "overlook"
-	SlotSpawn    Slot = "spawn"
-	SlotBorder   Slot = "border"
+	SlotFloor     Slot = "floor"
+	SlotHigh      Slot = "high"
+	SlotRamp      Slot = "ramp"
+	SlotWall      Slot = "wall"
+	SlotCover     Slot = "cover"
+	SlotTunnel    Slot = "tunnel"
+	SlotOverlook  Slot = "overlook"
+	SlotSpawn     Slot = "spawn"
+	SlotBorder    Slot = "border"
+	SlotLampWarm  Slot = "lamp_warm"
+	SlotLampCool  Slot = "lamp_cool"
+	SlotLampAlien Slot = "lamp_alien"
 )
 
 type HighSide int
@@ -40,31 +43,37 @@ const (
 )
 
 type primitive struct {
-	kind string
-	slot Slot
-	min  maths.Vec3
-	max  maths.Vec3
-	high HighSide
+	kind       string
+	slot       Slot
+	min        maths.Vec3
+	max        maths.Vec3
+	high       HighSide
+	visualOnly bool
 }
 
 type materialSpec struct {
-	slot  Slot
-	color [4]float32
-	spec  [3]float32
-	shine float32
-	tile  int
+	slot     Slot
+	color    [4]float32
+	spec     [3]float32
+	shine    float32
+	tile     int
+	emissive [3]float32
+	texture  assets.TextureID
 }
 
 var materialSpecs = []materialSpec{
-	{SlotFloor, [4]float32{0.36, 0.41, 0.48, 1}, [3]float32{0.18, 0.18, 0.18}, 24, 2},
-	{SlotHigh, [4]float32{0.58, 0.46, 0.30, 1}, [3]float32{0.18, 0.16, 0.12}, 20, 2},
-	{SlotRamp, [4]float32{0.28, 0.55, 0.60, 1}, [3]float32{0.18, 0.22, 0.22}, 28, 2},
-	{SlotWall, [4]float32{0.52, 0.34, 0.34, 1}, [3]float32{0.16, 0.12, 0.12}, 18, 2},
-	{SlotCover, [4]float32{0.82, 0.58, 0.18, 1}, [3]float32{0.25, 0.20, 0.10}, 28, 2},
-	{SlotTunnel, [4]float32{0.36, 0.28, 0.56, 1}, [3]float32{0.14, 0.12, 0.20}, 18, 2},
-	{SlotOverlook, [4]float32{0.30, 0.56, 0.34, 1}, [3]float32{0.14, 0.18, 0.14}, 22, 2},
-	{SlotSpawn, [4]float32{0.68, 0.28, 0.24, 1}, [3]float32{0.20, 0.12, 0.12}, 20, 2},
-	{SlotBorder, [4]float32{0.20, 0.22, 0.27, 1}, [3]float32{0.10, 0.10, 0.12}, 16, 2},
+	{SlotFloor, [4]float32{0.36, 0.41, 0.48, 1}, [3]float32{0.18, 0.18, 0.18}, 24, 2, [3]float32{}, "tex_arena_grid"},
+	{SlotHigh, [4]float32{0.58, 0.46, 0.30, 1}, [3]float32{0.18, 0.16, 0.12}, 20, 2, [3]float32{}, "tex_arena_panel"},
+	{SlotRamp, [4]float32{0.28, 0.55, 0.60, 1}, [3]float32{0.18, 0.22, 0.22}, 28, 2, [3]float32{}, "tex_arena_grid"},
+	{SlotWall, [4]float32{0.52, 0.34, 0.34, 1}, [3]float32{0.16, 0.12, 0.12}, 18, 2, [3]float32{}, "tex_arena_panel"},
+	{SlotCover, [4]float32{0.82, 0.58, 0.18, 1}, [3]float32{0.25, 0.20, 0.10}, 28, 2, [3]float32{}, "tex_arena_hazard"},
+	{SlotTunnel, [4]float32{0.36, 0.28, 0.56, 1}, [3]float32{0.14, 0.12, 0.20}, 18, 2, [3]float32{0.03, 0.02, 0.06}, "tex_arena_ribs"},
+	{SlotOverlook, [4]float32{0.30, 0.56, 0.34, 1}, [3]float32{0.14, 0.18, 0.14}, 22, 2, [3]float32{}, "tex_arena_panel"},
+	{SlotSpawn, [4]float32{0.68, 0.28, 0.24, 1}, [3]float32{0.20, 0.12, 0.12}, 20, 2, [3]float32{}, "tex_arena_hazard"},
+	{SlotBorder, [4]float32{0.20, 0.22, 0.27, 1}, [3]float32{0.10, 0.10, 0.12}, 16, 2, [3]float32{}, "tex_arena_plain"},
+	{SlotLampWarm, [4]float32{0.98, 0.82, 0.52, 1}, [3]float32{0.25, 0.22, 0.16}, 32, 2, [3]float32{2.4, 1.65, 0.65}, "tex_arena_plain"},
+	{SlotLampCool, [4]float32{0.36, 0.86, 1.0, 1}, [3]float32{0.22, 0.28, 0.3}, 32, 2, [3]float32{0.55, 1.65, 2.3}, "tex_arena_plain"},
+	{SlotLampAlien, [4]float32{0.72, 0.4, 1.0, 1}, [3]float32{0.25, 0.2, 0.3}, 32, 2, [3]float32{1.55, 0.55, 2.4}, "tex_arena_plain"},
 }
 
 const (
@@ -227,6 +236,101 @@ func BuildWorld() []primitive {
 		add(box(SlotTunnel, -20, 4.2, rz0, 20, 4.8, rz1))
 	}
 
+	// Visual-only emissive fixtures: wall lamps, ceiling strips, overlook
+	// undersides, tunnel wall accents, and crate-top markers.
+	lamp := func(slot Slot, x0, y0, z0, x1, y1, z1 float32) {
+		p := box(slot, x0, y0, z0, x1, y1, z1)
+		p.visualOnly = true
+		add(p)
+	}
+	for _, side := range []float32{-1, 1} {
+		// Warm twin lamps on the arena-facing side of each spawn screen.
+		if side > 0 {
+			lamp(SlotLampWarm, 32.9, 7.25, -4.0, 33.0, 7.65, -2.0)
+			lamp(SlotLampWarm, 32.9, 7.25, 2.0, 33.0, 7.65, 4.0)
+		} else {
+			lamp(SlotLampWarm, -33.0, 7.25, -4.0, -32.9, 7.65, -2.0)
+			lamp(SlotLampWarm, -33.0, 7.25, 2.0, -32.9, 7.65, 4.0)
+		}
+		// Glow bars under each overlook.
+		overSlot := SlotLampCool
+		if side > 0 {
+			overSlot = SlotLampAlien
+		}
+		lamp(overSlot, side*19.4, 3.52, -0.22, side*22.6, 3.6, 0.22)
+		lamp(overSlot, side*20.0, 0.0, -2.15, side*20.35, 0.06, 2.15)
+	}
+	// Central tunnel ceiling light strips.
+	for _, span := range [][2]float32{{-7.0, -4.0}, {-1.5, 1.5}, {4.0, 7.0}} {
+		lamp(SlotLampAlien, span[0], 4.11, -0.16, span[1], 4.2, 0.16)
+	}
+	// Side tunnel ceiling strips (cyan on the Keen half, violet on the alien half).
+	for _, zs := range []float32{-1, 1} {
+		zc := zs * 13.75
+		for _, cfg := range []struct {
+			x0, x1 float32
+			slot   Slot
+		}{
+			{-18, -12, SlotLampCool}, {-8, -2, SlotLampCool},
+			{2, 8, SlotLampAlien}, {12, 18, SlotLampAlien},
+		} {
+			lamp(cfg.slot, cfg.x0, 4.11, zc-0.16, cfg.x1, 4.2, zc+0.16)
+		}
+		// Wall accent strips on the arena-facing side of the tunnel wall.
+		for _, cfg := range []struct {
+			x0, x1 float32
+			slot   Slot
+		}{
+			{-13, -10, SlotLampCool}, {-1, 2, SlotLampCool}, {6, 9, SlotLampAlien},
+		} {
+			if zs > 0 {
+				lamp(cfg.slot, cfg.x0, 1.35, 10.92, cfg.x1, 1.5, 11.0)
+			} else {
+				lamp(cfg.slot, cfg.x0, 1.35, -11.0, cfg.x1, 1.5, -10.92)
+			}
+		}
+	}
+	// Small crate-top marker strips flanking the central maze.
+	for _, xs := range []float32{-1, 1} {
+		slot := SlotLampCool
+		if xs > 0 {
+			slot = SlotLampAlien
+		}
+		for _, zs := range []float32{-1, 1} {
+			z0, z1 := zs*6.35, zs*6.65
+			lamp(slot, xs*6.35, 1.3, z0, xs*6.65, 1.36, z1)
+		}
+	}
+
+	// Distant megastructure silhouettes beyond the perimeter walls break up the
+	// skyline. They are visual-only and unreachable.
+	towers := []struct {
+		x, z, w, d, h float32
+		alien         bool
+	}{
+		{-47, -25, 9, 8, 27, false},
+		{-50, 23, 7, 7, 20, false},
+		{48, -23, 8, 9, 25, true},
+		{51, 21, 7, 7, 31, true},
+		{-22, -29, 6, 6, 19, false},
+		{23, 30, 7, 6, 23, true},
+	}
+	for i, t := range towers {
+		lamp(SlotBorder, t.x-t.w*0.5, -2, t.z-t.d*0.5, t.x+t.w*0.5, t.h, t.z+t.d*0.5)
+		winSlot := SlotLampCool
+		if t.alien {
+			winSlot = SlotLampAlien
+		}
+		// Two beacon/light bands wrapped around the tower silhouette.
+		for j, fy := range []float32{0.52, 0.78} {
+			y := t.h * fy
+			grow := float32(0.18)
+			lamp(winSlot, t.x-t.w*0.5-grow, y, t.z-t.d*0.5-grow, t.x+t.w*0.5+grow, y+0.35+0.1*float32(j), t.z+t.d*0.5+grow)
+		}
+		// Antenna spire.
+		lamp(SlotBorder, t.x-0.3, t.h, t.z-0.3, t.x+0.3, t.h+4+float32(i%3), t.z+0.3)
+	}
+
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].slot != out[j].slot {
 			return out[i].slot < out[j].slot
@@ -252,27 +356,52 @@ func AddToPack(p *assets.Pack) error {
 	if p == nil {
 		return fmt.Errorf("nil pack")
 	}
-	// The grid texture gives every arena surface a readable scale reference.
-	p.Textures[TextureGrid] = assets.Texture{
-		ID: TextureGrid, Name: "arena grid", Width: 64, Height: 64,
-		Format: assets.TextureFormatRGBA8, Data: gridTexturePixels(64),
+	// Readable procedural zone textures: deck grid, panel seams with rivets,
+	// hazard stripes, ribbed tunnel metal, and subtle painted metal.
+	for _, def := range []struct {
+		id   assets.TextureID
+		name string
+		kind string
+	}{
+		{TextureGrid, "arena grid", "grid"},
+		{"tex_arena_panel", "arena panel", "panel"},
+		{"tex_arena_hazard", "arena hazard stripes", "hazard"},
+		{"tex_arena_ribs", "arena ribs", "ribs"},
+		{"tex_arena_plain", "arena plain metal", "plain"},
+	} {
+		p.Textures[def.id] = assets.Texture{
+			ID: def.id, Name: def.name, Width: 64, Height: 64,
+			Format: assets.TextureFormatRGBA8, Data: arenaTexturePixels(64, def.kind),
+		}
 	}
 	for _, spec := range materialSpecs {
+		tex := spec.texture
+		if tex == "" {
+			tex = TextureGrid
+		}
 		p.Materials[MaterialID(spec.slot)] = assets.Material{
 			ID: MaterialID(spec.slot), Name: "arena " + string(spec.slot),
 			BaseColor: spec.color, Specular: spec.spec, Shininess: spec.shine,
-			Layers: []assets.MaterialLayer{{Texture: TextureGrid, UVSet: 0, Blend: assets.BlendReplace}},
+			Emissive: spec.emissive,
+			Layers:   []assets.MaterialLayer{{Texture: tex, UVSet: 0, Blend: assets.BlendReplace}},
 		}
 	}
-	b := newMeshBuilder()
+	visualBuilder := newMeshBuilder()
+	collisionBuilder := newMeshBuilder()
 	for _, prim := range BuildWorld() {
-		if prim.kind == "box" {
-			b.addBox(prim.slot, prim.min, prim.max)
-		} else {
-			b.addRamp(prim.slot, prim.min, prim.max, prim.high)
+		addTo := func(b *meshBuilder) {
+			if prim.kind == "box" {
+				b.addBox(prim.slot, prim.min, prim.max)
+			} else {
+				b.addRamp(prim.slot, prim.min, prim.max, prim.high)
+			}
+		}
+		addTo(visualBuilder)
+		if !prim.visualOnly {
+			addTo(collisionBuilder)
 		}
 	}
-	visual, collision, err := buildMeshes(b, VisualMesh, CollisionMesh)
+	visual, collision, err := buildMeshes(visualBuilder, collisionBuilder, VisualMesh, CollisionMesh)
 	if err != nil {
 		return err
 	}
@@ -281,21 +410,90 @@ func AddToPack(p *assets.Pack) error {
 	return nil
 }
 
-func gridTexturePixels(size int) []byte {
+func arenaTexturePixels(size int, kind string) []byte {
 	data := make([]byte, 0, size*size*4)
 	cell := size / 4
+	panel := size / 2
+	grain := func(x, y int) int {
+		return ((x*7+y*13+(x*y)%5)%7 - 3) * 2
+	}
+	clampByte := func(v int) byte {
+		if v < 0 {
+			return 0
+		}
+		if v > 255 {
+			return 255
+		}
+		return byte(v)
+	}
 	for y := 0; y < size; y++ {
 		for x := 0; x < size; x++ {
-			v := byte(232)
-			if (x/cell+y/cell)%2 == 1 {
-				v = 216
+			g := grain(x, y)
+			v := 0
+			switch kind {
+			case "grid":
+				v = 228
+				if (x/cell+y/cell)%2 == 1 {
+					v = 214
+				}
+				if x%cell == 0 || y%cell == 0 {
+					v = 150
+				} else if x%cell == 1 || y%cell == 1 {
+					v = 250
+				}
+			case "hazard":
+				if ((x+y)/8)%2 == 0 {
+					v = 236
+				} else {
+					v = 176
+				}
+				if y%32 == 0 || y%32 == 1 {
+					v = 120
+				}
+			case "panel":
+				base := 222
+				if (x/panel+y/panel)%2 == 1 {
+					base = 212
+				}
+				v = base
+				lx, ly := x%panel, y%panel
+				if lx == 0 || ly == 0 {
+					v = 135
+				} else if lx == 1 || ly == 1 {
+					v = 248
+				} else if lx == panel-1 || ly == panel-1 {
+					v = 188
+				}
+				if (lx == 5 || lx == panel-6) && (ly == 5 || ly == panel-6) {
+					v = 118
+				} else if (lx == 6 || lx == panel-5) && (ly == 5 || ly == panel-6) {
+					v = 246
+				}
+			case "ribs":
+				v = 218
+				if y%16 == 0 {
+					v = 125
+				} else if y%16 == 1 {
+					v = 248
+				} else if y%16 == 15 {
+					v = 184
+				}
+				if (x%32 == 6 || x%32 == 26) && y%16 == 5 {
+					v = 140
+				}
+				if (x%32 == 7 || x%32 == 27) && y%16 == 5 {
+					v = 250
+				}
+			default: // plain
+				v = 222
 			}
-			if x%cell == 0 || y%cell == 0 {
-				v = 150
-			} else if x%cell == 1 || y%cell == 1 {
-				v = 250
+			v += g
+			// Sparse vertical scratch variation, deterministic and seamless.
+			if kind != "plain" && (x*3+y*5)%37 == 0 {
+				v -= 14
 			}
-			data = append(data, v, v, v, 255)
+			b := clampByte(v)
+			data = append(data, b, b, b, 255)
 		}
 	}
 	return data
@@ -342,6 +540,55 @@ func BuildLevel() *levels.Level {
 	for i, p := range gargSpawns {
 		entities = append(entities, spawnEntity(fmt.Sprintf("garg_spawn_%02d", i+1), "garg_spawn", p))
 	}
+	var lights []levels.LightSpec
+	addPoint := func(id string, pos [3]float32, col [3]float32, intensity, radius float32) {
+		lights = append(lights, levels.LightSpec{
+			ID: id, Type: levels.LightPoint,
+			Transform: levels.TransformSpec{Position: vec3(pos)},
+			Color:     levels.RGB{col[0], col[1], col[2]}, Intensity: intensity, Range: radius,
+		})
+	}
+	warm := [3]float32{1.0, 0.72, 0.40}
+	alienWarm := [3]float32{1.0, 0.56, 0.30}
+	cyan := [3]float32{0.35, 0.78, 1.0}
+	violet := [3]float32{0.78, 0.40, 1.0}
+	// High-ground floodlights behind the spawn screens.
+	addPoint("light_high_keen_l", [3]float32{-31, 7.0, -3.5}, warm, 2.0, 17)
+	addPoint("light_high_keen_r", [3]float32{-31, 7.0, 3.5}, warm, 2.0, 17)
+	addPoint("light_high_alien_l", [3]float32{31, 7.0, -3.5}, alienWarm, 2.0, 17)
+	addPoint("light_high_alien_r", [3]float32{31, 7.0, 3.5}, alienWarm, 2.0, 17)
+	// Ramp mouths: cyan on the Keen side, violet on the alien side.
+	for _, z := range []float32{-7.5, 7.5} {
+		addPoint(fmt.Sprintf("light_ramp_keen_%+.0f", z), [3]float32{-18.5, 2.7, z}, cyan, 1.6, 13)
+		addPoint(fmt.Sprintf("light_ramp_alien_%+.0f", z), [3]float32{18.5, 2.7, z}, violet, 1.6, 13)
+	}
+	// Overlook under-lighting.
+	addPoint("light_overlook_keen", [3]float32{-21, 3.0, 0}, cyan, 1.5, 11)
+	addPoint("light_overlook_alien", [3]float32{21, 3.0, 0}, violet, 1.5, 11)
+	// Central tunnel.
+	for i, x := range []float32{-4.5, 0, 4.5} {
+		addPoint(fmt.Sprintf("light_center_%d", i), [3]float32{x, 3.4, 0}, [3]float32{0.62, 0.35, 1.0}, 1.4, 9.5)
+	}
+	// Side tunnels.
+	for _, z := range []float32{-13.7, 13.7} {
+		for i, x := range []float32{-12, -4, 4, 12} {
+			c := cyan
+			if x > 0 {
+				c = violet
+			}
+			addPoint(fmt.Sprintf("light_side_%+.0f_%d", z, i), [3]float32{x, 3.4, z}, c, 1.3, 9.5)
+		}
+	}
+	// Maze cover markers.
+	for i, x := range []float32{-6.5, 6.5} {
+		c := cyan
+		if x > 0 {
+			c = violet
+		}
+		for j, z := range []float32{-6.5, 6.5} {
+			addPoint(fmt.Sprintf("light_maze_%d_%d", i, j), [3]float32{x, 1.8, z}, c, 1.0, 8)
+		}
+	}
 	return &levels.Level{
 		FormatVersion: levels.FormatVersion,
 		ID:            LevelID,
@@ -352,11 +599,16 @@ func BuildLevel() *levels.Level {
 			Tags:   []string{"arena", "team"},
 		},
 		Environment: levels.Environment{
-			Ambient: levels.RGB{0.30, 0.32, 0.36},
+			Ambient: levels.RGB{0.24, 0.25, 0.32},
 			Sun: &levels.Sun{
-				Direction: levels.Vec3{-0.45, -1, 0.3},
-				Color:     levels.RGB{1.0, 0.96, 0.88},
-				Intensity: 1.05,
+				Direction: levels.Vec3{-0.50, -0.62, 0.35},
+				Color:     levels.RGB{1.0, 0.88, 0.72},
+				Intensity: 0.9,
+			},
+			Fog: &levels.Fog{
+				Color: levels.RGB{0.12, 0.11, 0.24},
+				Start: 52,
+				End:   155,
 			},
 		},
 		Rules: &levels.Rules{PogoAllowed: false},
@@ -373,7 +625,7 @@ func BuildLevel() *levels.Level {
 			Rotation: levels.Euler{0, 0, 0},
 		},
 		Entities: entities,
-		Lights:   []levels.LightSpec{},
+		Lights:   lights,
 		Triggers: []levels.TriggerSpec{},
 	}
 }

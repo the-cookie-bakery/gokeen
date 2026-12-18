@@ -8,6 +8,7 @@ import (
 
 	"gokeen/engine/animations"
 	"gokeen/engine/core"
+	"gokeen/engine/fx"
 	maths "gokeen/engine/mathematics"
 	"gokeen/engine/platforms/sdl2"
 	"gokeen/engine/renderers/vulkan"
@@ -157,16 +158,27 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 
 	hud := arenaHudState{viewYaw: float32(spawnPitchYaw(level).yaw)}
 	human := sim.ActorByOwner(0)
+	var localID session.ActorID
 	if human != nil {
 		hud.viewPitch = 0
+		localID = human.ID
 	}
+	kindLookup := func(id session.ActorID) session.ActorKind {
+		if a := sim.Actor(id); a != nil {
+			return a.Kind
+		}
+		return 0
+	}
+	defer g.stopArenaAmbience()
+	g.startArenaAmbience()
+	g.updateAudioListener(level.Spawn.Position.Vector().Add(maths.V3(0, 2.75, 0)), session.AimDirection(hud.viewYaw, hud.viewPitch))
+	fxSys := fx.NewSystem(0xC0FFEE)
 	cfgClock := core.NewClock(120)
 	wall := core.NewWallClock()
 	const fixedDT = float32(1.0 / 120.0)
 	var pendingNetEvents []session.Event
 	g.window.SetTitle("GoKeen Arena")
 	g.window.CaptureMouse()
-	g.window.SetCursorVisible(false)
 	batch := ui.Batch{}
 	paused := false
 	pauseSelection := 0
@@ -210,7 +222,6 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			if in.pressed(keyEscape) {
 				paused = false
 				g.window.CaptureMouse()
-				g.window.SetCursorVisible(false)
 				g.keys = make(map[int]bool)
 				g.mouse = make(map[int]bool)
 				wall = core.NewWallClock()
@@ -220,7 +231,6 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 				if pauseSelection == 0 {
 					paused = false
 					g.window.CaptureMouse()
-					g.window.SetCursorVisible(false)
 					g.keys = make(map[int]bool)
 					g.mouse = make(map[int]bool)
 					wall = core.NewWallClock()
@@ -233,6 +243,19 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 				}
 				return "", true, nil
 			}
+			// Keep FX billboards oriented to the current camera while paused.
+			pEye := level.Spawn.Position.Vector().Add(maths.V3(0, 2.75, 0))
+			pAim := session.AimDirection(hud.viewYaw, hud.viewPitch)
+			if human != nil {
+				pEye = human.Eye()
+			}
+			pRight := pAim.Cross(maths.V3(0, 1, 0)).Normalize()
+			if pRight.LengthSquared() < 1e-6 {
+				pRight = maths.V3(1, 0, 0)
+			}
+			pUp := pRight.Cross(pAim).Normalize()
+			fxSys.Build(pEye, pRight, pUp)
+			g.renderer.SetFX(fxSys.Additive, fxSys.Alpha)
 			batch.Reset(pw, ph)
 			drawArenaHUD(&batch, pw, ph, sim.Score(session.TeamKeen), sim.Score(session.TeamAlien), sim.Winner(), human, hud)
 			pauseSubtitle := "SOLO PRACTICE - SIMULATION STOPPED"
@@ -282,8 +305,8 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			case sdl2.EventMouseButton:
 				g.mouse[event.Button] = event.Action != 0
 			case sdl2.EventMouseMove:
-				hud.viewYaw += float32(event.MouseDX) * 0.0022
-				hud.viewPitch -= float32(event.MouseDY) * 0.0022
+				hud.viewYaw += float32(event.MouseDX) * 0.0022 * g.settings.MouseSensitivity
+				hud.viewPitch -= float32(event.MouseDY) * 0.0022 * g.settings.MouseSensitivity
 				hud.viewPitch = clamp(hud.viewPitch, -1.45, 1.45)
 			case sdl2.EventResize:
 				if event.Width > 0 && event.Height > 0 {
@@ -334,6 +357,8 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			}
 			events := sim.Step(fixedDT)
 			handleArenaEvents(events, &hud, tracers, human)
+			g.handleArenaAudioEvents(events, localID, 0, kindLookup)
+			g.handleArenaFX(fxSys, world, events, localID, kindLookup)
 			if hostNet != nil {
 				pendingNetEvents = append(pendingNetEvents, events...)
 				if len(pendingNetEvents) > 12 {
@@ -346,8 +371,11 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			}
 		}
 
-		// Update player-visible actors.
+		// Advance visual effects and player-visible actors.
+		fxSys.Update(dt)
+		g.applyFXLights(fxSys)
 		human = sim.ActorByOwner(0)
+		fxSys.ClearBlobShadows()
 		for _, v := range visuals {
 			switch {
 			case v.yorp != nil:
@@ -357,6 +385,7 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			case v.keen != nil:
 				updateKeenVisual(v, keenScale, keenOffsetY, dt)
 			}
+			g.addActorBlobShadow(fxSys, world, v.actor)
 		}
 
 		// Update short-lived weapon feedback timers and tracer visuals.
@@ -402,6 +431,13 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			view := maths.LookAtRH(eye, eye.Add(aim), up)
 			proj := maths.PerspectiveRH(75*maths.DegToRad, float32(w)/float32(h), 0.05, 250)
 			g.renderer.SetCamera(proj.Mul(view), eye)
+			g.updateAudioListener(eye, aim)
+			camUp := right.Cross(aim).Normalize()
+			if camUp.LengthSquared() < 1e-6 {
+				camUp = up
+			}
+			fxSys.Build(eye, right, camUp)
+			g.renderer.SetFX(fxSys.Additive, fxSys.Alpha)
 
 			if human.Alive {
 				// Viewmodel sits in front of the camera so it never needs a
@@ -422,6 +458,7 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			}
 		} else {
 			gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
+			g.renderer.SetFX(nil, nil)
 		}
 
 		drawArenaHUD(&batch, float32(w), float32(h), sim.Score(session.TeamKeen), sim.Score(session.TeamAlien), sim.Winner(), human, hud)
@@ -466,19 +503,6 @@ func handleArenaEvents(events []session.Event, hud *arenaHudState, tracers []tra
 		switch ev.Type {
 		case session.EventShot:
 			hud.recoilTTL = 0.08
-			start := ev.Origin.Add(ev.Direction.Scale(0.75))
-			end := ev.Point
-			if end.Sub(start).Length() < 0.06 {
-				continue
-			}
-			for i := range tracers {
-				if tracers[i].ttl <= 0 {
-					tracers[i].start = start
-					tracers[i].end = end
-					tracers[i].ttl = 0.075
-					break
-				}
-			}
 		case session.EventHit:
 			if human != nil && ev.Actor == human.ID {
 				hud.hitMarkerTTL = 0.12
@@ -549,6 +573,11 @@ func updateYorpVisual(v *arenaVisual, scale, offsetY, dt float32) {
 		}
 		v.yorp.Update(dt)
 	}
+	flash := float32(0)
+	if a.Alive && a.HitFlash > 0 {
+		flash = clamp(a.HitFlash/0.16, 0, 1)
+	}
+	v.yorp.SetFlash(flash)
 	rot := maths.QFromAxisAngle(maths.V3(0, 1, 0), -a.Yaw)
 	model := maths.M4Translate(a.Position.Add(maths.V3(0, offsetY, 0))).
 		Mul(maths.M4Rotation(rot)).
@@ -580,6 +609,11 @@ func updateKeenVisual(v *arenaVisual, scale, offsetY, dt float32) {
 		v.keen.SetHeadPitch(clamp(-a.Pitch, -0.7, 0.7))
 		v.keen.Update(dt)
 	}
+	flash := float32(0)
+	if a.Alive && a.HitFlash > 0 {
+		flash = clamp(a.HitFlash/0.16, 0, 1)
+	}
+	v.keen.SetFlash(flash)
 	rot := maths.QFromAxisAngle(maths.V3(0, 1, 0), -a.Yaw)
 	model := maths.M4Translate(a.Position.Add(maths.V3(0, offsetY, 0))).
 		Mul(maths.M4Rotation(rot)).
@@ -618,6 +652,11 @@ func updateGargVisual(v *arenaVisual, p gargVisualParams, dt float32) {
 		v.garg.SetClip(clip)
 		v.garg.Update(dt)
 	}
+	flash := float32(0)
+	if a.Alive && a.HitFlash > 0 {
+		flash = clamp(a.HitFlash/0.16, 0, 1)
+	}
+	v.garg.SetFlash(flash)
 	rot := maths.QFromAxisAngle(maths.V3(0, 1, 0), -a.Yaw)
 	model := maths.M4Translate(a.Position.Add(maths.V3(0, p.offsetY, 0))).
 		Mul(maths.M4Rotation(rot)).

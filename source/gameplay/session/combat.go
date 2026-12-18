@@ -63,9 +63,13 @@ func (s *Session) fireHitscan(a *Actor) {
 	origin := a.Eye()
 	dir := AimDirection(a.Yaw, a.Pitch)
 	nearest := a.Weapon.Range
+	hitWorld := false
+	var normal maths.Vec3
 	if s.World != nil {
 		if hit, ok := s.World.Raycast(maths.NewRay(origin, dir), nearest); ok {
 			nearest = hit.Distance
+			hitWorld = true
+			normal = hit.Normal
 		}
 	}
 	var target *Actor
@@ -81,11 +85,21 @@ func (s *Session) fireHitscan(a *Actor) {
 		nearest = dist
 		target = t
 		headshot = head
+		hitWorld = false
+		normal = dir.Scale(-1)
 	}
 	point := origin.Add(dir.Scale(nearest))
+	var shotTarget ActorID
+	if target != nil {
+		shotTarget = target.ID
+	}
+	var shotNormal maths.Vec3
+	if hitWorld {
+		shotNormal = normal
+	}
 	s.events = append(s.events, Event{
-		Tick: s.tick, Type: EventShot, Actor: a.ID, Slot: a.Owner, Team: a.Team,
-		Origin: origin, Direction: dir, Point: point,
+		Tick: s.tick, Type: EventShot, Actor: a.ID, Target: shotTarget, Slot: a.Owner, Team: a.Team,
+		Origin: origin, Direction: dir, Point: point, Normal: shotNormal, Headshot: headshot,
 	})
 	if target == nil {
 		return

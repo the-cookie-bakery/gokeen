@@ -2,6 +2,181 @@
   "format_version": 1,
   "assets": [
     {
+      "id": "sfx_laser_fire",
+      "kind": "audio",
+      "path": "audio/sfx_laser_fire.wav"
+    },
+    {
+      "id": "sfx_laser_impact_world",
+      "kind": "audio",
+      "path": "audio/sfx_laser_impact_world.wav"
+    },
+    {
+      "id": "sfx_laser_impact_flesh",
+      "kind": "audio",
+      "path": "audio/sfx_laser_impact_flesh.wav"
+    },
+    {
+      "id": "sfx_laser_headshot",
+      "kind": "audio",
+      "path": "audio/sfx_laser_headshot.wav"
+    },
+    {
+      "id": "sfx_dryfire",
+      "kind": "audio",
+      "path": "audio/sfx_dryfire.wav"
+    },
+    {
+      "id": "sfx_reload_start",
+      "kind": "audio",
+      "path": "audio/sfx_reload_start.wav"
+    },
+    {
+      "id": "sfx_reload_done",
+      "kind": "audio",
+      "path": "audio/sfx_reload_done.wav"
+    },
+    {
+      "id": "sfx_yorp_idle_1",
+      "kind": "audio",
+      "path": "audio/sfx_yorp_idle_1.wav"
+    },
+    {
+      "id": "sfx_yorp_idle_2",
+      "kind": "audio",
+      "path": "audio/sfx_yorp_idle_2.wav"
+    },
+    {
+      "id": "sfx_yorp_idle_3",
+      "kind": "audio",
+      "path": "audio/sfx_yorp_idle_3.wav"
+    },
+    {
+      "id": "sfx_yorp_alert",
+      "kind": "audio",
+      "path": "audio/sfx_yorp_alert.wav"
+    },
+    {
+      "id": "sfx_yorp_attack",
+      "kind": "audio",
+      "path": "audio/sfx_yorp_attack.wav"
+    },
+    {
+      "id": "sfx_yorp_hurt",
+      "kind": "audio",
+      "path": "audio/sfx_yorp_hurt.wav"
+    },
+    {
+      "id": "sfx_yorp_die",
+      "kind": "audio",
+      "path": "audio/sfx_yorp_die.wav"
+    },
+    {
+      "id": "sfx_garg_idle_1",
+      "kind": "audio",
+      "path": "audio/sfx_garg_idle_1.wav"
+    },
+    {
+      "id": "sfx_garg_idle_2",
+      "kind": "audio",
+      "path": "audio/sfx_garg_idle_2.wav"
+    },
+    {
+      "id": "sfx_garg_alert",
+      "kind": "audio",
+      "path": "audio/sfx_garg_alert.wav"
+    },
+    {
+      "id": "sfx_garg_windup",
+      "kind": "audio",
+      "path": "audio/sfx_garg_windup.wav"
+    },
+    {
+      "id": "sfx_garg_charge",
+      "kind": "audio",
+      "path": "audio/sfx_garg_charge.wav"
+    },
+    {
+      "id": "sfx_garg_bite",
+      "kind": "audio",
+      "path": "audio/sfx_garg_bite.wav"
+    },
+    {
+      "id": "sfx_garg_hurt",
+      "kind": "audio",
+      "path": "audio/sfx_garg_hurt.wav"
+    },
+    {
+      "id": "sfx_garg_die",
+      "kind": "audio",
+      "path": "audio/sfx_garg_die.wav"
+    },
+    {
+      "id": "sfx_keen_hurt",
+      "kind": "audio",
+      "path": "audio/sfx_keen_hurt.wav"
+    },
+    {
+      "id": "sfx_keen_die",
+      "kind": "audio",
+      "path": "audio/sfx_keen_die.wav"
+    },
+    {
+      "id": "sfx_keen_respawn",
+      "kind": "audio",
+      "path": "audio/sfx_keen_respawn.wav"
+    },
+    {
+      "id": "sfx_spawn",
+      "kind": "audio",
+      "path": "audio/sfx_spawn.wav"
+    },
+    {
+      "id": "sfx_hitmarker",
+      "kind": "audio",
+      "path": "audio/sfx_hitmarker.wav"
+    },
+    {
+      "id": "sfx_ui_hover",
+      "kind": "audio",
+      "path": "audio/sfx_ui_hover.wav"
+    },
+    {
+      "id": "sfx_ui_click",
+      "kind": "audio",
+      "path": "audio/sfx_ui_click.wav"
+    },
+    {
+      "id": "sfx_ui_back",
+      "kind": "audio",
+      "path": "audio/sfx_ui_back.wav"
+    },
+    {
+      "id": "sfx_lobby_join",
+      "kind": "audio",
+      "path": "audio/sfx_lobby_join.wav"
+    },
+    {
+      "id": "sfx_lobby_leave",
+      "kind": "audio",
+      "path": "audio/sfx_lobby_leave.wav"
+    },
+    {
+      "id": "sfx_match_win",
+      "kind": "audio",
+      "path": "audio/sfx_match_win.wav"
+    },
+    {
+      "id": "sfx_match_lose",
+      "kind": "audio",
+      "path": "audio/sfx_match_lose.wav"
+    },
+    {
+      "id": "sfx_ambience_arena",
+      "kind": "audio",
+      "path": "audio/sfx_ambience_arena.wav"
+    },
+    {
       "id": "arena_visual",
       "kind": "mesh",
       "path": "meshes/arena_visual.gltf",

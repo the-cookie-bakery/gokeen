@@ -283,14 +283,33 @@ Implemented:
   reconciliation with unacknowledged input replay, decaying visual correction,
   50 ms remote-actor snapshot interpolation, and snapshot-carried gameplay
   events for tracers, hit markers, reload/charge messages, and respawn resets.
+- Procedural audio pack (35 clips) with SDL queued audio, spatial Go mixer,
+  buses, coalescing, and solo/host/LAN-client event wiring.
+- CPU particle/decal/beam FX system with procedural atlas, additive/alpha FX
+  pipelines, tracer/muzzle/impact effects, blood splatter, scorch/ichor decals,
+  gore setting, and per-instance hit flash.
+- Multi-light forward shader (32 lights), 25 static arena lights, emissive
+  lamp fixtures/materials, zone textures, fog, procedural sky, skyline towers,
+  and persisted options screen (volumes/gore/sensitivity).
+- Skinned Yorp animation and legacy clips wired into arena runtime.
+- HDR RGBA16F scene target, ACES tone mapping, exposure, FXAA-style composite,
+  half-resolution bloom, and live exposure/bloom/FXAA options.
+- Three-cascade directional sun shadow maps (2048²/1024²/512², static +
+  skinned casters, 3×3 PCF, split blending) with actor blob-shadow fallback,
+  and half-resolution depth-based SSAO with a 3×3 Gaussian blur pass; all
+  toggleable in Options.
+- Mouse capture no longer uses global cursor hiding; SIGINT/SIGTERM/SIGHUP/
+  SIGQUIT release the cursor cleanly.
 
 Pending:
 
+- Per-cascade shadow caster culling and GPU profiling; optional PCSS/contact
+  hardening.
 - Real two-machine LAN verification, join-in-progress/reconnect, and optional
   host lag compensation for hitscan.
 - PatPat support (assets remain unused).
-- HUD art, audio mixer/SFX, impact sprites.
+- Real-hardware audio listening/tuning pass and final HUD art.
 - Animation blending and exact hand-bone gun attachment.
-- Alpha/sprite/UI/skybox pipelines, HDR/post-processing, shadows.
+- Alpha-test and cubemap skybox pipelines; overlay/UI/fog/post already exist.
 - Level 2/5/map entity placement, exits, and full gameplay loop.
 - Editor foundation and automated renderer screenshot tests.

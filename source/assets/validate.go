@@ -162,8 +162,30 @@ func (p *Pack) Validate() error {
 			}
 		}
 	}
+	for id, a := range p.Audio {
+		if id == "" {
+			errs = append(errs, errors.New("audio clip has empty ID"))
+		}
+		if a.ID != id {
+			errs = append(errs, fmt.Errorf("audio clip %q map key does not match ID %q", id, a.ID))
+		}
+		if a.Channels != 1 && a.Channels != 2 {
+			errs = append(errs, fmt.Errorf("audio clip %q has unsupported channel count %d", id, a.Channels))
+		}
+		if a.Rate < 8000 || a.Rate > 192000 {
+			errs = append(errs, fmt.Errorf("audio clip %q has invalid sample rate %d", id, a.Rate))
+		}
+		if len(a.PCM) == 0 || len(a.PCM)%(int(a.Channels)*2) != 0 {
+			errs = append(errs, fmt.Errorf("audio clip %q has invalid PCM byte length %d", id, len(a.PCM)))
+		}
+		if a.Rate > 0 && a.Channels > 0 {
+			seconds := float64(len(a.PCM)) / float64(int(a.Rate)*int(a.Channels)*2)
+			if seconds > 60 {
+				errs = append(errs, fmt.Errorf("audio clip %q is too long (%.1fs)", id, seconds))
+			}
+		}
+	}
 	_ = p.Clips
-	_ = p.Audio
 	return errors.Join(errs...)
 }
 

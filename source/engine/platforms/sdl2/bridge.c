@@ -6,7 +6,15 @@
 #include <stdlib.h>
 
 static SDL_Window *captured_window;
+static SDL_AudioDeviceID audio_device;
 static int sdl_active;
+static void gk_audio_close_impl(void) {
+    if (audio_device) {
+        SDL_ClearQueuedAudio(audio_device);
+        SDL_CloseAudioDevice(audio_device);
+        audio_device = 0;
+    }
+}
 static void gk_release_mouse_impl(SDL_Window *window);
 static void gk_atexit_handler(void) {
     if (sdl_active && captured_window) {
@@ -43,11 +51,63 @@ void gk_destroy_window(SDL_Window *window) {
 }
 
 void gk_quit(void) {
+    gk_audio_close_impl();
     if (captured_window) {
         gk_release_mouse_impl(captured_window);
     }
     sdl_active = 0;
     SDL_Quit();
+}
+
+int gk_audio_open(int sample_rate, int channels) {
+    if (audio_device) {
+        return 0;
+    }
+    SDL_AudioSpec want;
+    SDL_AudioSpec have;
+    memset(&want, 0, sizeof(want));
+    memset(&have, 0, sizeof(have));
+    want.freq = sample_rate;
+    want.format = AUDIO_S16SYS;
+    want.channels = (Uint8)channels;
+    want.samples = 1024;
+    want.callback = NULL;
+    audio_device = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+    if (!audio_device) {
+        return -1;
+    }
+    SDL_PauseAudioDevice(audio_device, 0);
+    return 0;
+}
+
+void gk_audio_close(void) {
+    gk_audio_close_impl();
+}
+
+int gk_audio_queue(const uint8_t *data, int len) {
+    if (!audio_device || !data || len <= 0) {
+        return -1;
+    }
+    return SDL_QueueAudio(audio_device, data, (Uint32)len) == 0 ? 0 : -1;
+}
+
+unsigned int gk_audio_queued(void) {
+    if (!audio_device) {
+        return 0;
+    }
+    return (unsigned int)SDL_GetQueuedAudioSize(audio_device);
+}
+
+void gk_audio_clear(void) {
+    if (audio_device) {
+        SDL_ClearQueuedAudio(audio_device);
+    }
+}
+
+void gk_audio_pause(int pause) {
+    if (audio_device) {
+        SDL_PauseAudioDevice(audio_device, pause ? 1 : 0);
+    }
 }
 
 int gk_poll(GKEvent *out) {

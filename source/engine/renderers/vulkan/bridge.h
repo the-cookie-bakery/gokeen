@@ -56,3 +56,59 @@ int32_t gk_vk_create_ui_pipeline(VkDevice device, VkRenderPass pass, VkDescripto
                                  const uint32_t *vert_code, size_t vert_size,
                                  const uint32_t *frag_code, size_t frag_size,
                                  VkPipelineLayout *layout, VkPipeline *pipeline);
+int32_t gk_vk_create_fx_pipeline(VkDevice device, VkRenderPass pass, VkDescriptorSetLayout set_layout,
+                                 int32_t additive,
+                                 const uint32_t *vert_code, size_t vert_size,
+                                 const uint32_t *frag_code, size_t frag_size,
+                                 VkPipelineLayout *layout, VkPipeline *pipeline);
+int32_t gk_vk_create_sky_pipeline(VkDevice device, VkRenderPass pass,
+                                  const uint32_t *vert_code, size_t vert_size,
+                                  const uint32_t *frag_code, size_t frag_size,
+                                  VkPipelineLayout *layout, VkPipeline *pipeline);
+
+int32_t gk_vk_create_hdr_render_pass(VkDevice device, VkFormat color_format, VkFormat depth_format, VkRenderPass *out);
+int32_t gk_vk_create_final_render_pass(VkDevice device, VkFormat color_format, VkRenderPass *out);
+int32_t gk_vk_create_post_render_pass(VkDevice device, VkFormat color_format, VkRenderPass *out);
+int32_t gk_vk_create_framebuffer_color(VkDevice device, VkRenderPass pass, VkImageView color_view,
+                                       uint32_t width, uint32_t height, VkFramebuffer *out);
+int32_t gk_vk_create_target(VkDevice device, VkPhysicalDevice physical, uint32_t width, uint32_t height,
+                            VkFormat format, VkImage *image, VkDeviceMemory *memory,
+                            VkImageView *view, VkSampler *sampler);
+void gk_vk_destroy_target(VkDevice device, VkImage image, VkDeviceMemory memory,
+                          VkImageView view, VkSampler sampler);
+int32_t gk_vk_begin_command_buffer(VkCommandBuffer cmd);
+int32_t gk_vk_cmd_begin_pass(VkCommandBuffer cmd, VkRenderPass pass, VkFramebuffer fb, VkExtent2D extent,
+                             float r, float g, float b, float a, int32_t has_depth);
+int32_t gk_vk_cmd_end_pass(VkCommandBuffer cmd);
+int32_t gk_vk_cmd_finish(VkCommandBuffer cmd);
+int32_t gk_vk_create_post_pipeline(VkDevice device, VkRenderPass pass, VkDescriptorSetLayout set_layout,
+                                   const uint32_t *vert_code, size_t vert_size,
+                                   const uint32_t *frag_code, size_t frag_size,
+                                   uint32_t push_size,
+                                   VkPipelineLayout *layout, VkPipeline *pipeline);
+int32_t gk_vk_create_post_descriptor_layout(VkDevice device, VkDescriptorSetLayout *out);
+void gk_vk_update_post_descriptor(VkDevice device, VkDescriptorSet set,
+                                  VkImageView scene_view, VkSampler scene_sampler,
+                                  VkImageView bloom_view, VkSampler bloom_sampler,
+                                  VkImageView ao_view, VkSampler ao_sampler);
+int32_t gk_vk_create_depth_sampler(VkDevice device, VkSampler *out);
+void gk_vk_update_descriptors_shadow(VkDevice device, VkDescriptorSet set, VkBuffer uniform_buffer,
+                                     VkImageView base_view, VkSampler base_sampler,
+                                     VkImageView lightmap_view, VkSampler lightmap_sampler,
+                                     VkImageView shadow0_view, VkSampler shadow0_sampler,
+                                     VkImageView shadow1_view, VkSampler shadow1_sampler,
+                                     VkImageView shadow2_view, VkSampler shadow2_sampler);
+
+int32_t gk_vk_create_shadow_render_pass(VkDevice device, VkFormat depth_format, VkRenderPass *out);
+int32_t gk_vk_create_framebuffer_depth(VkDevice device, VkRenderPass pass, VkImageView depth_view,
+                                       uint32_t width, uint32_t height, VkFramebuffer *out);
+int32_t gk_vk_create_shadow_target(VkDevice device, VkPhysicalDevice physical, uint32_t size, VkFormat format,
+                                   VkImage *image, VkDeviceMemory *memory, VkImageView *view, VkSampler *sampler);
+int32_t gk_vk_create_shadow_descriptor_layout(VkDevice device, VkDescriptorSetLayout *out);
+int32_t gk_vk_create_shadow_pipeline(VkDevice device, VkRenderPass pass, VkDescriptorSetLayout set_layout,
+                                     VkDescriptorSetLayout bone_layout, int32_t skinned,
+                                     const uint32_t *vert_code, size_t vert_size,
+                                     const uint32_t *frag_code, size_t frag_size,
+                                     VkPipelineLayout *layout, VkPipeline *pipeline);
+int32_t gk_vk_cmd_begin_shadow_pass(VkCommandBuffer cmd, VkRenderPass pass, VkFramebuffer fb,
+                                    VkExtent2D extent, float depth);
