@@ -10,3 +10,9 @@ var MeshFragment []byte
 
 //go:embed generated/skinned.vert.spv
 var SkinnedVertex []byte
+
+//go:embed generated/ui.vert.spv
+var UIVertex []byte
+
+//go:embed generated/ui.frag.spv
+var UIFragment []byte

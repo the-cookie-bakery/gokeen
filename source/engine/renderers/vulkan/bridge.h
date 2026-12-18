@@ -49,3 +49,10 @@ int32_t gk_vk_create_mesh_pipeline(VkDevice device, VkRenderPass pass, VkDescrip
                                    const uint32_t *vert_code, size_t vert_size,
                                    const uint32_t *frag_code, size_t frag_size,
                                    VkPipelineLayout *layout, VkPipeline *pipeline);
+
+int32_t gk_vk_create_ui_descriptor_layout(VkDevice device, VkDescriptorSetLayout *out);
+void gk_vk_update_ui_descriptor(VkDevice device, VkDescriptorSet set, VkImageView view, VkSampler sampler);
+int32_t gk_vk_create_ui_pipeline(VkDevice device, VkRenderPass pass, VkDescriptorSetLayout set_layout,
+                                 const uint32_t *vert_code, size_t vert_size,
+                                 const uint32_t *frag_code, size_t frag_size,
+                                 VkPipelineLayout *layout, VkPipeline *pipeline);

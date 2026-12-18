@@ -137,21 +137,35 @@ func (m *Mesh) MoveCapsule(c Capsule, delta maths.Vec3) (Capsule, bool) {
 	collided := false
 	for i := 0; i < steps; i++ {
 		c = c.Translated(step)
-		for iter := 0; iter < 4; iter++ {
-			contacts := m.CapsuleContacts(c)
-			if len(contacts) == 0 {
-				break
-			}
-			collided = true
-			var push maths.Vec3
-			for _, contact := range contacts {
-				push = push.Add(contact.Normal.Scale(contact.Depth))
-			}
-			if push.LengthSquared() <= maths.Epsilon {
-				break
-			}
-			c = c.Translated(push)
+		var hit bool
+		c, hit = m.ResolveCapsule(c)
+		collided = collided || hit
+	}
+	return c, collided
+}
+
+// ResolveCapsule pushes a capsule out of static geometry without moving it
+// deliberately. It is used after dynamic actor-vs-actor separation to keep
+// characters from being pushed through walls.
+func (m *Mesh) ResolveCapsule(c Capsule) (Capsule, bool) {
+	collided := false
+	if m == nil {
+		return c, false
+	}
+	for iter := 0; iter < 4; iter++ {
+		contacts := m.CapsuleContacts(c)
+		if len(contacts) == 0 {
+			break
 		}
+		collided = true
+		var push maths.Vec3
+		for _, contact := range contacts {
+			push = push.Add(contact.Normal.Scale(contact.Depth))
+		}
+		if push.LengthSquared() <= maths.Epsilon {
+			break
+		}
+		c = c.Translated(push)
 	}
 	return c, collided
 }

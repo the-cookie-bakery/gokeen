@@ -344,7 +344,86 @@ Rule of thumb:
 
 ---
 
-## 8. High-Risk Areas for Future Work
+## 8. Practice Arena, Session, and Navigation
+
+- Level rules are explicit: format version 3 requires a `rules` object and a
+  `pogo_allowed` key. Do not reintroduce implicit defaults in loaders or debug
+  flags; pickups and controller modifiers must consult the rule.
+- Arena geometry is generated from sorted box/ramp brushes in
+  `tools/content/arena`; regenerate the pack/level with `go generate ./assets`
+  after changing the layout. Do not hand-edit imported arena glTF.
+- The session uses one `Command` shape for humans and bots. Avoid adding
+  gameplay paths that read SDL input directly or assume a single global player.
+- Actor collision is horizontal between vertical capsule spans while the spans
+  overlap, weighted by inverse mass, followed by static re-projection with
+  `ResolveCapsule`. Do not drop the re-projection step or actors can be pushed
+  through thin walls.
+- The navigation grid samples stacked surfaces (floor under roof, roof above)
+  and rejects nodes with capsule contacts. Ramp nodes need a small clearance
+  lift because a large capsule's rounded bottom touches a slope earlier than a
+  small one; without it a Garg-sized profile has no ramp nodes at all.
+- Spawn markers are rotated through rather than always choosing the farthest
+  point, otherwise tunnel entrances are never used and bots spend most of a
+  match walking from the nest.
+- First-person viewmodel/crosshair objects are kept closer than the player
+  capsule radius so the current single-pass depth renderer does not clip them
+  into nearby walls. A dedicated overlay/UI depth pass is still planned.
+- Temporary automation with `xdotool` must account for the spawn alcove:
+  walking straight toward the center hits the spawn-screen wall, and the
+  terrace cover crate narrows the route beside it.
+
+## 9. UI, Menus, and LAN
+
+- Vulkan NDC y=-1 is the top of the framebuffer. UI pixel coordinates with a
+  top-left origin must convert as `y_ndc = y/height*2 - 1`; the opposite sign
+  flips both layout and text upside down.
+- The bitmap font atlas uses 8x8 cells for 5x7 glyphs. Inset glyph UVs by half
+  a texel (or otherwise avoid sampling cell boundaries); linear filtering will
+  bleed the neighbouring glyph into the edge of the last character.
+- `ReleaseMouse` warps the cursor to the window centre. Never call it every
+  frame in a menu loop: it makes the pointer unclickable except at the centre.
+  Call it on entering a menu/overlay or leaving gameplay, not while polling.
+- SDL reports the OS-scaled window size (for example 1920x1055) in resize
+  events and mouse coordinates in that same pixel space. UI layouts must be
+  computed from the renderer extent every frame, not from a fixed 1280x720.
+- Menus can receive multiple key events in one poll. `pressed()` currently
+  answers whether a key appeared at all in that frame; if rapid repeat input
+  needs exact counts, aggregate key counts rather than booleans.
+- The host sends its discovery beacon to both the LAN broadcast address and
+  loopback so a client on the same machine can find it. Collapse duplicate
+  beacons by server identity and prefer the non-loopback address.
+- A disconnected LAN client must have its session command explicitly zeroed;
+  merely skipping `SetCommand` leaves the last held movement/fire command
+  active in the authoritative session.
+- LAN snapshots are intentionally below one MTU and use a token carried in the
+  TCP welcome. The token is not a security boundary (LAN trust model), but it
+  prevents stale datagrams from another session being accepted by mistake.
+- Client prediction must call the same movement kernel as the host
+  (`session.stepActorMovement` via `session.Predictor`); duplicating movement
+  constants in the client silently creates permanent reconciliation error.
+  `Predictor` intentionally ignores remote actors and weapons, so collisions
+  and shots still correct through snapshots.
+- Reconciliation uses the host's acknowledged input sequence carried in every
+  snapshot. Drop pending inputs `<= ackSeq`, reset to the authoritative local
+  actor, then replay the rest at 120 Hz. A client that replays from the wrong
+  base or forgets to drop acked inputs will oscillate backward.
+- Interpolate remote actors only when both snapshots are alive, share
+  kind/team/owner, and are within a teleport threshold (currently 8 m).
+  Respawns otherwise smear actors across the map for 50 ms.
+- The local actor must stay on predicted/latest state; interpolating the
+  player's own camera 50 ms behind makes movement feel delayed. Remote actors
+  can use the delayed interpolation clock without affecting input latency.
+- Gameplay events ride inside snapshot datagrams. They are capped (currently
+  12 most recent per snapshot) so a burst of shots/hits cannot grow the
+  datagram past one MTU; authoritative score/health still converges through
+  the snapshot even if an older event is dropped.
+- Remote Keen actors are real skinned instances. If two humans share a spawn
+  marker (or are aligned along the first-person view), one player's model
+  fills the other player's camera; side-by-side spawn markers avoid this.
+- Host pause currently stops the authoritative simulation for everyone. Do
+  not describe the pause overlay as local-only for a host.
+
+## 10. High-Risk Areas for Future Work
 
 1. Changing quaternion conversion without re-checking walk animation and
    attachment points.

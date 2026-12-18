@@ -117,3 +117,25 @@ func TestTogglePogoRequiresOwnership(t *testing.T) {
 		t.Fatal("pogo should retract when toggled again")
 	}
 }
+
+func TestPogoRuleDisallowsDeploymentAndClearsState(t *testing.T) {
+	p := New(maths.V3(0, 0.02, 0))
+	p.PogoEnabled = true
+	p.PogoDeployed = true
+	p.SetPogoRule(false)
+	if p.PogoAllowed || p.PogoEnabled || p.PogoDeployed {
+		t.Fatalf("disallowed pogo was not cleared: %+v", p)
+	}
+	p.TogglePogo()
+	if p.PogoDeployed {
+		t.Fatal("pogo deployed while disallowed")
+	}
+	world := floorWorld()
+	for i := 0; i < 20; i++ {
+		p.Update(1.0/120.0, Input{}, world)
+	}
+	p.Update(1.0/120.0, Input{Jump: true}, world)
+	if p.Velocity.Y > p.JumpSpeed {
+		t.Fatalf("pogo bounce while disallowed: %v", p.Velocity.Y)
+	}
+}

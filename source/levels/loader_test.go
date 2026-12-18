@@ -39,7 +39,7 @@ func testRegistry() *Registry {
 }
 
 const goodLevel = `{
-  "format_version": 2,
+  "format_version": 3,
   "id": "level1",
   "name": "Level 1",
   "environment": {
@@ -47,6 +47,7 @@ const goodLevel = `{
     "sun": {"direction": [-0.4, -1.0, 0.2], "color": [1, 1, 1], "intensity": 1.0},
     "fog": {"color": [0.4, 0.2, 0.2], "start": 80, "end": 300}
   },
+  "rules": {"pogo_allowed": true},
   "geometry": [
     {"id": "static", "mesh": "level1_visual", "collision": "level1_collision", "transform": {"position": [0,0,0], "rotation": [0,0,0]}}
   ],
@@ -77,14 +78,14 @@ func TestLoadValidLevel(t *testing.T) {
 }
 
 func TestLoadRejectsUnknownField(t *testing.T) {
-	bad := `{"format_version":2,"id":"x","name":"x","bogus":true,"environment":{"ambient":[0,0,0]},"spawn":{"position":[0,0,0],"rotation":[0,0,0]}}`
+	bad := `{"format_version":3,"rules":{"pogo_allowed":true},"id":"x","name":"x","bogus":true,"environment":{"ambient":[0,0,0]},"spawn":{"position":[0,0,0],"rotation":[0,0,0]}}`
 	if _, err := Load([]byte(bad), fakeResolver{}, testRegistry()); err == nil {
 		t.Fatal("expected unknown field error")
 	}
 }
 
 func TestLoadRejectsDuplicateIDs(t *testing.T) {
-	bad := `{"format_version":2,"id":"x","name":"x","environment":{"ambient":[0,0,0]},"geometry":[{"id":"a","mesh":"m","transform":{"position":[0,0,0],"rotation":[0,0,0]}},{"id":"a","mesh":"m","transform":{"position":[0,0,0],"rotation":[0,0,0]}}],"spawn":{"position":[0,0,0],"rotation":[0,0,0]}}`
+	bad := `{"format_version":3,"rules":{"pogo_allowed":true},"id":"x","name":"x","environment":{"ambient":[0,0,0]},"geometry":[{"id":"a","mesh":"m","transform":{"position":[0,0,0],"rotation":[0,0,0]}},{"id":"a","mesh":"m","transform":{"position":[0,0,0],"rotation":[0,0,0]}}],"spawn":{"position":[0,0,0],"rotation":[0,0,0]}}`
 	if _, err := Load([]byte(bad), fakeResolver{map[string]bool{"m": true}}, testRegistry()); err == nil {
 		t.Fatal("expected duplicate ID error")
 	}
@@ -97,9 +98,44 @@ func TestLoadRejectsMissingMesh(t *testing.T) {
 }
 
 func TestLoadRejectsUnknownEntity(t *testing.T) {
-	bad := `{"format_version":2,"id":"x","name":"x","environment":{"ambient":[0,0,0]},"spawn":{"position":[0,0,0],"rotation":[0,0,0]},"entities":[{"id":"a","type":"unknown","transform":{"position":[0,0,0],"rotation":[0,0,0]}}]}`
+	bad := `{"format_version":3,"rules":{"pogo_allowed":true},"id":"x","name":"x","environment":{"ambient":[0,0,0]},"spawn":{"position":[0,0,0],"rotation":[0,0,0]},"entities":[{"id":"a","type":"unknown","transform":{"position":[0,0,0],"rotation":[0,0,0]}}]}`
 	if _, err := Load([]byte(bad), fakeResolver{}, testRegistry()); err == nil {
 		t.Fatal("expected unknown entity error")
+	}
+}
+
+func TestLoadRequiresRulesBlock(t *testing.T) {
+	bad := `{"format_version":3,"id":"x","name":"x","environment":{"ambient":[0,0,0]},"spawn":{"position":[0,0,0],"rotation":[0,0,0]}}`
+	if _, err := Load([]byte(bad), fakeResolver{}, testRegistry()); err == nil {
+		t.Fatal("expected missing rules error")
+	}
+}
+
+func TestLoadRequiresExplicitPogoRule(t *testing.T) {
+	bad := `{"format_version":3,"rules":{},"id":"x","name":"x","environment":{"ambient":[0,0,0]},"spawn":{"position":[0,0,0],"rotation":[0,0,0]}}`
+	if _, err := Load([]byte(bad), fakeResolver{}, testRegistry()); err == nil {
+		t.Fatal("expected missing pogo_allowed error")
+	}
+}
+
+func TestLoadHonorsPogoRuleFalse(t *testing.T) {
+	data := []byte(`
+	{
+	  "format_version": 3,
+	  "id": "arena",
+	  "name": "Arena",
+	  "environment": {"ambient": [0.1, 0.1, 0.1]},
+	  "rules": {"pogo_allowed": false},
+	  "geometry": [],
+	  "spawn": {"position": [0, 0, 0], "rotation": [0, 0, 0]},
+	  "entities": [], "lights": [], "triggers": []
+	}`)
+	lvl, err := Load(data, nil, testRegistry())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lvl.PogoAllowed() {
+		t.Fatal("pogo_allowed=false was not preserved")
 	}
 }
 

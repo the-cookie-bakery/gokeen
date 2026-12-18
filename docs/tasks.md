@@ -10,6 +10,23 @@ Status values in the `Verified` column:
   criteria are incomplete.
 - `no` - not implemented, not tested, or known incomplete.
 
+## Practice Arena, UI, and LAN
+
+| ID | Task | Tests | Verified | Notes |
+|---|---|---|---|---|
+| A0-01 | Explicit per-level rules (`rules.pogo_allowed`) for all levels | Loader + arena rule tests | yes | Format v3; missing rules or missing key rejected; arena disables pogo. |
+| A0-02 | First-party arena compiler and embedded level | Arena build/spawn/ramp tests, levelcheck | yes | Symmetric box/ramp arena with spawn markers and zone materials. |
+| A0-03 | Headless session with N human slots, teams, hit-scan, Yorp/Garg bots | `go test ./gameplay/session` | partial | Solo human runtime wired; multi-human/network clients pending. |
+| A0-04 | First-person arena runtime rendering | Manual smoke + session tests | partial | Gun viewmodel, crosshair dot, tracers, Yorp/Garg visuals, title HUD; full HUD/UI polish pending. |
+| A1-01 | 2D UI pipeline (quads, alpha, bitmap font) | UI batch tests + renderer visual | yes | `engine/ui` + Vulkan UI pipeline; no general textured widget atlas yet. |
+| A1-02 | Scene/menu shell and text input | Manual flow + build | partial | Main, solo, host setup, join, lobby, pause, errors, SDL text input; no options screen yet. |
+| A1-03 | LAN discovery, lobby/control channel, UDP gameplay | Protocol tests + two-process loopback smoke | partial | Host/client/multi-client works on loopback; real two-machine LAN test and in-game event feed pending. |
+| A1-04 | Client prediction, reconciliation, snapshot interpolation | Predictor parity + interpolation tests + two-process smoke | partial | Local Keen predicts with 120 Hz shared movement kernel and replays unacked inputs; remote actors interpolate 50 ms behind. No lag compensation for hitscan yet. |
+| A1-07 | LAN in-game event replication (shots, hits, charge warnings) | Protocol round-trip + snapshot test + manual firing | yes | Events are packed into snapshot datagrams (capped at 12); clients drive tracers, hit markers, reload/charge messages. |
+| A1-08 | Dedicated server / join-in-progress / reconnect | Integration tests | no | Current sessions are lobby-join only and end when the host leaves. |
+| A1-05 | Yorp skinned animation | Asset check + visual smoke | yes | `yorp_skinned` + `skel_yorp` clips walk/think/think2/conk/die; arena uses walk/think/conk/die. |
+| A1-06 | Bot movement tuning: ramp speed, local avoidance, tactical roles | Sim tests + playtest | partial | Paths and charges work; ramps slow horizontal motion. |
+
 ## Legacy Data and Backport
 
 | ID | Task | Tests | Verified | Notes |

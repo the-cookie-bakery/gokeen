@@ -1,5 +1,5 @@
 {
-  "format_version": 2,
+  "format_version": 3,
   "id": "map",
   "name": "Map",
   "metadata": {
@@ -25,6 +25,9 @@
       ],
       "intensity": 1
     }
+  },
+  "rules": {
+    "pogo_allowed": true
   },
   "geometry": [
     {

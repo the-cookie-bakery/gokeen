@@ -1,0 +1,619 @@
+package session
+
+import (
+	"errors"
+	"fmt"
+	"math"
+
+	"gokeen/engine/mathematics"
+	"gokeen/engine/physics"
+	"gokeen/levels"
+)
+
+// SpawnMarker is a named location where a particular kind of actor can enter
+// the match. Arena levels provide these as entities.
+type SpawnMarker struct {
+	Kind     ActorKind
+	Position maths.Vec3
+}
+
+type Session struct {
+	LevelID levels.LevelID
+	Rules   levels.Rules
+	World   *physics.Mesh
+	Config  Config
+
+	tick     uint64
+	time     float32
+	actors   []*Actor
+	nextID   ActorID
+	commands []Command
+	score    [3]int
+	winner   Team
+	events   []Event
+
+	spawns    map[ActorKind][]maths.Vec3
+	nav       map[ActorKind]*navGrid
+	fallback  maths.Vec3
+	botCursor map[ActorKind]int
+}
+
+// NewFromLevel builds a session from a validated level. Spawn markers are
+// read from entities named keen_spawn, yorp_spawn, and garg_spawn.
+func NewFromLevel(level *levels.Level, world *physics.Mesh, cfg Config) (*Session, error) {
+	if level == nil {
+		return nil, errors.New("nil level")
+	}
+	if level.Rules == nil {
+		return nil, fmt.Errorf("level %q has no explicit rules", level.ID)
+	}
+	var markers []SpawnMarker
+	for _, e := range level.Entities {
+		var kind ActorKind
+		switch e.Type {
+		case "keen_spawn":
+			kind = KindKeen
+		case "yorp_spawn":
+			kind = KindYorp
+		case "garg_spawn":
+			kind = KindGarg
+		default:
+			continue
+		}
+		markers = append(markers, SpawnMarker{Kind: kind, Position: e.Transform.Position.Vector()})
+	}
+	s, err := New(cfg, world, *level.Rules, level.Spawn.Position.Vector(), markers)
+	if err != nil {
+		return nil, err
+	}
+	s.LevelID = level.ID
+	return s, nil
+}
+
+// New creates a session with all human slots and bots already spawned.
+func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallbackSpawn maths.Vec3, markers []SpawnMarker) (*Session, error) {
+	for i := range cfg.Players {
+		if cfg.Players[i].Team == TeamNone {
+			cfg.Players[i].Team = TeamKeen
+		}
+		if cfg.Players[i].Team != TeamKeen {
+			return nil, fmt.Errorf("player %d: only the Keen team is supported for human slots", i)
+		}
+		if cfg.Players[i].Name == "" {
+			cfg.Players[i].Name = fmt.Sprintf("Keen %d", i+1)
+		}
+	}
+	if cfg.YorpCount < 0 {
+		cfg.YorpCount = 0
+	}
+	if cfg.GargCount < 0 {
+		cfg.GargCount = 0
+	}
+	s := &Session{
+		Rules:     rules,
+		World:     world,
+		Config:    cfg,
+		commands:  make([]Command, len(cfg.Players)),
+		spawns:    make(map[ActorKind][]maths.Vec3),
+		nav:       make(map[ActorKind]*navGrid),
+		fallback:  fallbackSpawn,
+		botCursor: make(map[ActorKind]int),
+	}
+	for _, m := range markers {
+		s.spawns[m.Kind] = append(s.spawns[m.Kind], m.Position)
+	}
+	if len(s.spawns[KindKeen]) == 0 {
+		s.spawns[KindKeen] = []maths.Vec3{fallbackSpawn}
+	}
+	if cfg.YorpCount > 0 || cfg.GargCount > 0 {
+		for _, kind := range []ActorKind{KindYorp, KindGarg} {
+			p := profiles[kind]
+			s.nav[kind] = buildNavGrid(world, p)
+		}
+	}
+	for slot, pc := range cfg.Players {
+		pos := s.chooseSpawn(KindKeen, pc.Team, slot, nil)
+		s.spawnActor(KindKeen, pc.Team, slot, pc.Name, pos, true)
+	}
+	for i := 0; i < cfg.YorpCount; i++ {
+		pos := s.chooseSpawn(KindYorp, TeamAlien, -1, nil)
+		s.spawnActor(KindYorp, TeamAlien, -1, "Yorp", pos, true)
+	}
+	for i := 0; i < cfg.GargCount; i++ {
+		pos := s.chooseSpawn(KindGarg, TeamAlien, -1, nil)
+		s.spawnActor(KindGarg, TeamAlien, -1, "Garg", pos, true)
+	}
+	return s, nil
+}
+
+func (s *Session) spawnActor(kind ActorKind, team Team, owner int, name string, pos maths.Vec3, initial bool) *Actor {
+	p := profiles[kind]
+	a := &Actor{
+		ID: s.nextID, Kind: kind, Team: team, Owner: owner, Name: name,
+		Position: pos, Alive: true, Health: p.MaxHealth, MaxHealth: p.MaxHealth,
+		Charge: ChargeNone,
+	}
+	s.nextID++
+	if kind == KindKeen {
+		a.Weapon = rifle
+		a.Magazine = rifle.Magazine
+		a.Ammo = -1 // practice reserve; the HUD renders -1 as infinite
+		a.SpawnProtection = 1.5
+		a.Yaw = 0
+	} else {
+		a.SpawnProtection = 1.0
+		a.Yaw = float32(math.Pi)
+	}
+	s.actors = append(s.actors, a)
+	evType := EventSpawn
+	if !initial {
+		evType = EventRespawn
+	}
+	s.events = append(s.events, Event{
+		Tick: s.tick, Type: evType, Actor: a.ID, Slot: owner, Team: team,
+		Point: pos,
+	})
+	return a
+}
+
+func (s *Session) chooseSpawn(kind ActorKind, team Team, slot int, exclude *Actor) maths.Vec3 {
+	if kind == KindKeen {
+		list := s.spawns[KindKeen]
+		if len(list) == 0 {
+			return s.fallback
+		}
+		idx := slot
+		if idx < 0 {
+			idx = int(s.nextID)
+		}
+		if idx < 0 {
+			idx = -idx
+		}
+		return list[idx%len(list)]
+	}
+	list := s.spawns[kind]
+	if len(list) == 0 {
+		// Fall back to the far end of the Keen spawn list or the level spawn.
+		keens := s.spawns[KindKeen]
+		if len(keens) > 0 {
+			return keens[len(keens)-1]
+		}
+		return s.fallback
+	}
+	if len(list) == 1 {
+		return list[0]
+	}
+	// Rotate through the authored spawn markers so nest, side-tunnel, and
+	// central-tunnel entrances all feed the arena. Skip a marker that would
+	// drop a bot almost on top of an enemy; if every marker is that close,
+	// take the next one in rotation anyway.
+	safeRadius := float32(9)
+	if kind == KindGarg {
+		safeRadius = 12
+	}
+	start := s.botCursor[kind] % len(list)
+	for offset := 0; offset < len(list); offset++ {
+		idx := (start + offset) % len(list)
+		candidate := list[idx]
+		tooClose := false
+		for _, a := range s.actors {
+			if !a.Alive || a.Team != team.EnemyTeam() || a == exclude {
+				continue
+			}
+			if candidate.Sub(a.Position).Length() < safeRadius {
+				tooClose = true
+				break
+			}
+		}
+		if tooClose {
+			continue
+		}
+		s.botCursor[kind] = idx + 1
+		return candidate
+	}
+	s.botCursor[kind] = start + 1
+	return list[start]
+}
+
+func (t Team) EnemyTeam() Team {
+	if t == TeamKeen {
+		return TeamAlien
+	}
+	if t == TeamAlien {
+		return TeamKeen
+	}
+	return TeamNone
+}
+
+func (s *Session) SetCommand(slot int, cmd Command) {
+	if slot < 0 || slot >= len(s.commands) {
+		return
+	}
+	if cmd.Pitch > 1.5 {
+		cmd.Pitch = 1.5
+	}
+	if cmd.Pitch < -1.5 {
+		cmd.Pitch = -1.5
+	}
+	s.commands[slot] = cmd
+}
+
+func (s *Session) ActorByOwner(slot int) *Actor {
+	for _, a := range s.actors {
+		if a.Owner == slot && a.Kind == KindKeen {
+			return a
+		}
+	}
+	return nil
+}
+
+func (s *Session) Actor(id ActorID) *Actor {
+	for _, a := range s.actors {
+		if a.ID == id {
+			return a
+		}
+	}
+	return nil
+}
+
+// Actors returns a copy of the actor pointer slice. The actors themselves are
+// owned by the session and must be treated as read-only by callers.
+func (s *Session) Actors() []*Actor {
+	return append([]*Actor(nil), s.actors...)
+}
+
+func (s *Session) Tick() uint64  { return s.tick }
+func (s *Session) Time() float32 { return s.time }
+func (s *Session) Winner() Team  { return s.winner }
+func (s *Session) Score(team Team) int {
+	if int(team) >= len(s.score) {
+		return 0
+	}
+	return s.score[team]
+}
+
+func (s *Session) Snapshot() Snapshot {
+	snap := Snapshot{Tick: s.tick, Time: s.time, Score: s.score, Winner: s.winner}
+	snap.Actors = make([]Actor, len(s.actors))
+	for i, a := range s.actors {
+		snap.Actors[i] = *a
+		snap.Actors[i].path = nil
+	}
+	return snap
+}
+
+// Step advances the simulation by dt seconds and returns the events emitted
+// during the tick.
+func (s *Session) Step(dt float32) []Event {
+	if dt <= 0 {
+		return nil
+	}
+	if dt > 0.1 {
+		dt = 0.1
+	}
+	s.events = s.events[:0]
+
+	// Timers and respawns first.
+	for _, a := range s.actors {
+		if a.FireCooldown > 0 {
+			a.FireCooldown -= dt
+		}
+		if a.AttackCooldown > 0 {
+			a.AttackCooldown -= dt
+		}
+		if a.SpawnProtection > 0 {
+			a.SpawnProtection -= dt
+		}
+		if a.HitFlash > 0 {
+			a.HitFlash -= dt
+		}
+		if a.Reloading {
+			a.ReloadTimer -= dt
+			if a.ReloadTimer <= 0 {
+				a.Reloading = false
+				a.ReloadTimer = 0
+				s.fillMagazine(a)
+				s.events = append(s.events, Event{Tick: s.tick, Type: EventReloadDone, Actor: a.ID, Slot: a.Owner})
+			}
+		}
+		if !a.Alive {
+			a.RespawnTimer -= dt
+			if a.RespawnTimer <= 0 {
+				pos := s.chooseSpawn(a.Kind, a.Team, a.Owner, a)
+				if a.Kind == KindKeen {
+					pos = s.chooseSpawn(KindKeen, a.Team, a.Owner, a)
+				}
+				a.Position = pos
+				a.Velocity = maths.Vec3{}
+				a.Alive = true
+				a.Health = a.MaxHealth
+				a.Grounded = false
+				a.Reloading = false
+				a.ReloadTimer = 0
+				a.FireCooldown = 0
+				a.AttackCooldown = 0
+				a.Charge = ChargeNone
+				a.ChargeTimer = 0
+				a.ChargeHit = false
+				a.path = nil
+				a.repathTimer = 0
+				a.SpawnProtection = 1.5
+				if a.Kind != KindKeen {
+					a.SpawnProtection = 1.0
+				}
+				if a.Kind == KindKeen {
+					a.Magazine = a.Weapon.Magazine
+				}
+				s.events = append(s.events, Event{
+					Tick: s.tick, Type: EventRespawn, Actor: a.ID, Slot: a.Owner,
+					Team: a.Team, Point: pos,
+				})
+			}
+		}
+	}
+
+	// Translate inputs into per-actor commands. Bots use the same command
+	// structure as humans.
+	cmds := make([]Command, len(s.actors))
+	firing := make([]bool, len(s.actors))
+	reload := make([]bool, len(s.actors))
+	for i, a := range s.actors {
+		if !a.Alive {
+			continue
+		}
+		if a.Owner >= 0 {
+			cmd := s.commands[a.Owner]
+			cmds[i] = cmd
+			firing[i] = cmd.Fire
+			reload[i] = cmd.Reload
+			a.Yaw = cmd.Yaw
+			a.Pitch = cmd.Pitch
+		} else {
+			cmds[i] = s.botCommand(a, dt)
+		}
+	}
+
+	// Movement against static geometry first.
+	blockedCharge := make([]bool, len(s.actors))
+	for i, a := range s.actors {
+		if !a.Alive {
+			continue
+		}
+		blockedCharge[i] = s.moveActor(a, cmds[i], dt)
+	}
+	// Dynamic actor-vs-actor separation plus static re-projection.
+	s.resolveActorCollisions()
+	// Charge state transitions that depend on the movement result.
+	for i, a := range s.actors {
+		if a.Alive && a.Kind == KindGarg && a.Charge == ChargeDashing && blockedCharge[i] {
+			s.endCharge(a)
+		}
+	}
+
+	// Human gun handling and hitscan.
+	for i, a := range s.actors {
+		if !a.Alive || a.Kind != KindKeen || a.Owner < 0 {
+			continue
+		}
+		s.updateHumanWeapon(a, firing[i], reload[i])
+	}
+	// Alien melee, bites, and charge impacts.
+	s.resolveAlienAttacks()
+
+	// Falling out of the world is treated as a silent respawn.
+	for _, a := range s.actors {
+		if a.Alive && a.Position.Y < -60 {
+			a.Alive = false
+			a.RespawnTimer = 0.5
+		}
+	}
+
+	s.tick++
+	s.time += dt
+	return append([]Event(nil), s.events...)
+}
+
+func (s *Session) moveActor(a *Actor, cmd Command, dt float32) bool {
+	forward := maths.V3(float32(math.Sin(float64(cmd.Yaw))), 0, -float32(math.Cos(float64(cmd.Yaw)))).Normalize()
+	right := forward.Cross(maths.V3(0, 1, 0)).Normalize()
+	wish := forward.Scale(cmd.Forward).Add(right.Scale(cmd.Strafe))
+	if wish.LengthSquared() > 1 {
+		wish = wish.Normalize()
+	}
+	charging := a.Kind == KindGarg && a.Charge == ChargeDashing
+	return stepActorMovement(s.World, a, wish, cmd.Jump, charging, dt)
+}
+
+// stepActorMovement is the shared movement kernel used by the authoritative
+// session and the client-side local predictor. wish is already expressed as a
+// world-space horizontal direction with length <= 1.
+func stepActorMovement(world *physics.Mesh, a *Actor, wish maths.Vec3, jump, charging bool, dt float32) bool {
+	p := profiles[a.Kind]
+	if charging {
+		a.Velocity.X = a.ChargeDir.X * GargChargeSpeed
+		a.Velocity.Z = a.ChargeDir.Z * GargChargeSpeed
+	} else {
+		control := float32(1)
+		if !a.Grounded {
+			control = p.AirControl
+		}
+		target := wish.Scale(p.MoveSpeed)
+		deltaV := target.Sub(maths.V3(a.Velocity.X, 0, a.Velocity.Z))
+		maxDelta := p.Acceleration * control * dt
+		if deltaV.Length() > maxDelta && maxDelta > 0 {
+			deltaV = deltaV.Normalize().Scale(maxDelta)
+		}
+		a.Velocity.X += deltaV.X
+		a.Velocity.Z += deltaV.Z
+		if wish.LengthSquared() == 0 && a.Grounded {
+			friction := float32(math.Pow(0.0005, float64(dt)))
+			if a.Charge == ChargeWindup || a.Charge == ChargeRecover {
+				friction = float32(math.Pow(0.0000001, float64(dt)))
+			}
+			a.Velocity.X *= friction
+			a.Velocity.Z *= friction
+		}
+	}
+	a.Velocity.Y -= p.Gravity * dt
+	if a.Grounded && jump && p.JumpSpeed > 0 && !charging {
+		a.Velocity.Y = p.JumpSpeed
+		a.Grounded = false
+	}
+	capsule := profileCapsule(p, a.Position)
+	collided := false
+	if world != nil {
+		capsule, collided = world.MoveCapsule(capsule, a.Velocity.Scale(dt))
+	} else {
+		capsule = capsule.Translated(a.Velocity.Scale(dt))
+	}
+	a.Position = capsule.A.Sub(maths.V3(0, p.Radius, 0))
+	a.Grounded = groundCheckWorld(world, a, capsule, p)
+	if a.Grounded && a.Velocity.Y <= 0 {
+		a.Velocity.Y = 0
+	}
+	return collided && charging && chargeBlockedByStaticWorld(world, a, p, dt)
+}
+
+// chargeBlockedByStaticWorld distinguishes a wall stop from floor/ramp contact
+// by probing slightly ahead of the capsule along the charge direction.
+func chargeBlockedByStaticWorld(world *physics.Mesh, a *Actor, p Profile, dt float32) bool {
+	if world == nil {
+		return false
+	}
+	probe := profileCapsule(p, a.Position.Add(a.ChargeDir.Scale(GargChargeSpeed*dt*1.5)))
+	contacts := world.CapsuleContacts(probe)
+	for _, c := range contacts {
+		if c.Normal.Y < 0.6 && c.Normal.Dot(a.ChargeDir) < -0.3 {
+			return true
+		}
+	}
+	return false
+}
+
+func groundCheckWorld(world *physics.Mesh, a *Actor, capsule physics.Capsule, p Profile) bool {
+	if world == nil || a.Velocity.Y > 0.1 {
+		return false
+	}
+	origin := capsule.A.Add(mathsV3(0, 0.05, 0))
+	hit, ok := world.Raycast(maths.NewRay(origin, mathsV3(0, -1, 0)), p.Radius+0.3)
+	return ok && hit.Normal.Y > 0.5
+}
+
+// Predictor runs the same movement kernel locally for a client's own Keen so
+// input feels immediate between server snapshots. It intentionally ignores
+// remote actors and weapon simulation; those remain host-authoritative.
+type Predictor struct {
+	World *physics.Mesh
+	Actor Actor
+}
+
+func NewPredictor(world *physics.Mesh, initial Actor) *Predictor {
+	return &Predictor{World: world, Actor: initial}
+}
+
+func (p *Predictor) Step(cmd Command, dt float32) {
+	if p == nil || dt <= 0 || !p.Actor.Alive {
+		return
+	}
+	p.Actor.Yaw = cmd.Yaw
+	p.Actor.Pitch = cmd.Pitch
+	forward := maths.V3(float32(math.Sin(float64(cmd.Yaw))), 0, -float32(math.Cos(float64(cmd.Yaw)))).Normalize()
+	right := forward.Cross(maths.V3(0, 1, 0)).Normalize()
+	wish := forward.Scale(cmd.Forward).Add(right.Scale(cmd.Strafe))
+	if wish.LengthSquared() > 1 {
+		wish = wish.Normalize()
+	}
+	stepActorMovement(p.World, &p.Actor, wish, cmd.Jump, false, dt)
+}
+
+// Reconcile replaces the predicted state with an authoritative snapshot
+// before pending, unacknowledged inputs are replayed.
+func (p *Predictor) Reconcile(authoritative Actor) {
+	if p == nil {
+		return
+	}
+	p.Actor = authoritative
+}
+
+func (s *Session) resolveActorCollisions() {
+	alive := make([]int, 0, len(s.actors))
+	for i, a := range s.actors {
+		if a.Alive {
+			alive = append(alive, i)
+		}
+	}
+	for iter := 0; iter < 3; iter++ {
+		anyPushed := false
+		for ii := 0; ii < len(alive); ii++ {
+			a := s.actors[alive[ii]]
+			pa := profiles[a.Kind]
+			for jj := ii + 1; jj < len(alive); jj++ {
+				b := s.actors[alive[jj]]
+				pb := profiles[b.Kind]
+				// Ignore pairs whose vertical spans do not overlap; a character
+				// jumping over another should not be shoved sideways.
+				if a.Position.Y+pa.Height <= b.Position.Y+0.02 || b.Position.Y+pb.Height <= a.Position.Y+0.02 {
+					continue
+				}
+				dx := a.Position.X - b.Position.X
+				dz := a.Position.Z - b.Position.Z
+				minDist := pa.Radius + pb.Radius
+				distSq := dx*dx + dz*dz
+				if distSq >= minDist*minDist {
+					continue
+				}
+				var nx, nz float32
+				dist := float32(math.Sqrt(float64(distSq)))
+				if dist > 1e-4 {
+					nx, nz = dx/dist, dz/dist
+				} else {
+					// Deterministic fallback for perfectly overlapping spawns.
+					if a.ID < b.ID {
+						nx = 1
+					} else {
+						nx = -1
+					}
+				}
+				pen := minDist - dist
+				invA, invB := 1/pa.Mass, 1/pb.Mass
+				total := invA + invB
+				if total <= 0 {
+					continue
+				}
+				moveA := pen * (invA / total)
+				moveB := pen * (invB / total)
+				a.Position.X += nx * moveA
+				a.Position.Z += nz * moveA
+				b.Position.X -= nx * moveB
+				b.Position.Z -= nz * moveB
+				anyPushed = true
+			}
+		}
+		// Keep any actor pushed by another actor out of static geometry.
+		for _, idx := range alive {
+			a := s.actors[idx]
+			if s.World == nil {
+				continue
+			}
+			p := profiles[a.Kind]
+			capsule, hit := s.World.ResolveCapsule(profileCapsule(p, a.Position))
+			if hit {
+				a.Position = capsule.A.Sub(mathsV3(0, p.Radius, 0))
+			}
+		}
+		if !anyPushed {
+			break
+		}
+	}
+}
+
+func (s *Session) endCharge(a *Actor) {
+	if a.Charge != ChargeDashing {
+		return
+	}
+	a.Charge = ChargeRecover
+	a.ChargeTimer = GargChargeRecover
+	a.Velocity.X = 0
+	a.Velocity.Z = 0
+	s.events = append(s.events, Event{Tick: s.tick, Type: EventChargeEnd, Actor: a.ID})
+}

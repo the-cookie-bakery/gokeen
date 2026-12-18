@@ -1,0 +1,377 @@
+{
+  "format_version": 3,
+  "id": "arena",
+  "name": "Practice Arena",
+  "metadata": {
+    "author": "gokeen",
+    "notes": "Symmetric team arena: high grounds at both ends, side tunnels, central tunnel, and a cover maze.",
+    "tags": [
+      "arena",
+      "team"
+    ]
+  },
+  "environment": {
+    "ambient": [
+      0.3,
+      0.32,
+      0.36
+    ],
+    "sun": {
+      "direction": [
+        -0.45,
+        -1,
+        0.3
+      ],
+      "color": [
+        1,
+        0.96,
+        0.88
+      ],
+      "intensity": 1.05
+    }
+  },
+  "rules": {
+    "pogo_allowed": false
+  },
+  "geometry": [
+    {
+      "id": "static",
+      "mesh": "arena_visual",
+      "collision": "arena_collision",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "spawn": {
+    "position": [
+      -36.8,
+      4.05,
+      -1.5
+    ],
+    "rotation": [
+      0,
+      0,
+      0
+    ]
+  },
+  "entities": [
+    {
+      "id": "keen_spawn_01",
+      "type": "keen_spawn",
+      "transform": {
+        "position": [
+          -36.8,
+          4.05,
+          -1.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "keen_spawn_02",
+      "type": "keen_spawn",
+      "transform": {
+        "position": [
+          -35.2,
+          4.05,
+          -1.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "keen_spawn_03",
+      "type": "keen_spawn",
+      "transform": {
+        "position": [
+          -36.8,
+          4.05,
+          1.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "keen_spawn_04",
+      "type": "keen_spawn",
+      "transform": {
+        "position": [
+          -35.2,
+          4.05,
+          1.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "yorp_spawn_01",
+      "type": "yorp_spawn",
+      "transform": {
+        "position": [
+          36.5,
+          4.05,
+          -3.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "yorp_spawn_02",
+      "type": "yorp_spawn",
+      "transform": {
+        "position": [
+          36.5,
+          4.05,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "yorp_spawn_03",
+      "type": "yorp_spawn",
+      "transform": {
+        "position": [
+          36.5,
+          4.05,
+          3.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "yorp_spawn_04",
+      "type": "yorp_spawn",
+      "transform": {
+        "position": [
+          18.5,
+          0.05,
+          13.8
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "yorp_spawn_05",
+      "type": "yorp_spawn",
+      "transform": {
+        "position": [
+          17,
+          0.05,
+          14.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "yorp_spawn_06",
+      "type": "yorp_spawn",
+      "transform": {
+        "position": [
+          18.5,
+          0.05,
+          -13.8
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "yorp_spawn_07",
+      "type": "yorp_spawn",
+      "transform": {
+        "position": [
+          17,
+          0.05,
+          -14.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "yorp_spawn_08",
+      "type": "yorp_spawn",
+      "transform": {
+        "position": [
+          6.8,
+          0.05,
+          0.8
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "yorp_spawn_09",
+      "type": "yorp_spawn",
+      "transform": {
+        "position": [
+          6.8,
+          0.05,
+          -0.8
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "garg_spawn_01",
+      "type": "garg_spawn",
+      "transform": {
+        "position": [
+          18.2,
+          0.05,
+          13.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "garg_spawn_02",
+      "type": "garg_spawn",
+      "transform": {
+        "position": [
+          18.2,
+          0.05,
+          -13.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "garg_spawn_03",
+      "type": "garg_spawn",
+      "transform": {
+        "position": [
+          36.5,
+          4.05,
+          -2
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "garg_spawn_04",
+      "type": "garg_spawn",
+      "transform": {
+        "position": [
+          36.5,
+          4.05,
+          2
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    },
+    {
+      "id": "garg_spawn_05",
+      "type": "garg_spawn",
+      "transform": {
+        "position": [
+          35.2,
+          4.05,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {}
+    }
+  ],
+  "lights": [],
+  "triggers": []
+}

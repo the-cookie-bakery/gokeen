@@ -16,6 +16,7 @@ typedef struct GKEvent {
     int button;
     int width;
     int height;
+    char text[32];
 } GKEvent;
 
 int gk_init(void);

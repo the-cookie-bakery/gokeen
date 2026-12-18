@@ -1,0 +1,573 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"time"
+
+	"gokeen/engine/animations"
+	core "gokeen/engine/core"
+	maths "gokeen/engine/mathematics"
+	"gokeen/engine/platforms/sdl2"
+	"gokeen/engine/renderers/vulkan"
+	"gokeen/engine/ui"
+	"gokeen/gameplay/netplay"
+	"gokeen/gameplay/session"
+	"gokeen/levels"
+)
+
+type pendingInput struct {
+	seq uint32
+	cmd session.Command
+	dt  float32
+}
+
+// playArenaClient runs a LAN client. Remote actors are interpolated from the
+// snapshot history; the local Keen is predicted locally with the same movement
+// kernel as the host and reconciled by replaying unacknowledged inputs.
+func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit bool, err error) {
+	lobby := client.Lobby()
+	levelID := levels.LevelID(lobby.Level)
+	if levelID == "" {
+		levelID = "arena"
+	}
+	level, err := levels.LoadEmbedded(levelID, levels.StoreResolver{Store: g.store}, nil)
+	if err != nil {
+		return "", false, fmt.Errorf("load embedded level: %w", err)
+	}
+	world, err := session.WorldFromLevel(g.store, level)
+	if err != nil {
+		return "", false, fmt.Errorf("build client collision world: %w", err)
+	}
+	if err := g.renderer.UploadScene(g.store, level); err != nil {
+		return "", false, fmt.Errorf("upload scene: %w", err)
+	}
+	g.keys = make(map[int]bool)
+	g.mouse = make(map[int]bool)
+	g.window.SetTitle("GoKeen Arena (LAN)")
+	g.window.ReleaseMouse()
+	g.window.CaptureMouse()
+	g.window.SetCursorVisible(false)
+	gunInst, err := g.renderer.AddMeshInstance(g.store, "item_gun")
+	if err != nil {
+		return "", false, fmt.Errorf("add viewmodel: %w", err)
+	}
+	tracers := make([]tracerEffect, 24)
+	for i := range tracers {
+		inst, err := g.renderer.AddMeshInstance(g.store, "laser_bolt")
+		if err != nil {
+			return "", false, fmt.Errorf("add tracer visual: %w", err)
+		}
+		inst.SetTransform(maths.M4Scale(maths.Vec3{}))
+		tracers[i].instance = inst
+	}
+
+	localIndex := client.SessionIndex()
+	yorpMesh, _ := g.store.Mesh("yorp_skinned")
+	yorpScale := float32(2.0) / (yorpMesh.Bounds.Max.Y - yorpMesh.Bounds.Min.Y)
+	yorpOffsetY := -yorpMesh.Bounds.Min.Y * yorpScale
+	gargMesh, _ := g.store.Mesh("garg")
+	gargScale := float32(2.9) / (gargMesh.Bounds.Max.Y - gargMesh.Bounds.Min.Y)
+	gargOffsetY := -gargMesh.Bounds.Min.Y * gargScale
+	keenMesh, _ := g.store.Mesh("player_keen_skinned")
+	keenScale := playerModelScale
+	keenOffsetY := -keenMesh.Bounds.Min.Y * keenScale
+
+	visuals := make(map[session.ActorID]*arenaVisual)
+	order := make([]session.ActorID, 0)
+	actorCopies := make(map[session.ActorID]*session.Actor)
+	localCopy := &session.Actor{}
+	var localID session.ActorID
+	ensureVisual := func(id session.ActorID, a *session.Actor, value session.Actor) error {
+		v, ok := visuals[id]
+		if !ok {
+			v = &arenaVisual{actor: a}
+			switch a.Kind {
+			case session.KindKeen:
+				if a.Owner != localIndex {
+					inst, err := g.renderer.AddSkinnedInstance(g.store, "player_keen_skinned", map[string]animations.ClipID{
+						"walk": "clip_keen_walk", "shoot": "clip_keen_shoot",
+						"jump": "clip_keen_jump", "die": "clip_keen_die",
+					})
+					if err != nil {
+						return err
+					}
+					inst.SetClip("walk")
+					inst.SetPaused(true)
+					v.keen = inst
+				}
+			case session.KindYorp:
+				inst, err := g.renderer.AddSkinnedInstance(g.store, "yorp_skinned", map[string]animations.ClipID{
+					"walk": "clip_yorp_walk", "think": "clip_yorp_think",
+					"think2": "clip_yorp_think2", "conk": "clip_yorp_conk", "die": "clip_yorp_die",
+				})
+				if err != nil {
+					return err
+				}
+				inst.SetClip("walk")
+				inst.SetPaused(true)
+				v.yorp = inst
+			case session.KindGarg:
+				inst, err := g.renderer.AddSkinnedInstance(g.store, "garg", map[string]animations.ClipID{
+					"think": "clip_garg_think", "walk": "clip_garg_walk", "run": "clip_garg_run",
+					"die": "clip_garg_die", "dead": "clip_garg_dead",
+				})
+				if err != nil {
+					return err
+				}
+				inst.SetClip("think")
+				v.garg = inst
+			}
+			visuals[id] = v
+			order = append(order, id)
+		}
+		*v.actor = value
+		return nil
+	}
+
+	// Local movement prediction and reconciliation state.
+	var predictor *session.Predictor
+	var pending []pendingInput
+	var lastSnapTick uint64
+	var correctionOffset maths.Vec3
+
+	batch := ui.Batch{}
+	hud := arenaHudState{}
+	spawnAngles := spawnPitchYaw(level)
+	hud.viewYaw = spawnAngles.yaw
+	paused := false
+	pauseSelection := 0
+	wall := core.NewWallClock()
+	cfgClock := core.NewClock(120)
+	const fixedDT = float32(1.0 / 120.0)
+	var human *session.Actor
+	hadSnapshot := false
+	wasAlive := false
+
+	reconcile := func() {
+		latest, ok := client.LatestSnapshot()
+		if !ok || latest.Tick == lastSnapTick {
+			return
+		}
+		lastSnapTick = latest.Tick
+		var auth *session.Actor
+		for i := range latest.Actors {
+			a := latest.Actors[i]
+			if a.Kind == session.KindKeen && a.Owner == localIndex {
+				cp := a
+				auth = &cp
+				break
+			}
+		}
+		if auth == nil {
+			return
+		}
+		if predictor == nil {
+			predictor = session.NewPredictor(world, *auth)
+			localID = auth.ID
+			pending = nil
+			correctionOffset = maths.Vec3{}
+			wasAlive = auth.Alive
+			return
+		}
+		oldPos := predictor.Actor.Position.Add(correctionOffset)
+		prevAlive := predictor.Actor.Alive
+		ack := client.AckSeq()
+		kept := pending[:0]
+		for _, p := range pending {
+			if p.seq > ack {
+				kept = append(kept, p)
+			}
+		}
+		pending = kept
+		predictor.Reconcile(*auth)
+		if auth.Alive {
+			for _, p := range pending {
+				predictor.Step(p.cmd, p.dt)
+			}
+		}
+		newPos := predictor.Actor.Position
+		if auth.Alive && prevAlive {
+			off := oldPos.Sub(newPos)
+			if off.Length() > 1.0 {
+				off = off.Normalize()
+			}
+			correctionOffset = off
+		} else {
+			correctionOffset = maths.Vec3{}
+		}
+		wasAlive = auth.Alive
+	}
+
+	drawAndPresent := func(overlay bool) error {
+		w, h := g.renderer.Extent()
+		if w <= 0 || h <= 0 {
+			return nil
+		}
+		eye := level.Spawn.Position.Vector().Add(maths.V3(0, 2.75, 0))
+		yaw := spawnAngles.yaw
+		pitch := float32(0)
+		if human != nil {
+			eye = human.Eye()
+			yaw, pitch = hud.viewYaw, hud.viewPitch
+		}
+		aim := session.AimDirection(yaw, pitch)
+		up := maths.V3(0, 1, 0)
+		view := maths.LookAtRH(eye, eye.Add(aim), up)
+		proj := maths.PerspectiveRH(75*maths.DegToRad, float32(w)/float32(h), 0.05, 250)
+		g.renderer.SetCamera(proj.Mul(view), eye)
+		if human != nil && human.Alive {
+			right := aim.Cross(up).Normalize()
+			if right.LengthSquared() < 1e-6 {
+				right = maths.V3(1, 0, 0)
+			}
+			recoil := hud.recoilTTL / 0.08
+			if recoil < 0 {
+				recoil = 0
+			}
+			gunPos := eye.Add(aim.Scale(0.34 - recoil*0.025)).Add(right.Scale(0.155)).Add(maths.V3(0, -0.135, 0))
+			gunModel := maths.M4Translate(gunPos).
+				Mul(maths.M4Rotation(quatFromForward(aim))).
+				Mul(maths.M4Scale(maths.V3(0.25, 0.25, 0.25)))
+			gunInst.SetTransform(gunModel)
+		} else {
+			gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
+		}
+
+		batch.Reset(float32(w), float32(h))
+		keenScore, alienScore := 0, 0
+		winner := session.TeamNone
+		if snap, ok := client.LatestSnapshot(); ok {
+			keenScore, alienScore = snap.Score[session.TeamKeen], snap.Score[session.TeamAlien]
+			winner = snap.Winner
+		}
+		drawArenaHUD(&batch, float32(w), float32(h), keenScore, alienScore, winner, human, hud)
+		if !hadSnapshot {
+			pw2 := float32(360)
+			px, py := float32(w)*0.5-pw2*0.5, float32(h)*0.5-46
+			drawPanel(&batch, px, py, pw2, 92)
+			batch.TextCentered(float32(w)*0.5, py+20, 3, "CONNECTED", ui.ColorGreen)
+			batch.TextCentered(float32(w)*0.5, py+58, 2, "WAITING FOR FIRST SNAPSHOT", ui.ColorDim)
+		}
+		if overlay {
+			drawPauseOverlay(&batch, float32(w), float32(h), pauseSelection, g.uiMouseX, g.uiMouseY, "LAN CLIENT - INPUT PAUSED, HOST CONTINUES")
+		}
+		g.renderer.SetUI(batch.Vertices)
+		if err := g.renderer.Frame(); err != nil {
+			if errors.Is(err, vulkan.ErrOutOfDate) {
+				iw, ih := g.window.Size()
+				if err := g.renderer.Resize(iw, ih); err != nil {
+					return err
+				}
+			} else {
+				return err
+			}
+		}
+		g.frameCount++
+		return nil
+	}
+
+	refreshSnapshot := func(dt float32) error {
+		// Decay visual prediction correction and message timers.
+		if dt > 0 {
+			if correctionOffset.LengthSquared() > 1e-6 {
+				decay := float32(math.Exp(-float64(dt) / 0.09))
+				correctionOffset = correctionOffset.Scale(decay)
+				if correctionOffset.LengthSquared() < 1e-5 {
+					correctionOffset = maths.Vec3{}
+				}
+			}
+			if hud.lastMessageTTL > 0 {
+				hud.lastMessageTTL -= dt
+			}
+			if hud.hitMarkerTTL > 0 {
+				hud.hitMarkerTTL -= dt
+			}
+			if hud.recoilTTL > 0 {
+				hud.recoilTTL -= dt
+			}
+			if hud.chargeAlertTTL > 0 {
+				hud.chargeAlertTTL -= dt
+			}
+			for i := range tracers {
+				if tracers[i].ttl > 0 {
+					tracers[i].ttl -= dt
+					if tracers[i].ttl <= 0 {
+						tracers[i].instance.SetTransform(maths.M4Scale(maths.Vec3{}))
+					}
+				}
+			}
+		}
+
+		snap, ok := client.InterpolatedSnapshot(50*time.Millisecond, localIndex)
+		latest, latestOK := client.LatestSnapshot()
+		if !ok && !latestOK {
+			return nil
+		}
+		hadSnapshot = true
+		if !ok {
+			snap = latest
+		}
+		for i := range snap.Actors {
+			a := snap.Actors[i]
+			isLocal := a.Kind == session.KindKeen && a.Owner == localIndex
+			if isLocal {
+				ptr := localCopy
+				actorCopies[a.ID] = ptr
+				if err := ensureVisual(a.ID, ptr, a); err != nil {
+					return err
+				}
+				localID = a.ID
+				human = ptr
+				continue
+			}
+			ptr, exists := actorCopies[a.ID]
+			if !exists {
+				copyVal := a
+				ptr = &copyVal
+				actorCopies[a.ID] = ptr
+			}
+			if err := ensureVisual(a.ID, ptr, a); err != nil {
+				return err
+			}
+		}
+		// Override the local actor copy with predicted movement while keeping
+		// authoritative health/ammo/reload fields from the newest snapshot.
+		if predictor != nil {
+			if _, exists := actorCopies[localID]; exists {
+				applyPredictedLocal(localCopy, predictor, correctionOffset, latest, localIndex)
+				actorCopies[localID] = localCopy
+				human = localCopy
+			}
+		}
+		if human != nil && human.Alive && !wasAlive {
+			hud.viewYaw = 0
+			hud.viewPitch = 0
+		}
+		wasAlive = human != nil && human.Alive
+
+		for _, id := range order {
+			v := visuals[id]
+			switch {
+			case v.yorp != nil:
+				updateYorpVisual(v, yorpScale, yorpOffsetY, dt)
+			case v.garg != nil:
+				updateGargVisual(v, gargParams(level, gargScale, gargOffsetY), dt)
+			case v.keen != nil:
+				updateKeenVisual(v, keenScale, keenOffsetY, dt)
+			}
+		}
+
+		// Replicated gameplay events drive tracers, hit markers, and alerts.
+		events := client.TakeEvents()
+		handleArenaEvents(events, &hud, tracers, human)
+		for i := range tracers {
+			if tracers[i].ttl <= 0 {
+				continue
+			}
+			start, end := tracers[i].start, tracers[i].end
+			if end.Sub(start).Length() < 0.05 {
+				continue
+			}
+			tracers[i].instance.SetTransform(beamMatrix(start, end, 0.035))
+		}
+		return nil
+	}
+
+	leaveToMenu := func() (string, bool, error) {
+		client.SendInput(session.Command{})
+		g.window.ReleaseMouse()
+		g.window.SetCursorVisible(true)
+		if g.cfg.menu {
+			return menuSentinel, false, nil
+		}
+		return "", true, nil
+	}
+
+	running := true
+	for running {
+		start := time.Now()
+		select {
+		case <-g.signals:
+			g.window.ReleaseMouse()
+			return "", true, nil
+		default:
+		}
+		select {
+		case <-client.WaitClosed():
+			reason := client.DisconnectReason()
+			if reason == "" {
+				reason = "host ended the session"
+			}
+			g.lastMenuMessage = "Disconnected: " + reason
+			return leaveToMenu()
+		default:
+		}
+		if paused {
+			in, err := g.pollUIInput()
+			if err != nil {
+				return "", false, err
+			}
+			if in.Quit {
+				g.window.ReleaseMouse()
+				return "", true, nil
+			}
+			pw, ph := float32(in.Width), float32(in.Height)
+			for i := 0; i < 2; i++ {
+				if pauseButtonRect(pw, ph, i).contains(in.MouseX, in.MouseY) {
+					pauseSelection = i
+				}
+			}
+			if in.pressed(keyUp) || in.pressed(keyDown) {
+				pauseSelection = 1 - pauseSelection
+			}
+			activate := in.pressed(keyEnter)
+			for i := 0; i < 2; i++ {
+				if in.Clicked && pauseButtonRect(pw, ph, i).contains(in.ClickX, in.ClickY) {
+					pauseSelection = i
+					activate = true
+				}
+			}
+			if in.pressed(keyEscape) || (activate && pauseSelection == 0) {
+				paused = false
+				g.window.CaptureMouse()
+				g.window.SetCursorVisible(false)
+				g.keys = make(map[int]bool)
+				g.mouse = make(map[int]bool)
+				wall = core.NewWallClock()
+				continue
+			}
+			if activate && pauseSelection == 1 {
+				return leaveToMenu()
+			}
+			dt := float32(wall.Delta())
+			if dt > 0.1 {
+				dt = 0.1
+			}
+			if err := refreshSnapshot(dt); err != nil {
+				return "", false, err
+			}
+			if err := drawAndPresent(true); err != nil {
+				return "", false, err
+			}
+			if g.cfg.frames > 0 && g.frameCount >= g.cfg.frames {
+				return "", true, nil
+			}
+			if elapsed := time.Since(start); elapsed < 8*time.Millisecond {
+				time.Sleep(8*time.Millisecond - elapsed)
+			}
+			continue
+		}
+
+		for {
+			event, ok := g.window.Poll()
+			if !ok {
+				break
+			}
+			switch event.Type {
+			case sdl2.EventQuit:
+				g.window.ReleaseMouse()
+				return "", true, nil
+			case sdl2.EventKey:
+				g.keys[event.Key] = event.Action != 0
+				if event.Action == 1 && event.Key == keyEscape {
+					paused = true
+					pauseSelection = 0
+					client.SendInput(session.Command{})
+					g.window.ReleaseMouse()
+					g.window.SetCursorVisible(true)
+					g.uiMouseX = 0
+					g.uiMouseY = 0
+				}
+			case sdl2.EventMouseButton:
+				g.mouse[event.Button] = event.Action != 0
+			case sdl2.EventMouseMove:
+				hud.viewYaw += float32(event.MouseDX) * 0.0022
+				hud.viewPitch -= float32(event.MouseDY) * 0.0022
+				hud.viewPitch = clamp(hud.viewPitch, -1.45, 1.45)
+			case sdl2.EventResize:
+				if event.Width > 0 && event.Height > 0 {
+					if err := g.renderer.Resize(event.Width, event.Height); err != nil {
+						return "", false, err
+					}
+				}
+			}
+		}
+		if paused {
+			continue
+		}
+		frameSeconds := wall.Delta()
+		dt := float32(frameSeconds)
+		if dt > 0.1 {
+			dt = 0.1
+		}
+		steps, _ := cfgClock.Advance(float64(frameSeconds))
+		cmd := session.Command{
+			Yaw: hud.viewYaw, Pitch: hud.viewPitch,
+			Jump: g.keys[int(' ')], Fire: g.keys[int('f')] || g.mouse[1], Reload: g.keys[int('r')],
+		}
+		if g.keys[int('w')] || g.keys[keyUp] {
+			cmd.Forward = 1
+		}
+		if g.keys[int('s')] || g.keys[keyDown] {
+			cmd.Forward = -1
+		}
+		if g.keys[int('a')] || g.keys[keyLeft] {
+			cmd.Strafe = -1
+		}
+		if g.keys[int('d')] || g.keys[keyRight] {
+			cmd.Strafe = 1
+		}
+		for i := 0; i < steps; i++ {
+			reconcile()
+			if predictor != nil && predictor.Actor.Alive {
+				seq := client.SendInput(cmd)
+				if seq != 0 {
+					predictor.Step(cmd, fixedDT)
+					pending = append(pending, pendingInput{seq: seq, cmd: cmd, dt: fixedDT})
+					if len(pending) > 240 {
+						pending = append([]pendingInput(nil), pending[len(pending)-240:]...)
+					}
+				}
+			} else {
+				client.SendInput(session.Command{})
+			}
+		}
+		if err := refreshSnapshot(dt); err != nil {
+			return "", false, err
+		}
+		if err := drawAndPresent(false); err != nil {
+			return "", false, err
+		}
+		if g.cfg.frames > 0 && g.frameCount >= g.cfg.frames {
+			return "", true, nil
+		}
+		if elapsed := time.Since(start); elapsed < 2*time.Millisecond {
+			time.Sleep(2*time.Millisecond - elapsed)
+		}
+	}
+	return "", true, nil
+}
+
+func applyPredictedLocal(dst *session.Actor, predictor *session.Predictor, offset maths.Vec3, latest session.Snapshot, localIndex int) {
+	if dst == nil || predictor == nil {
+		return
+	}
+	*dst = predictor.Actor
+	dst.Position = predictor.Actor.Position.Add(offset)
+	// Keep authoritative HUD/combat fields (health, ammo, reload, respawn
+	// state) from the newest snapshot, even when a fixed tick has not reconciled
+	// the movement prediction yet.
+	for i := range latest.Actors {
+		a := latest.Actors[i]
+		if a.Kind == session.KindKeen && a.Owner == localIndex {
+			pos, vel, yaw, pitch, grounded := dst.Position, dst.Velocity, dst.Yaw, dst.Pitch, dst.Grounded
+			*dst = a
+			if predictor.Actor.Alive && a.Alive {
+				dst.Position, dst.Velocity, dst.Yaw, dst.Pitch, dst.Grounded = pos, vel, yaw, pitch, grounded
+			}
+			return
+		}
+	}
+}

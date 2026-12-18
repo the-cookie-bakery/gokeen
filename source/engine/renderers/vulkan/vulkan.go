@@ -68,6 +68,7 @@ type Renderer struct {
 	lightDirection        [4]float32
 	lightColor            [4]float32
 	ambientColor          [4]float32
+	ui                    *uiState
 }
 
 func New(window *sdl2.Window, width, height int) (*Renderer, error) {
@@ -140,6 +141,10 @@ func New(window *sdl2.Window, width, height int) (*Renderer, error) {
 		return nil, err
 	}
 	if err := r.createPipeline(); err != nil {
+		r.Destroy()
+		return nil, err
+	}
+	if err := r.createUI(); err != nil {
 		r.Destroy()
 		return nil, err
 	}
@@ -388,6 +393,7 @@ func (r *Renderer) Destroy() {
 	}
 	if r.device != nil {
 		r.destroyScene()
+		r.destroyUI()
 		if r.pipeline != nil {
 			C.vkDestroyPipeline(r.device, r.pipeline, nil)
 		}

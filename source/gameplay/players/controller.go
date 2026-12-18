@@ -26,6 +26,7 @@ type Controller struct {
 	Gravity        float32
 	Grounded       bool
 	Yaw            float32
+	PogoAllowed    bool
 	PogoEnabled    bool
 	PogoDeployed   bool
 	PogoSpeed      float32
@@ -50,6 +51,7 @@ func New(position maths.Vec3) *Controller {
 		AirControl:   0.35,
 		JumpSpeed:    9.5,
 		Gravity:      26,
+		PogoAllowed:  true,
 		PogoSpeed:    15,
 		Health:       100,
 		MaxHealth:    100,
@@ -59,8 +61,18 @@ func New(position maths.Vec3) *Controller {
 }
 
 func (c *Controller) TogglePogo() {
-	if c.PogoEnabled {
+	if c.PogoAllowed && c.PogoEnabled {
 		c.PogoDeployed = !c.PogoDeployed
+	}
+}
+
+// SetPogoRule applies the level's explicit pogo rule. Disallowing pogo also
+// strips any ownership/deployment carried over from another level.
+func (c *Controller) SetPogoRule(allowed bool) {
+	c.PogoAllowed = allowed
+	if !allowed {
+		c.PogoEnabled = false
+		c.PogoDeployed = false
 	}
 }
 
@@ -93,7 +105,7 @@ func (c *Controller) Update(dt float32, in Input, world *physics.Mesh) {
 	}
 	c.Velocity.Y -= c.Gravity * dt
 	if c.Grounded && in.Jump {
-		if c.PogoEnabled && c.PogoDeployed {
+		if c.PogoAllowed && c.PogoEnabled && c.PogoDeployed {
 			c.Velocity.Y = c.PogoSpeed
 		} else {
 			c.Velocity.Y = c.JumpSpeed

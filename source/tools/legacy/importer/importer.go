@@ -148,6 +148,7 @@ func (c *Converter) WriteLevelSeed(levelID levels.LevelID, name, meshID, collisi
 				Intensity: 1,
 			},
 		},
+		Rules: &levels.Rules{PogoAllowed: true},
 		Geometry: []levels.GeometryInstance{{
 			ID:        "static",
 			Mesh:      meshID,

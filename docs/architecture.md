@@ -37,14 +37,20 @@ structure. This table is the quick reference for what actually exists.
 | SDL2 gamepad/audio | Not implemented |
 | Vulkan static mesh rendering | Implemented |
 | Vulkan skinned rendering | Implemented |
-| Vulkan sprite/UI rendering | Not implemented |
+| Vulkan UI/2D rendering | Implemented (alpha-blended quads, bitmap font atlas) |
+| Vulkan sprite/skybox rendering | Not implemented |
 | Blinn-Phong + lightmap | Implemented |
 | HDR/post/shadows | Not implemented |
-| BVH/raycast/capsule | Implemented; movement tuning partial |
-| Player controller | Implemented |
-| Pogo | Implemented |
-| Laser + ammo | Implemented (moving projectiles) |
-| Yorp actor/stun | Implemented, static model only |
+| BVH/raycast/capsule | Implemented; capsule-vs-capsule separation and grid navigation added for sessions; step-up tuning partial |
+| Session simulation | Implemented: N human slots, teams, Yorp/Garg bots, hit-scan, respawn, score |
+| Practice arena | Implemented: first-party brush compiler, embedded level, first-person solo runtime |
+| LAN multiplayer | Implemented listen-server host + clients: discovery, TCP lobby, UDP input/snapshots; no prediction/interpolation yet |
+| UI pipeline and menus | Implemented: 2D alpha UI, bitmap font, main/host/join/lobby/pause/HUD |
+| Text input bridge | Implemented (SDL_TEXTINPUT via `EventText`) |
+| Player controller (legacy) | Implemented |
+| Pogo | Implemented; governed by explicit per-level rule |
+| Laser + ammo (legacy) | Implemented (moving projectiles); arena uses session hit-scan rifle |
+| Yorp actor/stun (legacy) | Legacy path uses static model; arena/session uses skinned `yorp_skinned` with legacy clips |
 | Keen skinned animation | Implemented: walk/jump/shoot/pogo/die clips |
 | Cursor lifecycle | Implemented: release on exit/signals |
 | Pickups/score/key/health | Implemented for a subset of items |
@@ -164,6 +170,8 @@ limits, hashes, and cross-references before exposing typed lookups.
 A level is a typed JSON document:
 
 - Environment and lighting.
+- Explicit gameplay rules, currently `rules.pogo_allowed` (required in every
+  level; no implicit default).
 - Geometry instances referencing mesh assets.
 - Spawn point.
 - Entities with typed properties.
@@ -227,7 +235,8 @@ Planned but not implemented:
 
 - Validation layers/debug messenger.
 - Staging-buffer uploads and device-local vertex/index buffers.
-- Alpha, sprite, skybox, and UI pipelines.
+- Alpha-test, additive sprite, and skybox pipelines (an alpha-blended UI
+  pipeline exists).
 - Multi-frame-in-flight synchronization.
 - HDR target, tone mapping, FXAA, bloom, SSAO.
 - Shadow maps and frustum culling.
@@ -298,6 +307,13 @@ bones, jeans/shirt/white to the body chain, and the pogo stick itself to a
 root-child `Pogo` bone. The pogo mesh keeps the authored pogo pose at bind; an
 empty bind-pose clip keeps the feet planted while the hands remain on the
 handle.
+Yorp uses the same generic skinned B3D importer: `YorpWalk.b3d` is the base
+with `skel_yorp` (13 nodes), and `YorpWalk`/`YorpThink`/`YorpThink2`/
+`YorpConk`/`YorpDie` become clips `walk`/`think`/`think2`/`conk`/`die`. The
+arena runtime selects `walk` while moving, `think` when idle, `conk` on hit
+flash, and `die` while dead. The static `yorp` mesh remains for the legacy
+level path.
+
 `KeenDie.b3d` is a squashed head+feet death shell with a `ROOT`+`joint1..5`
 rig. Its joint rotation deltas are retargeted onto the labelled skeleton:
 `joint1` to `PelvisC`, `joint2` to `AnkleR`, `joint3` to `FootR`, `joint4` to
@@ -351,9 +367,91 @@ session loop:
 6. Resolve exit triggers and transition to the next level.
 
 The typed ECS and fixed-step clock exist as tested scaffolding but are not yet
-wired into this loop. There is no scene manager yet. The current gameplay uses
-plain controller structs in `gameplay/players`, `gameplay/enemies`, and
-`gameplay/pickups`.
+wired into this loop. There is no scene manager yet.
+
+The Practice Arena uses a separate headless module, `gameplay/session`:
+
+- `Session` owns a fixed-step list of actors, stable actor IDs, N human player
+  slots, bot actors, team scores, events, and explicit level rules.
+- Humans and bots submit the same `Command` shape (`Forward`, `Strafe`, `Yaw`,
+  `Pitch`, `Jump`, `Fire`, `Reload`). This is the intended boundary for future
+  LAN input and server snapshots.
+- `WorldFromLevel` combines all geometry collision meshes with transforms.
+- Actor movement uses the existing capsule solver; dynamic separation resolves
+  horizontal actor capsules with mass weighting, then `ResolveCapsule`
+  re-projects moved actors out of static geometry.
+- Hit-scan rays test the static world first, then per-actor body capsules and
+  head spheres. Damage, kill events, team score, and respawn timers are
+  server-owned state.
+- Yorp and Garg bots use collision-derived navigation grids built per profile.
+  Grid nodes are sampled every metre, filtered by capsule clearance, linked by
+  ramp-sized height steps, and searched with A*.
+- Garg charges are a state machine (`windup -> dashing -> recover`) with a
+  locked direction, one impact per dash, and line-of-sight gating.
+- `cmd/gokeen/arena.go` is the first-person presentation/client of this
+  session. It does not mutate simulation state.
+
+The first-party arena is generated by `tools/content/arena` from sorted convex
+box/ramp brushes and emitted into the runtime pack and `levels/data/arena.json`.
+The layout is symmetric about both X and Z and includes zone material
+submeshes, spawn markers, and side/central tunnels.
+
+### UI and menus
+
+`engine/ui` is an immediate-mode 2D batch with filled rectangles, outlines,
+lines, text, and a procedural 5x7 bitmap font atlas. `engine/renderers/vulkan`
+exposes it through a depth-disabled, alpha-blended pipeline (`shaders/ui.*`),
+a dedicated descriptor set, and a host-mapped vertex buffer updated once per
+frame after the previous frame fence. UI vertices are supplied in pixel
+coordinates with a top-left origin and converted to NDC using the renderer
+extent.
+
+`cmd/gokeen/menu.go` runs a small screen state machine (main, host setup,
+join, lobby) and launches solo, host, or client game loops. `cmd/gokeen/arena.go`
+and `arena_client.go` draw the HUD and pause overlay through the same batch.
+SDL text input is bridged through `EventText`, and menu fields edit the active
+value with Tab/click/typing/Backspace.
+
+### LAN networking
+
+`gameplay/netplay` is built on the session command/event/snapshot boundary:
+
+- Discovery is UDP broadcast plus loopback on port 27114, one JSON beacon per
+  second. `Discover` listens briefly, collapses duplicate broadcast/loopback
+  entries, and returns joinable `ip:port` addresses. Direct address entry is
+  always available.
+- The TCP control channel is newline-delimited JSON. Clients send `hello`;
+  hosts reply `welcome` with a network slot and secret UDP token, then push
+  `lobby` updates. The server rejects a mismatched protocol version, a full
+  lobby, or a lobby that has already started.
+- Gameplay uses same-port UDP. Client inputs are fixed 32-byte datagrams with
+  a token, sequence number, four float axes, and action flags. The host maps
+  token to network slot and session index, records the source UDP endpoint,
+  and applies the latest command per tick through `ApplyRemoteInputs`.
+- Snapshots are compact binary datagrams containing tick/time, team scores,
+  winner, per-actor presentation state, the newest acknowledged input
+  sequence, and recent gameplay events. The host sends one roughly every two
+  120 Hz ticks (60 Hz) to learned endpoints; client tokens prevent stale or
+  misdirected packets from being accepted.
+- Hosts run the authoritative session and render their own local Keen in
+  first person; remote/host Keens are skinned world actors on the other peers.
+- Client input is sent once per 120 Hz prediction tick with a monotonically
+  increasing sequence number. The local Keen uses `session.Predictor`, which
+  calls the same movement kernel as the authoritative session, then keeps a
+  pending input list. On each new snapshot it resets to the authoritative
+  actor state, drops inputs `<= ackSeq`, replays the rest, and smooths small
+  corrections with a decaying visual offset. Hitscan firing and damage remain
+  host-authoritative.
+- Clients keep an eight-snapshot history and render remote actors about 50 ms
+  behind the newest snapshot, interpolating position, velocity, and yaw
+  between the bracketing snapshots while avoiding teleport interpolation
+  across respawns. The local player's actor copy always comes from prediction
+  plus the newest authoritative HUD/combat fields.
+- Gameplay events are appended to snapshot datagrams (capped at the most
+  recent 12) and consumed once by the client runtime to drive tracers, hit
+  markers, reload/charge messages, and respawn resets.
+- `Host.ApplyRemoteInputs` zeroes commands for disconnected clients so a lost
+  connection cannot leave a held movement/fire input active forever.
 
 Implemented game flow:
 

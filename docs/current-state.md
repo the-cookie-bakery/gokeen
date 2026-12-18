@@ -11,14 +11,24 @@ GoKeen is now a runnable Linux prototype with:
 
 - Embedded legacy-derived assets.
 - Vulkan-rendered static levels.
-- A third-person Keen player with collision, jumping, and pogo bounce.
-- Skinned walk/jump/shoot animation for Keen.
-- A hand-held gun and moving laser projectiles.
-- Yorp actors with a stun state.
-- Pickups, player state, exit triggers, and level transitions.
+- Legacy third-person Keen levels with collision, jumping, and pogo bounce.
+- A first-party symmetric practice arena built from authored box/ramp brushes.
+- A headless fixed-step session simulation with N human slots, teams,
+  capsule-vs-capsule actor collision, hit-scan combat, respawning Yorps and
+  Gargs, and collision-derived navigation.
+- A first-person arena mode with mouse look, a gun viewmodel, tracer feedback,
+  and a 2D HUD/crosshair/hit markers.
+- A 2D UI pipeline (alpha-blended quads, procedural bitmap font) with a main
+  menu, Solo Practice, Host LAN Game setup, Join LAN Game with LAN discovery,
+  lobby, pause overlay, and HUD.
+- A LAN listen-server implementation: TCP lobby/control channel, UDP input and
+  snapshot transport, host discovery beacons, and multi-human Keen clients
+  rendered on every peer.
+- Skinned walk/jump/shoot animation for Keen and skinned Garg clips.
+- Pickups, player state, exit triggers, and legacy level transitions.
 
-It is not yet a complete game. Animation, HUD art, audio, full level entity
-placement, and the remaining levels' gameplay loops are still pending.
+It is not yet a complete game. The menu/UI pipeline, LAN networking, audio,
+full HUD art, and the legacy levels' gameplay loops are still pending.
 
 ## Build and Run
 
@@ -29,19 +39,42 @@ make generate      # legacy assets -> glTF/JSON/pack, compile shaders
 make test          # go test ./...
 make vet           # go vet ./...
 make build         # binaries in build/
-make run           # run Level 1
+make run           # open the main menu (Solo, Host LAN, Join LAN)
 ```
 
-Direct run examples:
+From the menu: choose SOLO PRACTICE to fight alien bots, HOST LAN GAME to
+configure and start a listen server, or JOIN LAN GAME to pick a discovered
+session (or enter `ip:port`). Start a second instance for the joining client.
+
+Direct run examples (any gameplay/debug flag bypasses the menu):
 
 ```sh
-go run ./cmd/gokeen -level level1
-go run ./cmd/gokeen -level map -fly
+go run ./cmd/gokeen -level arena -frames 30     # direct arena smoke test
+go run ./cmd/gokeen -level arena -yorps 6 -gargs 2
+go run ./cmd/gokeen -level level1             # legacy third-person level
+go run ./cmd/gokeen -level map -fly           # free-fly level viewer
 go run ./cmd/gokeen -level level2 -pogo -autofire
-go run ./cmd/gokeen -spawn-at-exit -frames 5   # verify Level 1 -> Level 2
+go run ./cmd/gokeen -level level1 -spawn-at-exit -frames 5   # Level 1 -> Level 2
 ```
 
 ## Controls
+
+Practice Arena (first person):
+
+| Input | Action |
+|---|---|
+| `W`, `A`, `S`, `D` | Move |
+| Mouse | Look |
+| `Space` | Jump |
+| `F` or left mouse | Fire the hit-scan pulse rifle |
+| `R` | Reload the magazine |
+| `Escape` | Pause overlay (Resume / Leave to Menu) |
+
+Menus use the mouse, or Up/Down + Enter for the main menu. Forms use Tab or
+click to change fields, typing for text, Backspace, Enter for the primary
+action, and Escape to go back.
+
+Legacy third-person levels:
 
 | Input | Action |
 |---|---|
@@ -71,12 +104,16 @@ look around.
 
 Current pack:
 
-- 21 meshes
-- 117 materials
-- 35 textures
-- 2 skeletons (Keen 26 bones, legacy death 6 bones)
-- 6 animation clips (`walk`, `jump`, `shoot`, `pogo`, `die`, legacy `death`)
-- approximately 6.0 MiB
+- 25 meshes (including the generated arena visual/collision meshes and
+  skinned Yorp)
+- 131 materials
+- 37 textures
+- 4 skeletons (Keen 26 bones, legacy death 6 bones, Garg 18 bones, Yorp 13
+  bones)
+- 16 animation clips (Keen `walk`/`jump`/`shoot`/`pogo`/`die`, legacy `death`,
+  Garg `think`/`walk`/`run`/`die`/`dead`, Yorp
+  `walk`/`think`/`think2`/`conk`/`die`)
+- approximately 6.2 MiB
 
 ### Rendering
 
@@ -91,9 +128,12 @@ Current pack:
 - Push-constant material/model data.
 - Fly camera and third-person camera with corrected mouse direction.
 
+- UI pipeline for alpha-blended screen-space quads and bitmap-font text (single
+  procedural atlas texture, dynamic host-mapped vertex buffer).
+
 Not implemented in the renderer yet:
 
-- Alpha-test, alpha-blend, additive, sprite, skybox, UI pipelines.
+- Alpha-test, additive, sprite, and skybox pipelines.
 - HDR target, tone mapping, FXAA, bloom, SSAO.
 - Shadow maps.
 - Point/spot lights.
@@ -111,9 +151,104 @@ Not implemented in the renderer yet:
 - Pogo bounce.
 - Fall respawn and lives counter.
 - No tuned step-up/slope/ledge handling yet.
+- Capsule solver projects horizontal movement up arena ramps; ramp climbing
+  works but horizontal speed is reduced because depenetration does not yet
+  remove the velocity component into the slope.
+- `ResolveCapsule` supports depenetration after dynamic actor separation.
 - Third-person camera has no spring-arm collision yet.
 
-### Gameplay
+### Level rules
+
+- Level format version 3 requires an explicit `rules` block on every level.
+- `rules.pogo_allowed` is required by custom JSON unmarshalling; omitting it or
+  omitting the whole block is a validation error. There is no default.
+- The arena sets `pogo_allowed: false`; legacy levels set it to `true`.
+- Pogo pickups, deployment, bounce logic, and debug flags honour the rule.
+
+### Practice Arena and session simulation
+
+- `tools/content/arena` authors the arena as sorted box/ramp brushes, mirrored
+  across both X and Z, and compiles them into:
+  - `arena_visual` with nine zone material submeshes (`floor`, `high`, `ramp`,
+    `wall`, `cover`, `tunnel`, `overlook`, `spawn`, `border`),
+  - `arena_collision` (shared triangle geometry),
+  - procedural grid texture and tinted materials,
+  - `levels/data/arena.json` with explicit rules and spawn markers.
+- Layout: Keen high ground at `-X`, alien high ground at `+X`, protected rear
+  spawn alcoves, two wide ramps per side, exposed central overlooks, a cover
+  maze, a central roofed tunnel with side openings, and two side tunnels along
+  the outer walls.
+- `gameplay/session` is a headless simulation with:
+  - stable actor IDs, N human slots, teams (Keen/Alien), and shared command
+    structures for human and bot input,
+  - profiles for Keen, Yorp, and Garg (collision, speed, health, hit zones),
+  - actor-vs-actor horizontal capsule separation with mass weighting, followed
+    by static-geometry re-projection,
+  - hit-scan pulse rifle with body/head hit zones, magazine, reload, cooldown,
+    and tracers,
+  - health, damage, kill events, team score, respawn timers, and match winner,
+  - Yorp swarm AI and Garg charge AI (windup, locked dash, impact, recovery),
+  - collision-derived per-profile navigation grids with A* pathing and
+    clearance for Garg-sized actors,
+  - explicit spawn-marker selection that rotates through nest, side-tunnel,
+    and central-tunnel points and avoids spawning next to enemies.
+- `cmd/gokeen` has a first-person arena runtime using the session for all
+  gameplay state. It renders skinned Yorp and Garg clips, skinned remote Keen
+  teammates, a gun viewmodel, UI crosshair/HUD, and tracer beams.
+- `Garg` (`garg`, `skel_garg`, clips `think`/`walk`/`run`/`die`/`dead`) is
+  imported from `NPC/Garg2`; `Yorp` (`yorp_skinned`, `skel_yorp`, clips
+  `walk`/`think`/`think2`/`conk`/`die`) is imported from `NPC/Yorp1h`.
+  Yorp runtime states use `walk` while moving, `think` when idle, `conk` on hit
+  flash, and `die` when dead.
+
+### UI, menus, and LAN multiplayer
+
+- `engine/ui` provides an immediate-mode 2D batch (filled rectangles,
+  outlines, lines, text with a procedural 5x7 bitmap font) and a 128x128 font
+  atlas (glyph cells in the upper half, solid white in the lower half).
+- `engine/renderers/vulkan` has a depth-disabled, alpha-blended UI pipeline
+  using `shaders/ui.vert` and `shaders/ui.frag`, a dedicated descriptor set,
+  and a dynamic vertex buffer. UI coordinates are pixels with a top-left
+  origin.
+- SDL text input is bridged as `EventText` and enabled with
+  `SDL_StartTextInput` for menu text fields.
+- `cmd/gokeen/menu.go` implements:
+  - Main menu: Solo Practice, Host LAN Game, Join LAN Game, Quit.
+  - Host setup: player/server names, port, max human slots, Yorp/Garg counts,
+    score limit.
+  - Join: automatic LAN discovery list, manual `ip:port` entry, player name.
+  - Lobby: Keen roster, host badge, settings, LAN address, Start Game for the
+    host, waiting state for clients, disconnect handling.
+- In-game HUD: dynamic crosshair with hit marker feedback, health bar, ammo/
+  reload bar, team score strip, combat/charge messages, respawn overlay,
+  match-winner banner, and pause overlay.
+- `gameplay/netplay` implements the LAN stack:
+  - Host discovery: UDP beacons every second on `255.255.255.255:27114` and
+    loopback, with duplicate-beacon collapsing in the client list.
+  - TCP newline-delimited JSON control channel: hello/welcome/lobby/error
+    messages, roster updates, slot assignment, disconnect detection.
+  - UDP input datagrams (32 bytes: magic, token, sequence, four floats,
+    action flags) and compact snapshots (magic, token, acknowledged input
+    sequence, tick/time, scores, winner, compact per-actor state, recent
+    gameplay events) at roughly 60 Hz.
+  - Host-authoritative simulation: host owns the session, applies remote
+    inputs per session slot, broadcasts snapshots with each client's latest
+    acknowledged input sequence and recent events to learned UDP endpoints.
+  - Client sends one sequenced input per 120 Hz prediction tick. The local
+    Keen is predicted with `session.Predictor` (same movement kernel as the
+    host) and reconciled by resetting to the acknowledged snapshot state and
+    replaying unacknowledged inputs. Small positional corrections are smoothed
+    with a decaying visual offset.
+  - Remote/host actors are interpolated from an eight-snapshot history with a
+    50 ms render delay; the local Keen always uses predicted current movement
+    plus authoritative health/ammo state from the newest snapshot.
+  - Replicated shot/hit/kill/reload/charge/respawn events drive client
+    tracers, hit markers, HUD messages, and charge warnings.
+  - Remote/host Keen actors are drawn as skinned models on every peer.
+  - Joining is lobby-only; the host leaving ends the session for clients.
+    There is no dedicated-server mode, matchmaking, NAT traversal, or relay.
+
+### Gameplay (legacy third-person path)
 
 - Skinned Keen model with walk/jump/shoot animation and head pitch.
 - Character body rotates with camera yaw (correct left/right direction).
@@ -158,6 +293,7 @@ Not implemented yet:
 
 | Level | Geometry | Entity placement | Runtime status |
 |---|---|---|---|
+| `arena` | generated first-party | spawn markers + rules | First-person solo vs bots; menu/LAN pending |
 | `map` | imported | none yet | Loads and renders |
 | `level1` | imported | 1 Yorp, pogo, gun, exit | Playable loop with transition |
 | `level2` | imported | none yet | Loads and renders |
@@ -183,15 +319,18 @@ go test -count=1 ./...   PASS
 go vet ./...             PASS
 make assetcheck          PASS
 make levelcheck          PASS
-go run ./cmd/gokeen -spawn-at-exit -frames 5
+go run ./cmd/gokeen -level arena -frames 30
+                         first-person arena + bots + Garg skinned render
+go run ./cmd/gokeen -level level1 -spawn-at-exit -frames 5
                          Level 1 -> Level 2 transition verified
-go run ./cmd/gokeen -autofire
+go run ./cmd/gokeen -level level1 -autofire
                          moving projectile and gun visual check
 go run ./cmd/gokeen -level level1 -pogo
                          pogo attachment, Ctrl toggle, and bounce visual check
 go run ./cmd/gokeen -level level1 -die
                          legacy death animation/retarget visual check
-gokeen + press K          death pose + 1.2s respawn check
+gokeen (legacy level) + press K
+                         death pose + 1.2s respawn check
 ```
 
 Renderer smoke checks have been performed manually with screenshots on the
@@ -220,12 +359,29 @@ local X11 display. There is no automated pixel test yet.
 
 ## Known Limitations
 
+- LAN clients predict only their own Keen's movement with the shared movement
+  kernel and replay unacknowledged inputs on correction. Weapon firing,
+  damage, bot simulation, and actor-actor collision remain host-authoritative;
+  there is no lag compensation for hitscan yet.
+- Remote actors are interpolated about 50 ms behind the newest snapshot using
+  a short snapshot history. Local movement corrections use a temporary visual
+  offset that decays instead of snapping the camera.
+- LAN joining is lobby-only; there is no join-in-progress, reconnect, host
+  migration, dedicated-server UI, or internet/NAT support. LAN testing has
+  been on loopback in two local processes; a two-machine switch test is still
+  recommended.
+- Replicated gameplay events are carried in snapshot datagrams and capped at
+  12 recent events per snapshot. A very busy two-tick window can therefore
+  drop older tracers, though score/health state still converges through the
+  snapshot itself.
+- PatPat assets remain unused; Yorp and Garg use their skinned legacy clips.
+- Bot navigation uses collision-derived grids and straight waypoint steering;
+  there is no local avoidance beyond actor collision and no tactical squad AI.
 - The `.dat` entity format is only partially decoded; enemy/item/exit placement
   is currently authored JSON rather than fully recovered from legacy data.
-- The renderer has no alpha/sprite/UI passes, so effects and a real HUD are
-  missing.
+- The renderer has an alpha-blended UI pass, but no alpha-test, additive
+  sprite, skybox, or post-processing passes yet.
 - Audio is initialised through SDL but no device/mixer is created yet.
-- Only Keen is animated; Yorps still use a static mesh.
 - The pogo mesh uses rigid material-to-bone weights. Its hands stay in the
   legacy pogo pose; the pogo clip is bind-pose only, so the feet do not animate
   and there is no hand IK.

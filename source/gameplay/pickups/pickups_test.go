@@ -45,6 +45,17 @@ func TestHealthAndKey(t *testing.T) {
 	}
 }
 
+func TestPogoPickupHonorsLevelRule(t *testing.T) {
+	p := players.New(maths.V3(0, 0, 0))
+	p.SetPogoRule(false)
+	if _, ok := Apply(p, Config{Item: Pogo}); ok {
+		t.Fatal("pogo pickup applied while disallowed")
+	}
+	if p.PogoEnabled || p.PogoDeployed || p.Score != 0 {
+		t.Fatalf("pogo pickup had an effect while disallowed: %+v", p)
+	}
+}
+
 func TestUnknownItemDoesNothing(t *testing.T) {
 	p := players.New(maths.V3(0, 0, 0))
 	before := p.Score

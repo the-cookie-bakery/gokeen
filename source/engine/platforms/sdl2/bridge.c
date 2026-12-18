@@ -19,6 +19,7 @@ int gk_init(void) {
         return -1;
     }
     sdl_active = 1;
+    SDL_StartTextInput();
     atexit(gk_atexit_handler);
     return 0;
 }
@@ -93,6 +94,16 @@ int gk_poll(GKEvent *out) {
                 return 1;
             }
             break;
+        case SDL_TEXTINPUT: {
+            out->type = 7;
+            size_t len = strlen(event.text.text);
+            if (len >= sizeof(out->text)) {
+                len = sizeof(out->text) - 1;
+            }
+            memcpy(out->text, event.text.text, len);
+            out->text[len] = '\0';
+            return 1;
+        }
         default:
             break;
         }

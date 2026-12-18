@@ -42,20 +42,26 @@ type config struct {
 	autofire    bool
 	spawnAtExit bool
 	die         bool
+	yorpCount   int
+	gargCount   int
+	menu        bool
 }
 
 type gameRuntime struct {
-	window     *sdl2.Window
-	renderer   *vulkan.Renderer
-	store      *assets.Store
-	pack       *assets.Pack
-	cfg        config
-	keys       map[int]bool
-	mouse      map[int]bool
-	clock      *core.WallClock
-	frameCount int
-	player     *players.Controller
-	signals    chan os.Signal
+	window          *sdl2.Window
+	renderer        *vulkan.Renderer
+	store           *assets.Store
+	pack            *assets.Pack
+	cfg             config
+	keys            map[int]bool
+	mouse           map[int]bool
+	clock           *core.WallClock
+	frameCount      int
+	player          *players.Controller
+	signals         chan os.Signal
+	uiMouseX        float32
+	uiMouseY        float32
+	lastMenuMessage string
 }
 
 type activeEnemy struct {
@@ -85,18 +91,28 @@ func main() {
 	fullscreen := flag.Bool("fullscreen", false, "start fullscreen")
 	frames := flag.Int("frames", 0, "run this many frames then exit (0 = forever)")
 	title := flag.String("title", "GoKeen", "window title")
-	levelID := flag.String("level", "level1", "embedded level id")
+	levelID := flag.String("level", "arena", "embedded level id")
 	fly := flag.Bool("fly", false, "use the free-fly viewer camera instead of the player")
 	pogo := flag.Bool("pogo", false, "start with the pogo stick equipped and deployed")
 	autofire := flag.Bool("autofire", false, "hold the laser trigger (debug)")
 	spawnAtExit := flag.Bool("spawn-at-exit", false, "spawn on the first exit trigger (debug)")
 	die := flag.Bool("die", false, "show the legacy death model (debug)")
+	yorps := flag.Int("yorps", 8, "number of Yorp bots in the arena")
+	gargs := flag.Int("gargs", 2, "number of Garg bots in the arena")
 	flag.Parse()
+	direct := false
+	flag.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "level", "frames", "fly", "pogo", "autofire", "spawn-at-exit", "die":
+			direct = true
+		}
+	})
 
 	cfg := config{
 		width: *width, height: *height, fullscreen: *fullscreen,
 		frames: *frames, title: *title, fly: *fly, pogo: *pogo, autofire: *autofire,
-		spawnAtExit: *spawnAtExit, die: *die,
+		spawnAtExit: *spawnAtExit, die: *die, yorpCount: *yorps, gargCount: *gargs,
+		menu: !direct,
 	}
 	if err := run(cfg, levels.LevelID(*levelID)); err != nil {
 		fmt.Fprintln(os.Stderr, "gokeen:", err)
@@ -123,7 +139,6 @@ func run(cfg config, start levels.LevelID) error {
 	}
 	defer window.Destroy()
 	defer window.ReleaseMouse()
-	window.CaptureMouse()
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(signals)
@@ -143,9 +158,20 @@ func run(cfg config, start levels.LevelID) error {
 		keys: make(map[int]bool), mouse: make(map[int]bool),
 		clock: core.NewWallClock(), player: player, signals: signals,
 	}
+	if cfg.menu {
+		return rt.runMenu()
+	}
+	window.CaptureMouse()
 	current := start
 	for {
-		next, quit, err := rt.playLevel(current)
+		var next string
+		var quit bool
+		var err error
+		if current == "arena" && !cfg.fly {
+			next, quit, err = rt.playArena(current)
+		} else {
+			next, quit, err = rt.playLevel(current)
+		}
 		if err != nil {
 			return err
 		}
@@ -162,6 +188,7 @@ func (g *gameRuntime) playLevel(id levels.LevelID) (next string, quit bool, err 
 		return "", false, fmt.Errorf("load embedded level: %w", err)
 	}
 	fmt.Printf("GoKeen: level %s loaded (%d entities)\n", level.ID, len(level.Entities))
+	g.player.SetPogoRule(level.PogoAllowed())
 	if err := g.renderer.UploadScene(g.store, level); err != nil {
 		return "", false, fmt.Errorf("upload scene: %w", err)
 	}

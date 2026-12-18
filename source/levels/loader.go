@@ -51,6 +51,9 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 			errs = append(errs, errors.New("fog range is invalid"))
 		}
 	}
+	if l.Rules == nil {
+		errs = append(errs, errors.New("rules block is required"))
+	}
 
 	seen := make(map[string]string)
 	addID := func(kind, id string) {

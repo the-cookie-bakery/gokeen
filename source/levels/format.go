@@ -9,9 +9,33 @@ import (
 	"gokeen/engine/mathematics"
 )
 
-const FormatVersion = 2
+const FormatVersion = 3
 
 type LevelID string
+
+// Rules contains the per-level gameplay switches that the simulation must
+// honour. Every field is required in level JSON; there are no implicit
+// defaults. Custom unmarshalling rejects a missing pogo_allowed key instead of
+// silently treating it as false.
+type Rules struct {
+	PogoAllowed bool `json:"pogo_allowed"`
+}
+
+func (r *Rules) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		PogoAllowed *bool `json:"pogo_allowed"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&raw); err != nil {
+		return err
+	}
+	if raw.PogoAllowed == nil {
+		return fmt.Errorf("rules.pogo_allowed is required")
+	}
+	r.PogoAllowed = *raw.PogoAllowed
+	return nil
+}
 
 type Vec3 [3]float32
 
@@ -210,6 +234,7 @@ type Level struct {
 	Name          string             `json:"name"`
 	Metadata      Metadata           `json:"metadata,omitempty"`
 	Environment   Environment        `json:"environment"`
+	Rules         *Rules             `json:"rules"`
 	Geometry      []GeometryInstance `json:"geometry"`
 	Spawn         Spawn              `json:"spawn"`
 	Entities      []EntitySpec       `json:"entities"`
@@ -227,6 +252,12 @@ func (l *Level) UnmarshalJSON(data []byte) error {
 	}
 	*l = Level(a)
 	return nil
+}
+
+// PogoAllowed reports the level's explicit pogo rule. Levels are validated to
+// contain a rules block, so a missing block is treated as disallowed.
+func (l *Level) PogoAllowed() bool {
+	return l != nil && l.Rules != nil && l.Rules.PogoAllowed
 }
 
 func finite32(v float32) bool {

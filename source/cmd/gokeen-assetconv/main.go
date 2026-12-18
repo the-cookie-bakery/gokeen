@@ -9,6 +9,7 @@ import (
 
 	"gokeen/assets"
 	"gokeen/levels"
+	"gokeen/tools/content/arena"
 	"gokeen/tools/legacy/gltf"
 	"gokeen/tools/legacy/importer"
 )
@@ -81,6 +82,9 @@ func run(game, packPath, levelDir, sourceDir, reportPath, backportPath string, f
 		}
 	}
 	conv.AddProceduralAssets()
+	if err := arena.AddToPack(conv.Pack()); err != nil {
+		return fmt.Errorf("build arena assets: %w", err)
+	}
 	for _, job := range modelJobs {
 		fmt.Printf("importing model %s (%s)\n", job.meshID, job.legacy)
 		meshID, err := conv.ImportStatic3DS(job.legacy, job.meshID, job.prefix, true)
@@ -90,6 +94,26 @@ func run(game, packPath, levelDir, sourceDir, reportPath, backportPath string, f
 		if _, err := gltf.ExportMesh(sourceDir, conv.Pack(), meshID); err != nil {
 			return fmt.Errorf("export glTF for %s: %w", job.meshID, err)
 		}
+	}
+	fmt.Println("importing skinned model garg")
+	if _, err := conv.ImportSkinnedB3D("NPC/Garg2/GargWalk1.b3d", "garg", "skel_garg", "garg", []importer.ClipSpec{
+		{Name: "think", File: "NPC/Garg2/GargThink.b3d", Loop: true},
+		{Name: "walk", File: "NPC/Garg2/GargWalk1.b3d", Loop: true},
+		{Name: "run", File: "NPC/Garg2/GargWalk2.b3d", Loop: true},
+		{Name: "die", File: "NPC/Garg2/GargDie.b3d", Loop: false},
+		{Name: "dead", File: "NPC/Garg2/GargDead/GargDead.b3d", Loop: true},
+	}, true); err != nil {
+		return err
+	}
+	fmt.Println("importing skinned model yorp")
+	if _, err := conv.ImportSkinnedB3D("NPC/Yorp1h/YorpWalk.b3d", "yorp_skinned", "skel_yorp", "yorp", []importer.ClipSpec{
+		{Name: "walk", File: "NPC/Yorp1h/YorpWalk.b3d", Loop: true},
+		{Name: "think", File: "NPC/Yorp1h/YorpThink.b3d", Loop: true},
+		{Name: "think2", File: "NPC/Yorp1h/YorpThink2.b3d", Loop: true},
+		{Name: "conk", File: "NPC/Yorp1h/YorpConk.b3d", Loop: false},
+		{Name: "die", File: "NPC/Yorp1h/YorpDie.b3d", Loop: false},
+	}, true); err != nil {
+		return err
 	}
 	fmt.Println("importing skinned model player_keen_skinned")
 	if _, err := conv.ImportSkinnedB3D("Keen3f/KeenWalk.b3d", "player_keen_skinned", "skel_keen", "keen", []importer.ClipSpec{
@@ -126,6 +150,16 @@ func run(game, packPath, levelDir, sourceDir, reportPath, backportPath string, f
 	}
 	if err := conv.Pack().Validate(); err != nil {
 		return err
+	}
+	store, err := assets.NewStore(conv.Pack())
+	if err != nil {
+		return fmt.Errorf("validate generated pack: %w", err)
+	}
+	if _, err := gltf.ExportMesh(sourceDir, conv.Pack(), arena.VisualMesh); err != nil {
+		return fmt.Errorf("export glTF for arena: %w", err)
+	}
+	if err := arena.WriteLevel(filepath.Join(levelDir, string(arena.LevelID)+".json"), levels.StoreResolver{Store: store}); err != nil {
+		return fmt.Errorf("write arena level: %w", err)
 	}
 	packData, err := assets.WritePack(conv.Pack())
 	if err != nil {
@@ -170,6 +204,12 @@ func writeSourceManifest(path string, jobs []levelJob, models []struct {
 	prefix string
 }) error {
 	manifest := assets.SourceManifest{FormatVersion: assets.SourceManifestVersion}
+	manifest.Assets = append(manifest.Assets, assets.SourceAsset{
+		ID:     string(arena.VisualMesh),
+		Kind:   "mesh",
+		Path:   "meshes/" + string(arena.VisualMesh) + ".gltf",
+		MeshID: string(arena.VisualMesh),
+	})
 	for _, job := range jobs {
 		manifest.Assets = append(manifest.Assets, assets.SourceAsset{
 			ID:           job.meshID,

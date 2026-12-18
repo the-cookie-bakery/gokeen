@@ -25,6 +25,9 @@ func Apply(p *players.Controller, cfg Config) (string, bool) {
 	score := cfg.Score
 	switch cfg.Item {
 	case Pogo:
+		if !p.PogoAllowed {
+			return "Pogo stick (disabled in this level)", false
+		}
 		p.PogoEnabled = true
 		if score == 0 {
 			score = 100

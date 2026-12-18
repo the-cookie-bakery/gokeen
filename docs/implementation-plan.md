@@ -264,10 +264,31 @@ Implemented:
 - Exit trigger and Level 1 -> Level 2 transition.
 - Cursor release on exit and SIGINT/SIGTERM.
 - Debug window-title HUD.
+- Explicit per-level rules (`rules.pogo_allowed` required on every level).
+- First-party symmetric Practice Arena with high grounds, cover maze, central
+  tunnel, and side tunnels.
+- Headless session simulation with N human slots, teams, hit-scan combat, Yorp
+  and Garg bots, respawning, team score, and actor-vs-actor collision.
+- First-person arena runtime with mouse look, gun viewmodel, tracers, and
+  skinned Garg rendering.
+- 2D UI pipeline with procedural bitmap font, main menu, host setup, join
+  screen with LAN discovery, lobby, HUD, hit markers, pause overlay, and
+  match-winner banner.
+- LAN listen-server networking: UDP beacons, TCP lobby/control, UDP input and
+  compact 60 Hz snapshots, host-authoritative multi-human Keen team with
+  skinned remote players.
+- Two local instances verified end-to-end: host lobby -> join via discovery or
+  direct address -> host starts game -> both render arena and HUD.
+- LAN client prediction using the shared 120 Hz movement kernel, ack-based
+  reconciliation with unacknowledged input replay, decaying visual correction,
+  50 ms remote-actor snapshot interpolation, and snapshot-carried gameplay
+  events for tracers, hit markers, reload/charge messages, and respawn resets.
 
 Pending:
 
-- Skinned Yorp/Garg/PatPat animation and death clips.
+- Real two-machine LAN verification, join-in-progress/reconnect, and optional
+  host lag compensation for hitscan.
+- PatPat support (assets remain unused).
 - HUD art, audio mixer/SFX, impact sprites.
 - Animation blending and exact hand-bone gun attachment.
 - Alpha/sprite/UI/skybox pipelines, HDR/post-processing, shadows.

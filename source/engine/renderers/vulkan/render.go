@@ -30,6 +30,9 @@ func (r *Renderer) Frame() error {
 		return fmt.Errorf("vkAcquireNextImageKHR: %d", int(res))
 	}
 	C.vkResetFences(r.device, 1, &r.inFlight)
+	if err := r.uploadUI(); err != nil {
+		return err
+	}
 	r.updateUniforms()
 	cmd := r.commandBuffers[imageIndex]
 	C.vkResetCommandBuffer(cmd, 0)
@@ -76,6 +79,7 @@ func (r *Renderer) Frame() error {
 			}
 		}
 	}
+	r.drawUI(cmd)
 	if res := C.gk_vk_cmd_end_frame(cmd); res != 0 {
 		return fmt.Errorf("end frame: %d", int(res))
 	}

@@ -23,6 +23,7 @@ const (
 	EventMouseButton
 	EventMouseWheel
 	EventResize
+	EventText
 )
 
 type Event struct {
@@ -38,6 +39,7 @@ type Event struct {
 	Button  int
 	Width   int
 	Height  int
+	Text    string
 }
 
 type Window struct {
@@ -97,6 +99,7 @@ func (w *Window) Poll() (Event, bool) {
 		Button:  int(e.button),
 		Width:   int(e.width),
 		Height:  int(e.height),
+		Text:    C.GoString(&e.text[0]),
 	}, true
 }
 
