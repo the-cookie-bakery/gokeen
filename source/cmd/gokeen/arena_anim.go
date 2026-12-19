@@ -1,6 +1,7 @@
 package main
 
 import (
+	"gokeen/assets"
 	"gokeen/engine/animations"
 	maths "gokeen/engine/mathematics"
 	"gokeen/gameplay/session"
@@ -160,4 +161,17 @@ func focusLookInput(a *session.Actor, lookup func(session.ActorID) *session.Acto
 	}
 	targetLocal := worldToActorLocal(a, point.Sub(a.Position.Add(maths.V3(0, offsetY, 0)))).Scale(1 / scale)
 	return localDir, targetLocal, 1
+}
+
+func alienDeathDuration(store *assets.Store, kind session.ActorKind) float32 {
+	id := animations.ClipID("clip_yorp_die")
+	if kind == session.KindGarg {
+		id = "clip_garg_die"
+	}
+	if store != nil {
+		if clip, err := store.Clip(id); err == nil && clip.Duration > 0 {
+			return clip.Duration
+		}
+	}
+	return 0.333
 }

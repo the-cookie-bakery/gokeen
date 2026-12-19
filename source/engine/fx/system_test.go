@@ -259,3 +259,43 @@ func TestLaserBurnAtlasHasNoOpaqueHoleOrRing(t *testing.T) {
 		check(c)
 	}
 }
+
+func TestBloodExplodeAddsGibsAndExtraGore(t *testing.T) {
+	world := physics.NewMesh([]physics.Triangle{
+		{A: maths.V3(-30, 0, -30), B: maths.V3(30, 0, 30), C: maths.V3(30, 0, -30)},
+		{A: maths.V3(-30, 0, -30), B: maths.V3(-30, 0, 30), C: maths.V3(30, 0, 30)},
+	})
+	col := [4]float32{0.62, 0.035, 0.025, 0.95}
+	base := NewSystem(21)
+	base.BloodDeath(world, maths.V3(0, 0, 0), col, true)
+	exploded := NewSystem(21)
+	exploded.BloodExplode(world, maths.V3(0, 0, 0), col, true)
+	gibs := 0
+	for _, p := range exploded.particles {
+		if p.cell == CellGib {
+			gibs++
+		}
+	}
+	if gibs == 0 {
+		t.Fatal("BloodExplode spawned no gib chunks")
+	}
+	if len(exploded.particles) <= len(base.particles) {
+		t.Fatalf("explosion should emit more particles: base=%d explode=%d", len(base.particles), len(exploded.particles))
+	}
+	if len(exploded.bloodDrops) <= len(base.bloodDrops) {
+		t.Fatalf("explosion should emit more blood drops: base=%d explode=%d", len(base.bloodDrops), len(exploded.bloodDrops))
+	}
+	// Reduced gore scales gib counts down.
+	reduced := NewSystem(21)
+	reduced.GoreScale = 0.5
+	reduced.BloodExplode(world, maths.V3(0, 0, 0), col, true)
+	reducedGibs := 0
+	for _, p := range reduced.particles {
+		if p.cell == CellGib {
+			reducedGibs++
+		}
+	}
+	if reducedGibs >= gibs {
+		t.Fatalf("reduced gore should emit fewer gibs: full=%d reduced=%d", gibs, reducedGibs)
+	}
+}

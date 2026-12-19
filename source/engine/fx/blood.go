@@ -459,6 +459,103 @@ func (s *System) BloodDeath(world *physics.Mesh, pos maths.Vec3, col [4]float32,
 	}
 }
 
+// BloodExplode triggers the delayed alien death blast: a large directional
+// blood burst, extra fast droplets and mist, gib chunks, shock ring, and
+// persistent surface splatter/pools.
+func (s *System) BloodExplode(world *physics.Mesh, pos maths.Vec3, col [4]float32, big bool) {
+	if s == nil || s.GoreScale <= 0 {
+		return
+	}
+	scale := s.GoreScale
+	s.BloodDeath(world, pos, col, big)
+	center := pos.Add(maths.V3(0, 1.0, 0))
+	if big {
+		center = pos.Add(maths.V3(0, 1.35, 0))
+	}
+	// Additional high-velocity radial droplets for a more violent burst.
+	extraDrops := 14
+	if big {
+		extraDrops = 26
+	}
+	extraDrops = int(float32(extraDrops)*scale + 0.5)
+	for i := 0; i < extraDrops; i++ {
+		ang := s.randRange(0, 2*math.Pi)
+		horiz := s.randRange(1.8, 7.8)
+		if big {
+			horiz *= 1.15
+		}
+		vy := s.randRange(1.2, 7.2)
+		dir := maths.V3(float32(math.Cos(float64(ang)))*horiz, vy, float32(math.Sin(float64(ang)))*horiz)
+		s.addBloodDrop(bloodDrop{
+			pos: center.Add(maths.V3(s.randRange(-0.3, 0.3), s.randRange(-0.4, 0.4), s.randRange(-0.3, 0.3))),
+			vel: dir, radius: s.randRange(0.022, 0.065),
+			color: bloodTint(col, s.randRange(0.7, 1.05)),
+			life:  s.randRange(1.2, 2.4), gravityScale: 1,
+		})
+	}
+	// Gib chunks: torn organic pieces that tumble, fall under gravity and fade.
+	gibCount := 8
+	if big {
+		gibCount = 14
+	}
+	gibCount = int(float32(gibCount)*scale + 0.5)
+	if gibCount < 2 {
+		gibCount = 2
+	}
+	for i := 0; i < gibCount; i++ {
+		ang := s.randRange(0, 2*math.Pi)
+		horiz := s.randRange(1.8, 5.8)
+		if big {
+			horiz *= 1.2
+		}
+		vy := s.randRange(2.0, 6.4)
+		life := s.randRange(0.9, 1.9)
+		if big {
+			life *= 1.15
+		}
+		size := s.randRange(0.13, 0.27)
+		if big {
+			size *= 1.15
+		}
+		tint := s.randRange(0.72, 1.0)
+		gibCol := [4]float32{col[0] * tint, col[1] * tint, col[2] * tint, 0.96}
+		s.addParticle(particle{
+			pos:     center.Add(maths.V3(s.randRange(-0.28, 0.28), s.randRange(-0.35, 0.35), s.randRange(-0.28, 0.28))),
+			vel:     maths.V3(float32(math.Cos(float64(ang)))*horiz, vy, float32(math.Sin(float64(ang)))*horiz),
+			gravity: 9.5, drag: 0.55,
+			sizeA: size, sizeB: size * 0.82, life: life, maxLife: life,
+			colA: gibCol, colB: [4]float32{col[0] * tint * 0.55, col[1] * tint * 0.55, col[2] * tint * 0.55, 0},
+			cell: CellGib, additive: false,
+			rot: s.randRange(0, 6.28), rotVel: s.randRange(-7.5, 7.5),
+		})
+	}
+	// Extra lingering mist.
+	extraMist := 3
+	if big {
+		extraMist = 5
+	}
+	extraMist = int(float32(extraMist)*scale + 0.5)
+	for i := 0; i < extraMist; i++ {
+		c := col
+		c[3] = 0.32
+		s.addParticle(particle{
+			pos:  center.Add(maths.V3(s.randRange(-0.35, 0.35), s.randRange(-0.35, 0.35), s.randRange(-0.35, 0.35))),
+			vel:  maths.V3(s.randRange(-1.8, 1.8), s.randRange(0.3, 1.8), s.randRange(-1.8, 1.8)),
+			drag: 2.2, sizeA: 0.28, sizeB: s.randRange(0.8, 1.4), life: s.randRange(0.5, 1.0), maxLife: 1.0,
+			colA: c, colB: [4]float32{c[0], c[1], c[2], 0}, cell: CellMist, additive: false,
+			rot: s.randRange(0, 6.28), rotVel: s.randRange(-0.9, 0.9),
+		})
+	}
+	// Shock ring and a brief extra light pulse sell the blast.
+	ringSize := float32(2.8)
+	if big {
+		ringSize = 4.0
+	}
+	s.SpawnShockRing(center, [4]float32{col[0], col[1], col[2], 0.8}, ringSize, 0.26)
+	s.SpawnRing(center, [4]float32{col[0] * 1.15, col[1] * 1.15, col[2] * 1.15, 0.7}, ringSize*0.8, 0.32)
+	s.AddLight(center, [3]float32{col[0] * 1.2, col[1] * 1.2, col[2] * 1.2}, 9, 2.0, 0.2)
+}
+
 // BuildBlood emits lit decal vertices and appends velocity-stretched blood
 // droplets to the existing alpha particle batch. Call after Build.
 func (s *System) BuildBlood(cameraPos, cameraRight, cameraUp maths.Vec3) {

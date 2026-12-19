@@ -116,6 +116,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 				inst.SetClip("walk")
 				inst.SetPaused(true)
 				v.yorp = inst
+				v.dieDuration = alienDeathDuration(g.store, session.KindYorp)
 				attachArenaRig(g.store, v, "yorp_skinned", yorpRigSpec(yorpScale), "clip_yorp_think")
 			case session.KindGarg:
 				inst, err := g.renderer.AddSkinnedInstance(g.store, "garg", map[string]animations.ClipID{
@@ -127,6 +128,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 				}
 				inst.SetClip("think")
 				v.garg = inst
+				v.dieDuration = alienDeathDuration(g.store, session.KindGarg)
 				attachArenaRig(g.store, v, "garg", gargRigSpec(gargScale), "clip_garg_think")
 			}
 			visuals[id] = v
@@ -428,6 +430,10 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 				updateGargVisual(v, gargParams(level, gargScale, gargOffsetY), dt, actorLookup)
 			case v.keen != nil:
 				updateKeenVisual(v, keenScale, keenOffsetY, dt)
+			}
+			if v.explodePending {
+				v.explodePending = false
+				g.spawnAlienExplosion(fxSys, world, v.actor)
 			}
 			g.addActorBlobShadow(fxSys, world, v.actor)
 		}

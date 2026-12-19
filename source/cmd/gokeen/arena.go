@@ -19,16 +19,19 @@ import (
 )
 
 type arenaVisual struct {
-	actor       *session.Actor
-	yorp        *vulkan.SkinnedInstance
-	garg        *vulkan.SkinnedInstance
-	keen        *vulkan.SkinnedInstance
-	gun         *vulkan.MeshInstance
-	rig         *animations.LocomotionRig
-	rigSkeleton *animations.Skeleton
-	rigClip     *animations.Clip
-	rigTime     float32
-	deadFor     float32
+	actor          *session.Actor
+	yorp           *vulkan.SkinnedInstance
+	garg           *vulkan.SkinnedInstance
+	keen           *vulkan.SkinnedInstance
+	gun            *vulkan.MeshInstance
+	rig            *animations.LocomotionRig
+	rigSkeleton    *animations.Skeleton
+	rigClip        *animations.Clip
+	rigTime        float32
+	deadFor        float32
+	dieDuration    float32
+	deadExploded   bool
+	explodePending bool
 
 	// Event-driven animation impulses.
 	hitTtl            float32
@@ -152,6 +155,7 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			inst.SetClip("walk")
 			inst.SetPaused(true)
 			v.yorp = inst
+			v.dieDuration = alienDeathDuration(g.store, session.KindYorp)
 			attachArenaRig(g.store, v, "yorp_skinned", yorpRigSpec(yorpScale), "clip_yorp_think")
 		case session.KindGarg:
 			inst, err := g.renderer.AddSkinnedInstance(g.store, "garg", map[string]animations.ClipID{
@@ -166,6 +170,7 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			}
 			inst.SetClip("think")
 			v.garg = inst
+			v.dieDuration = alienDeathDuration(g.store, session.KindGarg)
 			attachArenaRig(g.store, v, "garg", gargRigSpec(gargScale), "clip_garg_think")
 		}
 		visuals = append(visuals, v)
@@ -455,6 +460,10 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			case v.keen != nil:
 				updateKeenVisual(v, keenScale, keenOffsetY, dt)
 			}
+			if v.explodePending {
+				v.explodePending = false
+				g.spawnAlienExplosion(fxSys, world, v.actor)
+			}
 			g.addActorBlobShadow(fxSys, world, v.actor)
 		}
 
@@ -693,9 +702,15 @@ func updateYorpVisual(v *arenaVisual, scale, offsetY, dt float32, lookup func(se
 			v.yorp.SetClip("die")
 		}
 		v.deadFor += dt
+		if !v.deadExploded && v.deadFor >= v.dieDuration {
+			v.deadExploded = true
+			v.explodePending = true
+		}
 		v.yorp.Update(dt)
 	} else {
 		v.deadFor = 0
+		v.deadExploded = false
+		v.explodePending = false
 		if v.rig == nil {
 			// Fallback for assets without a usable rig.
 			v.yorp.ClearLocalPose()
@@ -747,11 +762,15 @@ func updateYorpVisual(v *arenaVisual, scale, offsetY, dt float32, lookup func(se
 		flash = clamp(a.HitFlash/0.16, 0, 1)
 	}
 	v.yorp.SetFlash(flash)
-	rot := actorVisualRotation(a)
-	model := maths.M4Translate(a.Position.Add(maths.V3(0, offsetY, 0))).
-		Mul(maths.M4Rotation(rot)).
-		Mul(maths.M4Scale(maths.V3(scale, scale, scale)))
-	v.yorp.SetTransform(model)
+	if v.deadExploded {
+		v.yorp.SetTransform(maths.M4Scale(maths.Vec3{}))
+	} else {
+		rot := actorVisualRotation(a)
+		model := maths.M4Translate(a.Position.Add(maths.V3(0, offsetY, 0))).
+			Mul(maths.M4Rotation(rot)).
+			Mul(maths.M4Scale(maths.V3(scale, scale, scale)))
+		v.yorp.SetTransform(model)
+	}
 }
 
 func updateKeenVisual(v *arenaVisual, scale, offsetY, dt float32) {
@@ -842,9 +861,15 @@ func updateGargVisual(v *arenaVisual, p gargVisualParams, dt float32, lookup fun
 			v.garg.SetClip("die")
 		}
 		v.deadFor += dt
+		if !v.deadExploded && v.deadFor >= v.dieDuration {
+			v.deadExploded = true
+			v.explodePending = true
+		}
 		v.garg.Update(dt)
 	} else {
 		v.deadFor = 0
+		v.deadExploded = false
+		v.explodePending = false
 		if v.rig == nil {
 			v.garg.ClearLocalPose()
 			clip := "think"
@@ -901,11 +926,15 @@ func updateGargVisual(v *arenaVisual, p gargVisualParams, dt float32, lookup fun
 		flash = clamp(a.HitFlash/0.16, 0, 1)
 	}
 	v.garg.SetFlash(flash)
-	rot := actorVisualRotation(a)
-	model := maths.M4Translate(a.Position.Add(maths.V3(0, p.offsetY, 0))).
-		Mul(maths.M4Rotation(rot)).
-		Mul(maths.M4Scale(maths.V3(p.scale, p.scale, p.scale)))
-	v.garg.SetTransform(model)
+	if v.deadExploded {
+		v.garg.SetTransform(maths.M4Scale(maths.Vec3{}))
+	} else {
+		rot := actorVisualRotation(a)
+		model := maths.M4Translate(a.Position.Add(maths.V3(0, p.offsetY, 0))).
+			Mul(maths.M4Rotation(rot)).
+			Mul(maths.M4Scale(maths.V3(p.scale, p.scale, p.scale)))
+		v.garg.SetTransform(model)
+	}
 }
 
 func (g *gameRuntime) updateArenaTitle(level *levels.Level, sim *session.Session, human *session.Actor, hud arenaHudState) {

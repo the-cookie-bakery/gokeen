@@ -131,3 +131,20 @@ func TestAlienFacingAndEyeGazeTowardsFocus(t *testing.T) {
 		}
 	}
 }
+
+func TestAlienDeathClipDuration(t *testing.T) {
+	pack, err := assets.LoadEmbedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := assets.NewStore(pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []session.ActorKind{session.KindYorp, session.KindGarg} {
+		d := alienDeathDuration(store, kind)
+		if d <= 0.2 || d > 0.6 {
+			t.Fatalf("%s death duration %.3f outside expected range", kind, d)
+		}
+	}
+}

@@ -48,6 +48,36 @@ func surfaceForNormal(n maths.Vec3) fx.Surface {
 	return fx.SurfaceWall
 }
 
+// spawnAlienExplosion plays the delayed gore blast when an alien's death
+// animation finishes. Gore Off gets a clean energy burst instead of blood.
+func (g *gameRuntime) spawnAlienExplosion(sys *fx.System, world *physics.Mesh, a *session.Actor) {
+	if sys == nil || a == nil {
+		return
+	}
+	switch g.settings.Gore {
+	case 0:
+		sys.GoreScale = 0
+	case 1:
+		sys.GoreScale = 0.5
+	default:
+		sys.GoreScale = 1
+	}
+	big := a.Kind == session.KindGarg
+	center := a.Position.Add(maths.V3(0, 1.0, 0))
+	if big {
+		center = a.Position.Add(maths.V3(0, 1.35, 0))
+	}
+	col := bloodColor(a.Kind)
+	if g.settings.Gore == 0 {
+		sys.SpawnShockRing(center, [4]float32{0.95, 0.72, 0.42, 0.8}, 3.0, 0.26)
+		sys.SpawnRing(center, [4]float32{1.0, 0.65, 0.32, 0.65}, 2.4, 0.3)
+		sys.SpawnGlow(center, [4]float32{1.0, 0.72, 0.38, 0.75}, 1.1, 0.22)
+		sys.SpawnDust(a.Position, [4]float32{0.5, 0.45, 0.4, 0.35}, 6)
+		return
+	}
+	sys.BloodExplode(world, a.Position, col, big)
+}
+
 // handleArenaFX turns authoritative gameplay events into particles, tracers,
 // impacts, blood splatter, floor decals, and transient light pulses.
 func (g *gameRuntime) handleArenaFX(sys *fx.System, world *physics.Mesh, events []session.Event, localID session.ActorID, kindOf func(session.ActorID) session.ActorKind) {
@@ -118,19 +148,9 @@ func (g *gameRuntime) handleArenaFX(sys *fx.System, world *physics.Mesh, events 
 			sys.BloodHit(ev.Point, dir, col, ev.Headshot)
 			sys.SpawnGlow(ev.Point, [4]float32{1.0, 0.86, 0.58, 0.42}, 0.26, 0.06)
 		case session.EventKill:
-			if g.settings.Gore == 0 {
-				sys.SpawnRing(ev.Point.Add(maths.V3(0, 0.5, 0)), [4]float32{1.0, 0.6, 0.25, 0.65}, 1.4, 0.22)
-				continue
-			}
-			kind := kindOf(ev.Target)
-			col := bloodColor(kind)
-			big := kind == session.KindGarg
-			if ev.Target == localID {
-				col = bloodColor(session.KindKeen)
-				big = false
-			}
-			sys.BloodDeath(world, ev.Point, col, big)
-			sys.SpawnShockRing(ev.Point.Add(maths.V3(0, 0.4, 0)), [4]float32{1.0, 0.55, 0.3, 0.55}, 1.8, 0.22)
+			// The full death explosion is deferred until the 333 ms dying
+			// animation finishes (spawnAlienExplosion); EventHit already
+			// produces the initial wound spray.
 		case session.EventChargeStart:
 			// Ground telegraph ring plus eye/charge glow during the wind-up.
 			sys.TelegraphRing(ev.Point, maths.V3(0, 1, 0), 2.6, 0.72, [4]float32{1.0, 0.24, 0.1, 0.78})
