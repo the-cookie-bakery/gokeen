@@ -29,6 +29,13 @@ type arenaVisual struct {
 	rigClip     *animations.Clip
 	rigTime     float32
 	deadFor     float32
+
+	// Event-driven animation impulses.
+	hitTtl            float32
+	hitDir            maths.Vec3
+	fireTtl           float32
+	attackTtl         float32
+	eyeImpulsePending bool
 }
 
 type tracerEffect struct {
@@ -46,6 +53,16 @@ type arenaHudState struct {
 	hitMarkerTTL   float32
 	recoilTTL      float32
 	chargeAlertTTL float32
+
+	// Post-processing screen feedback timers.
+	damageTTL     float32
+	shockTTL      float32
+	shockDuration float32
+	shockStrength float32
+	shockRadius   float32
+	shockCenter   maths.Vec3
+	flash         float32
+	fade          float32
 }
 
 func (g *gameRuntime) playArena(id levels.LevelID) (next string, quit bool, err error) {
@@ -160,6 +177,7 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 	if err != nil {
 		return "", false, fmt.Errorf("add viewmodel: %w", err)
 	}
+	gunInst.SetOverlay(true)
 	tracers := make([]tracerEffect, 24)
 	for i := range tracers {
 		inst, err := g.renderer.AddMeshInstance(g.store, "laser_bolt")
@@ -183,10 +201,15 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 		}
 		return 0
 	}
+	actorLookup := func(id session.ActorID) *session.Actor { return sim.Actor(id) }
 	defer g.stopArenaAmbience()
 	g.startArenaAmbience()
 	g.updateAudioListener(level.Spawn.Position.Vector().Add(maths.V3(0, 2.75, 0)), session.AimDirection(hud.viewYaw, hud.viewPitch))
 	fxSys := fx.NewSystem(0xC0FFEE)
+	vm := newViewmodelState()
+	var lastGrounded bool
+	var lastFallSpeed float32
+	var moteTimer float32
 	cfgClock := core.NewClock(120)
 	wall := core.NewWallClock()
 	const fixedDT = float32(1.0 / 120.0)
@@ -202,6 +225,7 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 		select {
 		case <-g.signals:
 			g.window.ReleaseMouse()
+			g.window.SetCursorVisible(true)
 			return "", true, nil
 		default:
 		}
@@ -372,6 +396,17 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 				sim.SetCommand(0, session.Command{})
 			}
 			events := sim.Step(fixedDT)
+			for _, ev := range events {
+				if ev.Actor == localID && ev.Type == session.EventShot {
+					vm.Kick()
+				}
+				if ev.Actor == localID && ev.Type == session.EventRespawn {
+					vm.Reset()
+				}
+				for _, v := range visuals {
+					v.handleEvent(ev, localID)
+				}
+			}
 			handleArenaEvents(events, &hud, tracers, human)
 			g.handleArenaAudioEvents(events, localID, 0, kindLookup)
 			g.handleArenaFX(fxSys, world, events, localID, kindLookup)
@@ -392,13 +427,31 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 		fxSys.UpdateBlood(dt, world)
 		g.applyFXLights(fxSys)
 		human = sim.ActorByOwner(0)
+		if human != nil && human.Alive {
+			if human.Grounded && !lastGrounded && lastFallSpeed < -3.5 {
+				strength := clamp01f((-lastFallSpeed - 3.5) / 9.0)
+				fxSys.LandingDust(human.Position, [4]float32{}, strength)
+				vm.OnLand(strength)
+			}
+			lastGrounded = human.Grounded
+			lastFallSpeed = human.Velocity.Y
+		} else {
+			lastGrounded = false
+			lastFallSpeed = 0
+		}
+		moteTimer -= dt
+		if moteTimer <= 0 && human != nil {
+			moteTimer = 0.16
+			fxSys.SpawnMote(human.Position.Add(maths.V3(0, 1.4, 0)), 4.2, [4]float32{0.62, 0.74, 0.9, 0.16})
+		}
+		vm.Update(dt, viewmodelInputFrom(human, &hud))
 		fxSys.ClearBlobShadows()
 		for _, v := range visuals {
 			switch {
 			case v.yorp != nil:
-				updateYorpVisual(v, yorpScale, yorpOffsetY, dt)
+				updateYorpVisual(v, yorpScale, yorpOffsetY, dt, actorLookup)
 			case v.garg != nil:
-				updateGargVisual(v, gargParams(level, gargScale, gargOffsetY), dt)
+				updateGargVisual(v, gargParams(level, gargScale, gargOffsetY), dt, actorLookup)
 			case v.keen != nil:
 				updateKeenVisual(v, keenScale, keenOffsetY, dt)
 			}
@@ -418,6 +471,23 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 		if hud.chargeAlertTTL > 0 {
 			hud.chargeAlertTTL -= dt
 		}
+		if hud.damageTTL > 0 {
+			hud.damageTTL -= dt
+		}
+		if hud.shockTTL > 0 {
+			hud.shockTTL -= dt
+		}
+		if hud.flash > 0 {
+			hud.flash -= dt * 2.5
+			if hud.flash < 0 {
+				hud.flash = 0
+			}
+		}
+		targetFade := float32(0)
+		if human != nil && !human.Alive {
+			targetFade = 0.6
+		}
+		hud.fade += (targetFade - hud.fade) * float32(1-math.Exp(-float64(dt*10)))
 		for i := range tracers {
 			if tracers[i].ttl <= 0 {
 				continue
@@ -447,7 +517,10 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			}
 			view := maths.LookAtRH(eye, eye.Add(aim), up)
 			proj := maths.PerspectiveRH(75*maths.DegToRad, float32(w)/float32(h), 0.05, 250)
-			g.renderer.SetCamera(proj.Mul(view), eye)
+			vp := proj.Mul(view)
+			g.renderer.SetCamera(vp, eye)
+			g.renderer.SetClipPlanes(0.05, 250)
+			g.renderer.SetScreenFX(arenaScreenFX(&hud, human, vp))
 			g.updateAudioListener(eye, aim)
 			camUp := right.Cross(aim).Normalize()
 			if camUp.LengthSquared() < 1e-6 {
@@ -459,19 +532,7 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			g.renderer.SetBlood(fxSys.Blood)
 
 			if human.Alive {
-				// Viewmodel sits in front of the camera so it never needs a
-				// separate depth pass. Recoil nudges it toward the camera.
-				recoil := hud.recoilTTL / 0.08
-				if recoil < 0 {
-					recoil = 0
-				}
-				// Keep the viewmodel closer than the player capsule radius so
-				// it never clips into nearby walls.
-				gunPos := eye.Add(aim.Scale(0.54 - recoil*0.04)).Add(right.Scale(0.25)).Add(camUp.Scale(-0.20))
-				gunModel := maths.M4Translate(gunPos).
-					Mul(maths.M4Rotation(quatFromForward(aim))).
-					Mul(maths.M4Scale(maths.V3(0.16, 0.16, 0.16)))
-				gunInst.SetTransform(gunModel)
+				gunInst.SetTransform(vm.Transform(eye, aim, right, camUp))
 			} else {
 				gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
 			}
@@ -518,12 +579,43 @@ func spawnPitchYaw(level *levels.Level) spawnAngles {
 	return spawnAngles{pitch: r[0] * maths.DegToRad, yaw: r[1] * maths.DegToRad}
 }
 
+// arenaScreenFX converts HUD feedback timers into composite post effects.
+func arenaScreenFX(hud *arenaHudState, human *session.Actor, vp maths.Mat4) vulkan.ScreenFX {
+	var out vulkan.ScreenFX
+	if hud == nil {
+		return out
+	}
+	out.Damage = clamp01f(hud.damageTTL / 0.45)
+	out.Flash = clamp01f(hud.flash)
+	out.Fade = clamp01f(hud.fade)
+	if human != nil && human.Alive && human.MaxHealth > 0 {
+		frac := float32(human.Health) / float32(human.MaxHealth)
+		if frac < 0.35 {
+			out.LowHealth = clamp01f((0.35 - frac) / 0.35)
+		}
+	}
+	if hud.shockTTL > 0 && hud.shockDuration > 0 {
+		ndc := vp.TransformPoint(hud.shockCenter)
+		u := ndc.X*0.5 + 0.5
+		v := ndc.Y*0.5 + 0.5
+		if u > -0.25 && u < 1.25 && v > -0.25 && v < 1.25 {
+			out.ShockCenter = [2]float32{u, v}
+			out.ShockRadius = hud.shockRadius
+			out.ShockStrength = clamp01f(hud.shockTTL/hud.shockDuration) * hud.shockStrength
+		}
+	}
+	return out
+}
+
 func handleArenaEvents(events []session.Event, hud *arenaHudState, tracers []tracerEffect, human *session.Actor) {
 	for _, ev := range events {
 		switch ev.Type {
 		case session.EventShot:
 			hud.recoilTTL = 0.08
 		case session.EventHit:
+			if human != nil && ev.Target == human.ID {
+				hud.damageTTL = 0.45
+			}
 			if human != nil && ev.Actor == human.ID {
 				hud.hitMarkerTTL = 0.12
 				if ev.Headshot {
@@ -542,6 +634,12 @@ func handleArenaEvents(events []session.Event, hud *arenaHudState, tracers []tra
 			hud.chargeAlertTTL = 0.7
 			hud.lastMessage = "GARG CHARGING"
 			hud.lastMessageTTL = 0.7
+		case session.EventChargeImpact:
+			hud.shockTTL = 0.3
+			hud.shockDuration = 0.3
+			hud.shockStrength = 1.0
+			hud.shockRadius = 0.28
+			hud.shockCenter = ev.Point
 		case session.EventReloadStart:
 			if human != nil && ev.Actor == human.ID {
 				hud.lastMessage = "RELOADING"
@@ -553,6 +651,7 @@ func handleArenaEvents(events []session.Event, hud *arenaHudState, tracers []tra
 				hud.viewPitch = 0
 				hud.lastMessage = "RESPAWNED"
 				hud.lastMessageTTL = 1.0
+				hud.flash = 0.55
 			}
 		}
 	}
@@ -579,14 +678,21 @@ func arenaIdleBase(v *arenaVisual, dt float32) []maths.Transform {
 	return v.rig.BasePose(v.rigClip, v.rigTime)
 }
 
-func updateYorpVisual(v *arenaVisual, scale, offsetY, dt float32) {
+func updateYorpVisual(v *arenaVisual, scale, offsetY, dt float32, lookup func(session.ActorID) *session.Actor) {
+	v.tickImpulses(dt)
 	a := v.actor
 	speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
 	if !a.Alive {
+		// Play the death clip once, then hold its final pose. Re-issuing
+		// SetClip("die") every frame would restart the one-shot clip after it
+		// finishes and make the alien loop its dying animation for the whole
+		// respawn delay.
+		if v.deadFor == 0 {
+			v.yorp.ClearLocalPose()
+			v.yorp.SetPaused(false)
+			v.yorp.SetClip("die")
+		}
 		v.deadFor += dt
-		v.yorp.ClearLocalPose()
-		v.yorp.SetPaused(false)
-		v.yorp.SetClip("die")
 		v.yorp.Update(dt)
 	} else {
 		v.deadFor = 0
@@ -611,12 +717,28 @@ func updateYorpVisual(v *arenaVisual, scale, offsetY, dt float32) {
 			v.yorp.SetSpeed(1.0)
 			v.yorp.Update(dt)
 		} else {
-			v.rig.Update(dt, animations.LocomotionInput{Speed: speed, Airborne: !a.Grounded})
+			lookDir, lookTarget, lookWeight := focusLookInput(a, lookup, scale, offsetY)
+			v.rig.Update(dt, animations.LocomotionInput{
+				Speed: speed, Airborne: !a.Grounded,
+				LookDir: lookDir, LookWeight: lookWeight,
+				LookTargetLocal: lookTarget, HasLookTarget: lookWeight > 0,
+			})
+			if v.eyeImpulsePending && v.hitTtl > 0 {
+				dirLocal := worldToActorLocal(a, v.hitDir)
+				v.rig.ImpulseEyes(1.1, dirLocal.X*1.8)
+				v.eyeImpulsePending = false
+			}
 			var base []maths.Transform
 			if speed <= 0.25 {
 				base = arenaIdleBase(v, dt)
 			}
-			v.yorp.SetLocalPose(v.rig.Evaluate(base))
+			local := v.rig.Evaluate(base)
+			v.applyFlinch(local, "joint1", 0.9)
+			if v.attackTtl > 0 {
+				amt := clamp(v.attackTtl/0.24, 0, 1)
+				applyBodyPoseOffset(local, v.rigSkeleton, "joint1", 0.22*amt*actorForwardSign(a.Kind), 0, 0, -0.28*amt)
+			}
+			v.yorp.SetLocalPose(local)
 			v.yorp.Update(dt)
 		}
 	}
@@ -625,7 +747,7 @@ func updateYorpVisual(v *arenaVisual, scale, offsetY, dt float32) {
 		flash = clamp(a.HitFlash/0.16, 0, 1)
 	}
 	v.yorp.SetFlash(flash)
-	rot := maths.QFromAxisAngle(maths.V3(0, 1, 0), -a.Yaw)
+	rot := actorVisualRotation(a)
 	model := maths.M4Translate(a.Position.Add(maths.V3(0, offsetY, 0))).
 		Mul(maths.M4Rotation(rot)).
 		Mul(maths.M4Scale(maths.V3(scale, scale, scale)))
@@ -633,6 +755,7 @@ func updateYorpVisual(v *arenaVisual, scale, offsetY, dt float32) {
 }
 
 func updateKeenVisual(v *arenaVisual, scale, offsetY, dt float32) {
+	v.tickImpulses(dt)
 	a := v.actor
 	speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
 	if !a.Alive {
@@ -665,8 +788,11 @@ func updateKeenVisual(v *arenaVisual, scale, offsetY, dt float32) {
 				Speed: speed, ForwardSpeed: forward,
 				Airborne: !a.Grounded, VerticalVelocity: a.Velocity.Y,
 				Holding: true, AimPitch: a.Pitch,
+				FireKick: clamp(v.fireTtl/0.16, 0, 1),
 			})
-			v.keen.SetLocalPose(v.rig.Evaluate(nil))
+			local := v.rig.Evaluate(nil)
+			v.applyFlinch(local, "ShoulderC", 1.0)
+			v.keen.SetLocalPose(local)
 		}
 		v.keen.SetHeadPitch(clamp(-a.Pitch, -0.7, 0.7))
 		v.keen.Update(dt)
@@ -676,7 +802,7 @@ func updateKeenVisual(v *arenaVisual, scale, offsetY, dt float32) {
 		flash = clamp(a.HitFlash/0.16, 0, 1)
 	}
 	v.keen.SetFlash(flash)
-	rot := maths.QFromAxisAngle(maths.V3(0, 1, 0), -a.Yaw)
+	rot := actorVisualRotation(a)
 	model := maths.M4Translate(a.Position.Add(maths.V3(0, offsetY, 0))).
 		Mul(maths.M4Rotation(rot)).
 		Mul(maths.M4Scale(maths.V3(scale, scale, scale)))
@@ -692,25 +818,30 @@ func updateKeenVisual(v *arenaVisual, scale, offsetY, dt float32) {
 				right = maths.V3(1, 0, 0)
 			}
 			right = right.Normalize()
-			gunPos := handWorld.Add(aim.Scale(0.10)).Add(right.Scale(-0.035))
+			kick := clamp(v.fireTtl/0.16, 0, 1)
+			gunPos := handWorld.Add(aim.Scale(0.10 - 0.07*kick)).Add(right.Scale(-0.035))
+			gunRot := quatFromForward(aim).Mul(maths.QFromAxisAngle(maths.V3(1, 0, 0), -0.16*kick))
 			v.gun.SetTransform(maths.M4Translate(gunPos).
-				Mul(maths.M4Rotation(quatFromForward(aim))).
+				Mul(maths.M4Rotation(gunRot)).
 				Mul(maths.M4Scale(maths.V3(0.45, 0.45, 0.45))))
 		}
 	}
 }
 
-func updateGargVisual(v *arenaVisual, p gargVisualParams, dt float32) {
+func updateGargVisual(v *arenaVisual, p gargVisualParams, dt float32, lookup func(session.ActorID) *session.Actor) {
+	v.tickImpulses(dt)
 	a := v.actor
 	speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
 	if !a.Alive {
-		v.deadFor += dt
-		v.garg.ClearLocalPose()
-		if v.deadFor > 0.34 {
-			v.garg.SetClip("dead")
-		} else {
+		// Play the 333 ms death clip once and hold its final pose. The legacy
+		// "dead" clip contains the same death motion marked as looping, which
+		// made the Garg keep dying for its entire 4 s respawn timer.
+		if v.deadFor == 0 {
+			v.garg.ClearLocalPose()
+			v.garg.SetPaused(false)
 			v.garg.SetClip("die")
 		}
+		v.deadFor += dt
 		v.garg.Update(dt)
 	} else {
 		v.deadFor = 0
@@ -734,14 +865,34 @@ func updateGargVisual(v *arenaVisual, p gargVisualParams, dt float32) {
 			v.garg.SetClip(clip)
 			v.garg.Update(dt)
 		} else {
-			v.rig.Update(dt, animations.LocomotionInput{Speed: speed})
+			lookDir, lookTarget, lookWeight := focusLookInput(a, lookup, p.scale, p.offsetY)
+			v.rig.Update(dt, animations.LocomotionInput{
+				Speed: speed, LookDir: lookDir, LookWeight: lookWeight,
+				LookTargetLocal: lookTarget, HasLookTarget: lookWeight > 0,
+			})
 			// Idle keeps the authored think pose as a base; walking lets the
 			// procedural body/legs take over completely.
 			var base []maths.Transform
 			if speed <= 0.25 {
 				base = arenaIdleBase(v, dt)
 			}
-			v.garg.SetLocalPose(v.rig.Evaluate(base))
+			local := v.rig.Evaluate(base)
+			v.applyFlinch(local, "Center", 1.2)
+			frontSign := actorForwardSign(a.Kind)
+			switch a.Charge {
+			case session.ChargeWindup:
+				// Coil down and forward before the dash.
+				applyBodyPoseOffset(local, v.rigSkeleton, "Center", 0.16*frontSign, 0, 0, -0.30)
+			case session.ChargeDashing:
+				applyBodyPoseOffset(local, v.rigSkeleton, "Center", -0.22*frontSign, 0, 0, -0.05)
+			case session.ChargeRecover:
+				applyBodyPoseOffset(local, v.rigSkeleton, "Center", 0.12*frontSign, 0, 0, -0.16)
+			}
+			if v.attackTtl > 0 {
+				amt := clamp(v.attackTtl/0.24, 0, 1)
+				applyBodyPoseOffset(local, v.rigSkeleton, "Center", -0.18*amt*frontSign, 0, 0, 0.04*amt)
+			}
+			v.garg.SetLocalPose(local)
 			v.garg.Update(dt)
 		}
 	}
@@ -750,7 +901,7 @@ func updateGargVisual(v *arenaVisual, p gargVisualParams, dt float32) {
 		flash = clamp(a.HitFlash/0.16, 0, 1)
 	}
 	v.garg.SetFlash(flash)
-	rot := maths.QFromAxisAngle(maths.V3(0, 1, 0), -a.Yaw)
+	rot := actorVisualRotation(a)
 	model := maths.M4Translate(a.Position.Add(maths.V3(0, p.offsetY, 0))).
 		Mul(maths.M4Rotation(rot)).
 		Mul(maths.M4Scale(maths.V3(p.scale, p.scale, p.scale)))

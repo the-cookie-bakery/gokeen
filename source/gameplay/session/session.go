@@ -336,6 +336,7 @@ func (s *Session) Step(dt float32) []Event {
 				a.Charge = ChargeNone
 				a.ChargeTimer = 0
 				a.ChargeHit = false
+				a.Focus = 0
 				a.path = nil
 				a.repathTimer = 0
 				a.SpawnProtection = 1.5
@@ -352,6 +353,24 @@ func (s *Session) Step(dt float32) []Event {
 					Team: a.Team, Point: pos,
 				})
 			}
+		}
+	}
+
+	// Drop stale focus targets (dead or missing) so visuals never track a
+	// corpse or a respawned entity ID that no longer exists.
+	for _, a := range s.actors {
+		if a.Focus == 0 {
+			continue
+		}
+		var target *Actor
+		for _, t := range s.actors {
+			if t.ID == a.Focus {
+				target = t
+				break
+			}
+		}
+		if target == nil || !target.Alive {
+			a.Focus = 0
 		}
 	}
 
@@ -398,6 +417,9 @@ func (s *Session) Step(dt float32) []Event {
 			a.Pitch = cmd.Pitch
 		} else {
 			cmds[i] = s.botCommand(a, dt)
+			// Bots steer relative to their command yaw; keep the authoritative
+			// facing yaw in sync so visuals and look-at use the same direction.
+			a.Yaw = cmds[i].Yaw
 		}
 	}
 

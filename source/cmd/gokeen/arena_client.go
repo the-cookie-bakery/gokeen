@@ -53,6 +53,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 	if err != nil {
 		return "", false, fmt.Errorf("add viewmodel: %w", err)
 	}
+	gunInst.SetOverlay(true)
 	tracers := make([]tracerEffect, 24)
 	for i := range tracers {
 		inst, err := g.renderer.AddMeshInstance(g.store, "laser_bolt")
@@ -151,10 +152,20 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 		}
 		return 0
 	}
+	actorLookup := func(id session.ActorID) *session.Actor {
+		if a, ok := actorCopies[id]; ok {
+			return a
+		}
+		return nil
+	}
 	defer g.stopArenaAmbience()
 	g.startArenaAmbience()
 	g.updateAudioListener(level.Spawn.Position.Vector().Add(maths.V3(0, 2.75, 0)), session.AimDirection(hud.viewYaw, 0))
 	fxSys := fx.NewSystem(0xC0FFEE)
+	vm := newViewmodelState()
+	var lastGrounded bool
+	var lastFallSpeed float32
+	var moteTimer float32
 	paused := false
 	pauseSelection := 0
 	wall := core.NewWallClock()
@@ -235,7 +246,10 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 		up := maths.V3(0, 1, 0)
 		view := maths.LookAtRH(eye, eye.Add(aim), up)
 		proj := maths.PerspectiveRH(75*maths.DegToRad, float32(w)/float32(h), 0.05, 250)
-		g.renderer.SetCamera(proj.Mul(view), eye)
+		vp := proj.Mul(view)
+		g.renderer.SetCamera(vp, eye)
+		g.renderer.SetClipPlanes(0.05, 250)
+		g.renderer.SetScreenFX(arenaScreenFX(&hud, human, vp))
 		g.updateAudioListener(eye, aim)
 		right := aim.Cross(up).Normalize()
 		if right.LengthSquared() < 1e-6 {
@@ -250,15 +264,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 		g.renderer.SetFX(fxSys.Additive, fxSys.Alpha)
 		g.renderer.SetBlood(fxSys.Blood)
 		if human != nil && human.Alive {
-			recoil := hud.recoilTTL / 0.08
-			if recoil < 0 {
-				recoil = 0
-			}
-			gunPos := eye.Add(aim.Scale(0.54 - recoil*0.04)).Add(right.Scale(0.25)).Add(camUp.Scale(-0.20))
-			gunModel := maths.M4Translate(gunPos).
-				Mul(maths.M4Rotation(quatFromForward(aim))).
-				Mul(maths.M4Scale(maths.V3(0.16, 0.16, 0.16)))
-			gunInst.SetTransform(gunModel)
+			gunInst.SetTransform(vm.Transform(eye, aim, right, camUp))
 		} else {
 			gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
 		}
@@ -378,14 +384,48 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 		}
 		wasAlive = human != nil && human.Alive
 
+		if hud.damageTTL > 0 {
+			hud.damageTTL -= dt
+		}
+		if hud.shockTTL > 0 {
+			hud.shockTTL -= dt
+		}
+		if hud.flash > 0 {
+			hud.flash -= dt * 2.5
+			if hud.flash < 0 {
+				hud.flash = 0
+			}
+		}
+		targetFade := float32(0)
+		if human != nil && !human.Alive {
+			targetFade = 0.6
+		}
+		hud.fade += (targetFade - hud.fade) * float32(1-math.Exp(-float64(dt*10)))
+		if human != nil && human.Alive {
+			if human.Grounded && !lastGrounded && lastFallSpeed < -3.5 {
+				strength := clamp01f((-lastFallSpeed - 3.5) / 9.0)
+				fxSys.LandingDust(human.Position, [4]float32{}, strength)
+				vm.OnLand(strength)
+			}
+			lastGrounded = human.Grounded
+			lastFallSpeed = human.Velocity.Y
+		} else {
+			lastGrounded = false
+			lastFallSpeed = 0
+		}
+		moteTimer -= dt
+		if moteTimer <= 0 && human != nil {
+			moteTimer = 0.16
+			fxSys.SpawnMote(human.Position.Add(maths.V3(0, 1.4, 0)), 4.2, [4]float32{0.62, 0.74, 0.9, 0.16})
+		}
 		fxSys.ClearBlobShadows()
 		for _, id := range order {
 			v := visuals[id]
 			switch {
 			case v.yorp != nil:
-				updateYorpVisual(v, yorpScale, yorpOffsetY, dt)
+				updateYorpVisual(v, yorpScale, yorpOffsetY, dt, actorLookup)
 			case v.garg != nil:
-				updateGargVisual(v, gargParams(level, gargScale, gargOffsetY), dt)
+				updateGargVisual(v, gargParams(level, gargScale, gargOffsetY), dt, actorLookup)
 			case v.keen != nil:
 				updateKeenVisual(v, keenScale, keenOffsetY, dt)
 			}
@@ -394,12 +434,26 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 
 		// Replicated gameplay events drive tracers, hit markers, and alerts.
 		events := client.TakeEvents()
-		handleArenaEvents(events, &hud, tracers, human)
 		var humanID session.ActorID
 		if human != nil {
 			humanID = human.ID
 			g.updateAudioListener(human.Eye(), session.AimDirection(hud.viewYaw, hud.viewPitch))
 		}
+		for _, ev := range events {
+			if ev.Actor == humanID && ev.Type == session.EventShot {
+				vm.Kick()
+			}
+			if ev.Actor == humanID && ev.Type == session.EventRespawn {
+				vm.Reset()
+			}
+			for _, id := range order {
+				if v := visuals[id]; v != nil {
+					v.handleEvent(ev, humanID)
+				}
+			}
+		}
+		vm.Update(dt, viewmodelInputFrom(human, &hud))
+		handleArenaEvents(events, &hud, tracers, human)
 		g.handleArenaAudioEvents(events, humanID, localIndex, kindLookup)
 		g.handleArenaFX(fxSys, world, events, humanID, kindLookup)
 		for i := range tracers {
@@ -431,6 +485,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 		select {
 		case <-g.signals:
 			g.window.ReleaseMouse()
+			g.window.SetCursorVisible(true)
 			return "", true, nil
 		default:
 		}

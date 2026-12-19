@@ -55,5 +55,5 @@ void main() {
     col += vec3(0.16, 0.08, 0.26) * band * 0.45;
     col += vec3(0.05, 0.12, 0.20) * exp(-pow((dir.x * 2.2 + dir.z * 1.1) * 2.0, 2.0)) * smoothstep(0.1, 0.5, dir.y) * 0.35;
 
-    outColor = vec4(col, 1.0);
+    outColor = vec4(col, 0.0);
 }

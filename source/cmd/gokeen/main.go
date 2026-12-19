@@ -141,7 +141,13 @@ func run(cfg config, start levels.LevelID) error {
 		return err
 	}
 	defer window.Destroy()
-	defer window.ReleaseMouse()
+	defer func() {
+		// Guaranteed cleanup on every return/panic path: drop relative mouse
+		// mode, release grabs and restore the visible arrow cursor.
+		window.ReleaseMouse()
+		window.SetCursorVisible(true)
+		window.RestoreCursor()
+	}()
 	signals := make(chan os.Signal, 4)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
 	defer signal.Stop(signals)

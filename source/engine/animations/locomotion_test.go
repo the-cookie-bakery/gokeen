@@ -201,3 +201,88 @@ func poseFinite(p Pose) bool {
 	}
 	return true
 }
+
+func TestHoldArmFireKickAndEyeImpulse(t *testing.T) {
+	sk := syntheticRigSkeleton(false)
+	spec := RigSpec{
+		Name: "kick", Scale: 0.1, Body: "Body",
+		EyePivots: []string{"Eye"},
+		HoldArm: &HoldArmSpec{
+			Hip: "Shoulder", Knee: "Elbow", End: "Wrist", Hand: "Hand", Side: 1,
+			Grip: maths.V3(2, -10, -6),
+		},
+		CycleDistance: 1.0, Stance: 0.55, BaseDrop: 0.5,
+		EyeStiffness: 100, EyeDamping: 8, EyeDrive: 0.01,
+	}
+	atRest, err := NewLocomotionRig(&sk, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kicked, _ := NewLocomotionRig(&sk, spec)
+	const dt = float32(1 / 60.0)
+	atRest.Update(dt, LocomotionInput{Holding: true})
+	kicked.Update(dt, LocomotionInput{Holding: true, FireKick: 1})
+	restPose := BuildPose(&sk, atRest.Evaluate(nil))
+	kickPose := BuildPose(&sk, kicked.Evaluate(nil))
+	restHand := restPose.World[12].TransformPoint(maths.Vec3{})
+	kickHand := kickPose.World[12].TransformPoint(maths.Vec3{})
+	if kickHand.Sub(restHand).Length() < 0.05 {
+		t.Fatalf("fire kick did not move weapon hand: rest=%v kick=%v", restHand, kickHand)
+	}
+	// Eye impulse must perturb the spring angles and stay clamped.
+	atRest.ImpulseEyes(2.0, -1.0)
+	atRest.Update(dt, LocomotionInput{Holding: true})
+	moved := false
+	for _, a := range atRest.EyeAngles() {
+		if math.Abs(float64(a[0])) > 0.01 || math.Abs(float64(a[1])) > 0.01 {
+			moved = true
+		}
+	}
+	if !moved {
+		t.Fatal("eye impulse did not affect eye spring")
+	}
+}
+
+func TestLocomotionLookAtTracking(t *testing.T) {
+	sk := syntheticRigSkeleton(false)
+	spec := RigSpec{
+		Name: "look", Scale: 0.1, Body: "Body",
+		EyePivots:     []string{"Eye"},
+		CycleDistance: 1.0, Stance: 0.55, BaseDrop: 0.5,
+		EyeStiffness: 100, EyeDamping: 8, EyeDrive: 0.01,
+	}
+	rig, err := NewLocomotionRig(&sk, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const dt = float32(1 / 60.0)
+	look := LocomotionInput{LookDir: maths.V3(1, 0, -0.5).Normalize(), LookWeight: 1}
+	for i := 0; i < 40; i++ {
+		rig.Update(dt, look)
+	}
+	yaw, pitch, weight := rig.LookAngles()
+	if weight < 0.9 || yaw > -0.2 || math.Abs(float64(pitch)) > 0.1 {
+		t.Fatalf("look angles did not converge: yaw=%f pitch=%f weight=%f", yaw, pitch, weight)
+	}
+	pose := BuildPose(&sk, rig.Evaluate(nil))
+	if !poseFinite(pose) {
+		t.Fatal("non-finite look-at pose")
+	}
+	// Upward target should pitch the gaze up.
+	up := LocomotionInput{LookDir: maths.V3(0, 0.5, -1).Normalize(), LookWeight: 1}
+	for i := 0; i < 60; i++ {
+		rig.Update(dt, up)
+	}
+	_, pitch, _ = rig.LookAngles()
+	if pitch < 0.15 {
+		t.Fatalf("upward look pitch too small: %f", pitch)
+	}
+	// Clearing focus should relax gaze back to forward.
+	for i := 0; i < 90; i++ {
+		rig.Update(dt, LocomotionInput{})
+	}
+	yaw, pitch, weight = rig.LookAngles()
+	if math.Abs(float64(yaw)) > 0.08 || math.Abs(float64(pitch)) > 0.08 || weight > 0.1 {
+		t.Fatalf("look did not relax: yaw=%f pitch=%f weight=%f", yaw, pitch, weight)
+	}
+}

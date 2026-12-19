@@ -143,6 +143,7 @@ func (g *gameRuntime) runMenu() error {
 		case <-g.signals:
 			st.cleanup()
 			g.window.ReleaseMouse()
+			g.window.RestoreCursor()
 			return nil
 		default:
 		}

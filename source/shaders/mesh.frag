@@ -170,12 +170,18 @@ void main() {
         color += vec3(0.6, 0.55, 0.45) * flash;
     }
 
+    // Ambient share of the final radiance. Written to alpha so the composite
+    // pass can apply SSAO to ambient light without darkening emissives or fog.
+    float aoWeight = dot(ambient * albedo, vec3(0.2126, 0.7152, 0.0722)) /
+                     max(dot(color, vec3(0.2126, 0.7152, 0.0722)), 0.0001);
+
     // Distance fog blends toward the horizon color.
     if (scene.fogParams.w > 0.5) {
         float fogDist = distance(scene.cameraPosition.xyz, vWorldPosition);
         float fogFactor = smoothstep(scene.fogParams.x, scene.fogParams.y, fogDist);
         color = mix(color, scene.fogColor.rgb, fogFactor);
+        aoWeight *= 1.0 - fogFactor;
     }
 
-    outColor = vec4(color, base.a);
+    outColor = vec4(color, clamp(aoWeight, 0.0, 1.0));
 }

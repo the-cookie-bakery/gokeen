@@ -148,6 +148,7 @@ func (s *Session) applyDamage(target, attacker *Actor, damage int, headshot bool
 		target.ChargeHit = false
 		target.Reloading = false
 		target.ReloadTimer = 0
+		target.Focus = 0
 		target.path = nil
 		s.score[attacker.Team]++
 		s.events = append(s.events, Event{

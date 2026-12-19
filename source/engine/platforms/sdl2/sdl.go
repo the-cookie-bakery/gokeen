@@ -145,6 +145,12 @@ func (w *Window) ReleaseMouse() {
 	C.gk_release_mouse(w.ptr)
 }
 
+// RestoreCursor forcibly disables relative mouse mode, releases any pointer
+// grab and restores the default arrow cursor. Intended for exit paths.
+func (w *Window) RestoreCursor() {
+	C.gk_restore_cursor()
+}
+
 func (w *Window) SetTitle(title string) {
 	if w == nil || w.ptr == nil {
 		return

@@ -45,7 +45,7 @@ void gk_vk_update_descriptors(VkDevice device, VkDescriptorSet set, VkBuffer uni
 int32_t gk_vk_create_descriptor_layout_bones(VkDevice device, VkDescriptorSetLayout *out);
 void gk_vk_update_bone_descriptor(VkDevice device, VkDescriptorSet set, VkBuffer bone_buffer);
 int32_t gk_vk_create_mesh_pipeline(VkDevice device, VkRenderPass pass, VkDescriptorSetLayout set_layout,
-                                   VkDescriptorSetLayout bone_layout, int32_t skinned,
+                                   VkDescriptorSetLayout bone_layout, int32_t skinned, int32_t overlay,
                                    const uint32_t *vert_code, size_t vert_size,
                                    const uint32_t *frag_code, size_t frag_size,
                                    VkPipelineLayout *layout, VkPipeline *pipeline);
@@ -56,6 +56,11 @@ int32_t gk_vk_create_ui_pipeline(VkDevice device, VkRenderPass pass, VkDescripto
                                  const uint32_t *vert_code, size_t vert_size,
                                  const uint32_t *frag_code, size_t frag_size,
                                  VkPipelineLayout *layout, VkPipeline *pipeline);
+int32_t gk_vk_create_fx_descriptor_layout(VkDevice device, VkDescriptorSetLayout *out);
+void gk_vk_update_fx_descriptor(VkDevice device, VkDescriptorSet set,
+                                VkImageView atlas_view, VkSampler atlas_sampler,
+                                VkImageView depth_view, VkSampler depth_sampler);
+int32_t gk_vk_create_scene_fx_render_pass(VkDevice device, VkFormat color_format, VkRenderPass *out);
 int32_t gk_vk_create_fx_pipeline(VkDevice device, VkRenderPass pass, VkDescriptorSetLayout set_layout,
                                  int32_t additive,
                                  const uint32_t *vert_code, size_t vert_size,
@@ -103,6 +108,11 @@ void gk_vk_update_post_descriptor(VkDevice device, VkDescriptorSet set,
                                   VkImageView bloom_view, VkSampler bloom_sampler,
                                   VkImageView ao_view, VkSampler ao_sampler);
 int32_t gk_vk_create_depth_sampler(VkDevice device, VkSampler *out);
+void gk_vk_update_post_ssao_descriptor(VkDevice device, VkDescriptorSet set,
+                                       VkImageView depth_view, VkSampler depth_sampler);
+void gk_vk_update_post_ssaoblur_descriptor(VkDevice device, VkDescriptorSet set,
+                                           VkImageView ao_view, VkSampler ao_sampler,
+                                           VkImageView depth_view, VkSampler depth_sampler);
 void gk_vk_update_descriptors_shadow(VkDevice device, VkDescriptorSet set, VkBuffer uniform_buffer,
                                      VkImageView base_view, VkSampler base_sampler,
                                      VkImageView lightmap_view, VkSampler lightmap_sampler,

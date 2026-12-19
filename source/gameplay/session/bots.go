@@ -26,9 +26,11 @@ func (s *Session) nearestEnemy(a *Actor) *Actor {
 func (s *Session) botCommand(a *Actor, dt float32) Command {
 	target := s.nearestEnemy(a)
 	if target == nil {
+		a.Focus = 0
 		// Still wind down a charge if the last target died.
 		return s.idleBotCommand(a, dt)
 	}
+	a.Focus = target.ID
 	toTarget := target.Position.Sub(a.Position)
 	dx, dz := toTarget.X, toTarget.Z
 	distHoriz := float32(math.Sqrt(float64(dx*dx + dz*dz)))
@@ -253,7 +255,7 @@ func (s *Session) resolveAlienAttacks() {
 					if dx*dx+dz*dz <= reach*reach {
 						s.events = append(s.events, Event{
 							Tick: s.tick, Type: EventChargeImpact, Actor: a.ID, Target: t.ID,
-							Team: a.Team, Point: t.Center(),
+							Team: a.Team, Point: t.Center(), Direction: t.Center().Sub(a.Center()).Normalize(),
 						})
 						s.applyDamage(t, a, GargChargeDamage, false, t.Center(), t.Center().Sub(a.Center()).Normalize())
 						a.ChargeHit = true
@@ -274,6 +276,7 @@ func (s *Session) resolveAlienAttacks() {
 		if target == nil || !verticalOverlap(a, target) {
 			continue
 		}
+		a.Focus = target.ID
 		dx, dz := target.Position.X-a.Position.X, target.Position.Z-a.Position.Z
 		dist := float32(math.Sqrt(float64(dx*dx + dz*dz)))
 		switch a.Kind {
@@ -281,7 +284,8 @@ func (s *Session) resolveAlienAttacks() {
 			if dist <= YorpAttackRange {
 				s.events = append(s.events, Event{
 					Tick: s.tick, Type: EventYorpAttack, Actor: a.ID, Target: target.ID,
-					Team: a.Team, Point: target.Center(),
+					Team: a.Team, Origin: a.Center(), Direction: target.Center().Sub(a.Center()).Normalize(),
+					Point: target.Center(),
 				})
 				s.applyDamage(target, a, YorpAttackDamage, false, target.Center(), target.Center().Sub(a.Center()).Normalize())
 				a.AttackCooldown = YorpAttackDelay
@@ -290,7 +294,8 @@ func (s *Session) resolveAlienAttacks() {
 			if dist <= GargBiteRange {
 				s.events = append(s.events, Event{
 					Tick: s.tick, Type: EventGargBite, Actor: a.ID, Target: target.ID,
-					Team: a.Team, Point: target.Center(),
+					Team: a.Team, Origin: a.Center(), Direction: target.Center().Sub(a.Center()).Normalize(),
+					Point: target.Center(),
 				})
 				s.applyDamage(target, a, GargBiteDamage, false, target.Center(), target.Center().Sub(a.Center()).Normalize())
 				a.AttackCooldown = GargBiteDelay

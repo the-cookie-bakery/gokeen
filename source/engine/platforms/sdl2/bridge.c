@@ -8,6 +8,7 @@
 static SDL_Window *captured_window;
 static SDL_AudioDeviceID audio_device;
 static int sdl_active;
+static SDL_Cursor *gk_arrow_cursor_ptr;
 static void gk_audio_close_impl(void) {
     if (audio_device) {
         SDL_ClearQueuedAudio(audio_device);
@@ -16,10 +17,23 @@ static void gk_audio_close_impl(void) {
     }
 }
 static void gk_release_mouse_impl(SDL_Window *window);
+static void gk_force_cursor_visible(void) {
+    SDL_SetRelativeMouseMode(SDL_FALSE);
+    if (!gk_arrow_cursor_ptr) {
+        gk_arrow_cursor_ptr = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
+    }
+    if (gk_arrow_cursor_ptr) {
+        SDL_SetCursor(gk_arrow_cursor_ptr);
+    }
+    SDL_ShowCursor(SDL_ENABLE);
+    SDL_PumpEvents();
+}
 static void gk_atexit_handler(void) {
-    if (sdl_active && captured_window) {
+    if (!sdl_active) return;
+    if (captured_window) {
         gk_release_mouse_impl(captured_window);
     }
+    gk_force_cursor_visible();
 }
 
 int gk_init(void) {
@@ -50,7 +64,15 @@ void gk_destroy_window(SDL_Window *window) {
             gk_release_mouse_impl(window);
             captured_window = NULL;
         }
+        // Always disarm relative mode/cursor hiding before the window goes
+        // away, even if capture state was somehow lost.
+        SDL_SetRelativeMouseMode(SDL_FALSE);
+        SDL_ShowCursor(SDL_ENABLE);
         SDL_DestroyWindow(window);
+        if (gk_arrow_cursor_ptr) {
+            SDL_SetCursor(gk_arrow_cursor_ptr);
+        }
+        SDL_PumpEvents();
     }
 }
 
@@ -58,9 +80,23 @@ void gk_quit(void) {
     gk_audio_close_impl();
     if (captured_window) {
         gk_release_mouse_impl(captured_window);
+        captured_window = NULL;
     }
+    gk_force_cursor_visible();
     sdl_active = 0;
     SDL_Quit();
+}
+
+// gk_restore_cursor forcibly leaves relative mouse mode, releases grabs and
+// restores the arrow cursor. Safe to call from any exit path.
+void gk_restore_cursor(void) {
+    if (!sdl_active) return;
+    if (captured_window) {
+        gk_release_mouse_impl(captured_window);
+        captured_window = NULL;
+    } else {
+        gk_force_cursor_visible();
+    }
 }
 
 int gk_audio_open(int sample_rate, int channels) {
@@ -328,12 +364,11 @@ static void gk_release_mouse_impl(SDL_Window *window) {
         gk_confine_pointer(window, 0);
         gk_center_pointer(window);
     }
-    static SDL_Cursor *arrow_cursor;
-    if (!arrow_cursor) {
-        arrow_cursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
+    if (!gk_arrow_cursor_ptr) {
+        gk_arrow_cursor_ptr = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
     }
-    if (arrow_cursor) {
-        SDL_SetCursor(arrow_cursor);
+    if (gk_arrow_cursor_ptr) {
+        SDL_SetCursor(gk_arrow_cursor_ptr);
     }
     SDL_ShowCursor(SDL_ENABLE);
     SDL_PumpEvents();

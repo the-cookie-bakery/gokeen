@@ -65,7 +65,7 @@ func TestInputAndSnapshotRoundTrip(t *testing.T) {
 		},
 		Actors: []session.Actor{
 			{ID: 1, Kind: session.KindKeen, Team: session.TeamKeen, Owner: 0, Alive: true, Health: 80, MaxHealth: 100,
-				Position: maths.V3(1, 2, 3), Velocity: maths.V3(0.5, 0, -1), Yaw: 0.7, Pitch: -0.1, Grounded: true, Magazine: 17, Reloading: true, ReloadTimer: 0.4},
+				Position: maths.V3(1, 2, 3), Velocity: maths.V3(0.5, 0, -1), Yaw: 0.7, Pitch: -0.1, Grounded: true, Magazine: 17, Reloading: true, ReloadTimer: 0.4, Focus: 2},
 			{ID: 2, Kind: session.KindGarg, Team: session.TeamAlien, Owner: -1, Alive: false, Health: 0, MaxHealth: 150,
 				Position: maths.V3(-4, 0, 5), Charge: session.ChargeRecover, ChargeTimer: 0.5, RespawnTimer: 2.2},
 		},
@@ -91,6 +91,9 @@ func TestInputAndSnapshotRoundTrip(t *testing.T) {
 	if decoded.Events[3].Type != session.EventChargeDash || decoded.Events[4].Type != session.EventYorpVoice {
 		t.Fatalf("new event types lost: %+v", decoded.Events[3:])
 	}
+	if decoded.Events[3].Point != maths.V3(4, 0, 1) || decoded.Events[3].Direction != maths.V3(1, 0, 0) {
+		t.Fatalf("charge dash vectors lost: %+v", decoded.Events[3])
+	}
 	ev1 := decoded.Events[1]
 	if ev1.Type != session.EventHit || ev1.Target != 2 || ev1.Amount != 68 || !ev1.Headshot {
 		t.Fatalf("hit event mismatch: %+v", ev1)
@@ -99,7 +102,7 @@ func TestInputAndSnapshotRoundTrip(t *testing.T) {
 		t.Fatalf("kill event mismatch: %+v", decoded.Events[2])
 	}
 	a, b := snap.Actors[0], decoded.Actors[0]
-	if a.ID != b.ID || a.Kind != b.Kind || a.Team != b.Team || a.Owner != b.Owner || a.Health != b.Health || a.Position != b.Position || a.Velocity != b.Velocity || a.Yaw != b.Yaw || a.Grounded != b.Grounded || a.Magazine != b.Magazine || !a.Reloading || a.ReloadTimer != b.ReloadTimer {
+	if a.ID != b.ID || a.Kind != b.Kind || a.Team != b.Team || a.Owner != b.Owner || a.Health != b.Health || a.Position != b.Position || a.Velocity != b.Velocity || a.Yaw != b.Yaw || a.Grounded != b.Grounded || a.Magazine != b.Magazine || !a.Reloading || a.ReloadTimer != b.ReloadTimer || a.Focus != b.Focus {
 		t.Fatalf("actor mismatch:\n got %+v\nwant %+v", b, a)
 	}
 	g := decoded.Actors[1]

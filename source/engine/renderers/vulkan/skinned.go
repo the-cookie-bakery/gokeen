@@ -45,6 +45,33 @@ type SkinnedInstance struct {
 	pose       animations.Pose
 	localPose  []maths.Transform
 	useLocal   bool
+
+	// Crossfade state. currentLocal is the last evaluated local pose (before
+	// head-pitch), prevLocal is the pose a transition started from.
+	currentLocal []maths.Transform
+	prevLocal    []maths.Transform
+	hasCurrent   bool
+	fadeTimer    float32
+	fadeDur      float32
+}
+
+const defaultPoseFade = 0.14
+
+func (s *SkinnedInstance) beginFade(fade float32) {
+	if s == nil || fade <= 0 || !s.hasCurrent || len(s.currentLocal) == 0 {
+		if s != nil {
+			s.fadeTimer, s.fadeDur = 0, 0
+		}
+		return
+	}
+	if cap(s.prevLocal) < len(s.currentLocal) {
+		s.prevLocal = make([]maths.Transform, len(s.currentLocal))
+	} else {
+		s.prevLocal = s.prevLocal[:len(s.currentLocal)]
+	}
+	copy(s.prevLocal, s.currentLocal)
+	s.fadeDur = fade
+	s.fadeTimer = fade
 }
 
 func (r *Renderer) AddSkinnedInstance(store *assets.Store, meshID assets.MeshID, clipIDs map[string]animations.ClipID) (*SkinnedInstance, error) {
@@ -135,6 +162,7 @@ func (s *SkinnedInstance) SetClip(name string) {
 		}
 		return
 	}
+	s.beginFade(defaultPoseFade)
 	s.clipName = name
 	s.time = 0
 	s.loop = clip.Loop
@@ -169,7 +197,7 @@ func (s *SkinnedInstance) Update(dt float32) {
 	}
 	var local []maths.Transform
 	if s.useLocal {
-		local = s.localPose
+		local = append([]maths.Transform(nil), s.localPose...)
 	} else {
 		clip, ok := s.clips[s.clipName]
 		if !ok && len(s.clips) > 0 {
@@ -197,7 +225,31 @@ func (s *SkinnedInstance) Update(dt float32) {
 		}
 		local = animations.Sample(&s.skeleton, &clip, s.time)
 	}
-	if s.headBone >= 0 && s.headPitch != 0 {
+	if len(local) == 0 {
+		return
+	}
+	if s.fadeTimer > 0 && s.fadeDur > 0 && len(s.prevLocal) == len(local) {
+		progress := 1 - s.fadeTimer/s.fadeDur
+		if progress < 0 {
+			progress = 0
+		}
+		if progress > 1 {
+			progress = 1
+		}
+		local = animations.BlendLocal(s.prevLocal, local, animations.SmoothStep(progress))
+		s.fadeTimer -= dt
+		if s.fadeTimer <= 0 {
+			s.fadeTimer = 0
+		}
+	}
+	if cap(s.currentLocal) < len(local) {
+		s.currentLocal = make([]maths.Transform, len(local))
+	} else {
+		s.currentLocal = s.currentLocal[:len(local)]
+	}
+	copy(s.currentLocal, local)
+	s.hasCurrent = true
+	if s.headBone >= 0 && s.headBone < len(local) && s.headPitch != 0 {
 		extra := maths.QFromAxisAngle(maths.V3(1, 0, 0), s.headPitch)
 		local[s.headBone].Rotation = local[s.headBone].Rotation.Mul(extra).Normalize()
 	}
@@ -220,6 +272,9 @@ func (s *SkinnedInstance) SetLocalPose(local []maths.Transform) {
 	if s == nil {
 		return
 	}
+	if !s.useLocal {
+		s.beginFade(defaultPoseFade)
+	}
 	if cap(s.localPose) < len(local) {
 		s.localPose = make([]maths.Transform, len(local))
 	} else {
@@ -231,7 +286,8 @@ func (s *SkinnedInstance) SetLocalPose(local []maths.Transform) {
 
 // ClearLocalPose returns the instance to normal clip sampling.
 func (s *SkinnedInstance) ClearLocalPose() {
-	if s != nil {
+	if s != nil && s.useLocal {
+		s.beginFade(defaultPoseFade)
 		s.useLocal = false
 	}
 }

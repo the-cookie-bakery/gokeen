@@ -53,7 +53,16 @@ type drawItem struct {
 }
 
 type MeshInstance struct {
-	draws []drawItem
+	draws   []drawItem
+	overlay bool
+}
+
+// SetOverlay draws this instance after opaque geometry with depth testing
+// disabled, so it is never clipped by nearby world geometry (viewmodels).
+func (m *MeshInstance) SetOverlay(overlay bool) {
+	if m != nil {
+		m.overlay = overlay
+	}
 }
 
 func (m *MeshInstance) SetTransform(model maths.Mat4) {
@@ -141,7 +150,7 @@ func (r *Renderer) createPipeline() error {
 	defer C.free(frag)
 	var layout C.VkPipelineLayout
 	var pipeline C.VkPipeline
-	res := C.gk_vk_create_mesh_pipeline(r.device, r.scenePass, r.descriptorLayout, nil, 0,
+	res := C.gk_vk_create_mesh_pipeline(r.device, r.scenePass, r.descriptorLayout, nil, 0, 0,
 		(*C.uint32_t)(vert), C.size_t(len(shaders.MeshVertex)),
 		(*C.uint32_t)(frag), C.size_t(len(shaders.MeshFragment)),
 		&layout, &pipeline)
@@ -150,6 +159,22 @@ func (r *Renderer) createPipeline() error {
 	}
 	r.pipelineLayout = layout
 	r.pipeline = pipeline
+	// Depth-disabled overlay pipeline for first-person viewmodels.
+	var overlayLayout C.VkPipelineLayout
+	var overlayPipeline C.VkPipeline
+	overlayVert := C.CBytes(shaders.MeshVertex)
+	defer C.free(overlayVert)
+	overlayFrag := C.CBytes(shaders.MeshFragment)
+	defer C.free(overlayFrag)
+	res = C.gk_vk_create_mesh_pipeline(r.device, r.scenePass, r.descriptorLayout, nil, 0, 1,
+		(*C.uint32_t)(overlayVert), C.size_t(len(shaders.MeshVertex)),
+		(*C.uint32_t)(overlayFrag), C.size_t(len(shaders.MeshFragment)),
+		&overlayLayout, &overlayPipeline)
+	if res != 0 {
+		return fmt.Errorf("overlay pipeline: %d", int(res))
+	}
+	r.overlayLayout = overlayLayout
+	r.overlayPipeline = overlayPipeline
 	return r.createSkinnedPipeline()
 }
 
@@ -160,7 +185,7 @@ func (r *Renderer) createSkinnedPipeline() error {
 	defer C.free(frag)
 	var layout C.VkPipelineLayout
 	var pipeline C.VkPipeline
-	res := C.gk_vk_create_mesh_pipeline(r.device, r.scenePass, r.descriptorLayout, r.boneLayout, 1,
+	res := C.gk_vk_create_mesh_pipeline(r.device, r.scenePass, r.descriptorLayout, r.boneLayout, 1, 0,
 		(*C.uint32_t)(vert), C.size_t(len(shaders.SkinnedVertex)),
 		(*C.uint32_t)(frag), C.size_t(len(shaders.MeshFragment)),
 		&layout, &pipeline)

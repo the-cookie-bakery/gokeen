@@ -412,7 +412,7 @@ func (r *Renderer) drawShadowPass(cmd C.VkCommandBuffer) {
 			drawStatic(d)
 		}
 		for _, inst := range r.instances {
-			if inst == nil {
+			if inst == nil || inst.overlay {
 				continue
 			}
 			for _, d := range inst.draws {

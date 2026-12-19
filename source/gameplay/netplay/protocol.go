@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	ProtocolVersion = 1
+	ProtocolVersion = 2
 	DiscoveryPort   = 27114
 	DefaultPort     = 27115
 	MaxPlayersLimit = 8
@@ -213,6 +213,19 @@ var codeEventTypes = func() map[uint8]session.EventType {
 	return out
 }()
 
+func eventVectorCount(t session.EventType) int {
+	switch t {
+	case session.EventShot:
+		return 12
+	case session.EventYorpAttack:
+		return 9
+	case session.EventChargeStart, session.EventChargeDash, session.EventChargeImpact, session.EventGargBite:
+		return 6
+	default:
+		return 0
+	}
+}
+
 // EncodeSnapshot packs the full authoritative actor state, the last processed
 // input sequence for this client, and recent gameplay events into one compact
 // UDP datagram. 11 arena actors plus a few events stay below a typical
@@ -288,6 +301,9 @@ func EncodeSnapshot(token, ackSeq uint32, snap session.Snapshot) ([]byte, error)
 		}
 		buf.WriteByte(uint8(a.Charge))
 		buf.WriteByte(uint8(a.Magazine))
+		if err := write(uint32(a.Focus)); err != nil {
+			return nil, err
+		}
 	}
 	events := snap.Events
 	if len(events) > 12 {
@@ -323,13 +339,27 @@ func EncodeSnapshot(token, ackSeq uint32, snap session.Snapshot) ([]byte, error)
 		if err := write(int32(ev.Score)); err != nil {
 			return nil, err
 		}
-		if code == eventTypeCodes[session.EventShot] {
-			for _, v := range []float32{
+		vecCount := eventVectorCount(ev.Type)
+		if vecCount > 0 {
+			all := [12]float32{
 				ev.Origin.X, ev.Origin.Y, ev.Origin.Z,
 				ev.Direction.X, ev.Direction.Y, ev.Direction.Z,
 				ev.Point.X, ev.Point.Y, ev.Point.Z,
 				ev.Normal.X, ev.Normal.Y, ev.Normal.Z,
-			} {
+			}
+			// Origins only exist for the first three slots; pack compactly per event type.
+			var vals []float32
+			switch ev.Type {
+			case session.EventShot:
+				vals = all[:12]
+			case session.EventYorpAttack:
+				vals = append(vals, all[0:6]...)
+				vals = append(vals, all[6:9]...)
+			default:
+				vals = append(vals, all[6:9]...)
+				vals = append(vals, all[3:6]...)
+			}
+			for _, v := range vals[:vecCount] {
 				if err := write(v); err != nil {
 					return nil, err
 				}
@@ -416,6 +446,11 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 		if err := read(&magazine); err != nil {
 			return 0, 0, snap, err
 		}
+		var focus uint32
+		if err := read(&focus); err != nil {
+			return 0, 0, snap, err
+		}
+		a.Focus = session.ActorID(focus)
 		a.ID = session.ActorID(id)
 		a.Kind = session.ActorKind(kind)
 		a.Team = session.Team(team)
@@ -488,17 +523,28 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 		if ev.Type == "" {
 			continue
 		}
-		if code == eventTypeCodes[session.EventShot] {
+		vecCount := eventVectorCount(ev.Type)
+		if vecCount > 0 {
 			var vals [12]float32
-			for j := range vals {
+			for j := 0; j < vecCount; j++ {
 				if err := read(&vals[j]); err != nil {
 					return 0, 0, snap, err
 				}
 			}
-			ev.Origin = maths.V3(vals[0], vals[1], vals[2])
-			ev.Direction = maths.V3(vals[3], vals[4], vals[5])
-			ev.Point = maths.V3(vals[6], vals[7], vals[8])
-			ev.Normal = maths.V3(vals[9], vals[10], vals[11])
+			switch ev.Type {
+			case session.EventShot:
+				ev.Origin = maths.V3(vals[0], vals[1], vals[2])
+				ev.Direction = maths.V3(vals[3], vals[4], vals[5])
+				ev.Point = maths.V3(vals[6], vals[7], vals[8])
+				ev.Normal = maths.V3(vals[9], vals[10], vals[11])
+			case session.EventYorpAttack:
+				ev.Origin = maths.V3(vals[0], vals[1], vals[2])
+				ev.Direction = maths.V3(vals[3], vals[4], vals[5])
+				ev.Point = maths.V3(vals[6], vals[7], vals[8])
+			default:
+				ev.Point = maths.V3(vals[0], vals[1], vals[2])
+				ev.Direction = maths.V3(vals[3], vals[4], vals[5])
+			}
 		}
 		snap.Events = append(snap.Events, ev)
 	}

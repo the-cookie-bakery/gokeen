@@ -34,13 +34,20 @@ type HoldArmSpec struct {
 // distances are in model units (the same units as the skeleton and mesh), while
 // CycleDistance is in world metres per full left-right gait cycle.
 type RigSpec struct {
-	Name            string
-	Scale           float32
-	Body            string
-	Legs            []LegSpec
-	Arms            []ArmSpec
-	HoldArm         *HoldArmSpec
-	EyePivots       []string
+	Name      string
+	Scale     float32
+	Body      string
+	Legs      []LegSpec
+	Arms      []ArmSpec
+	HoldArm   *HoldArmSpec
+	EyePivots []string
+	// GazeBones are the eye-geometry bones (descendants of the pivots) used to
+	// measure and correct the actual pupil direction when looking at a target.
+	// Missing entries fall back to the corresponding pivot bone.
+	GazeBones []string
+	// GazeOrigins are bind/model-space eye centres for the GazeBones, used as
+	// the ray origin when aiming each eye at a focus point.
+	GazeOrigins     []maths.Vec3
 	CycleDistance   float32
 	Stance          float32
 	BaseDrop        float32
@@ -61,6 +68,9 @@ type RigSpec struct {
 	JumpBack        float32
 	JumpSpeed       float32
 	CanJump         bool
+	// ForwardSign selects the model-space front axis: +1 means -Z (Keen),
+	// -1 means +Z (legacy Yorp/Garg meshes authored facing +Z).
+	ForwardSign float32
 }
 
 // LocomotionInput is the actor motion that drives the rig, expressed in the
@@ -72,6 +82,15 @@ type LocomotionInput struct {
 	VerticalVelocity float32
 	Holding          bool
 	AimPitch         float32
+	FireKick         float32
+	// LookDir is an optional model-space unit direction toward a focus target
+	// (e.g. the player an alien is attacking). LookWeight fades gaze in/out.
+	LookDir    maths.Vec3
+	LookWeight float32
+	// Optional exact gaze target in model-local space. When HasLookTarget is
+	// set, each eye aims from its real posed eye position at this point.
+	LookTargetLocal maths.Vec3
+	HasLookTarget   bool
 }
 
 type resolvedHold struct {
@@ -97,6 +116,8 @@ type resolvedArm struct {
 
 type eyeSpring struct {
 	bone          int
+	gazeBone      int
+	gazeOrigin    maths.Vec3
 	angle, vel    float32
 	roll, rollVel float32
 	factor        float32
@@ -129,6 +150,11 @@ type LocomotionRig struct {
 	lastFallSpeed   float32
 	airWeight       float32
 	time            float32
+	lookDir         maths.Vec3
+	lookWeight      float32
+	lookTarget      maths.Vec3
+	hasLookTarget   bool
+	frontSign       float32
 }
 
 // NewLocomotionRig resolves a rig spec against a skeleton and records the bind
@@ -158,11 +184,20 @@ func NewLocomotionRig(skeleton *Skeleton, spec RigSpec) (*LocomotionRig, error) 
 	if spec.JumpSpeed <= 0 {
 		spec.JumpSpeed = 9.5
 	}
+	if spec.ForwardSign == 0 {
+		spec.ForwardSign = 1
+	}
+	if spec.ForwardSign < 0 {
+		spec.ForwardSign = -1
+	} else {
+		spec.ForwardSign = 1
+	}
 	idx := make(map[string]int, len(skeleton.Bones))
 	for i, b := range skeleton.Bones {
 		idx[b.Name] = i
 	}
-	r := &LocomotionRig{spec: spec, skeleton: skeleton, body: -1}
+	r := &LocomotionRig{spec: spec, skeleton: skeleton, body: -1, frontSign: spec.ForwardSign,
+		lookDir: maths.V3(0, 0, -spec.ForwardSign)}
 	if i, ok := idx[spec.Body]; ok {
 		r.body = i
 	} else {
@@ -236,11 +271,21 @@ func NewLocomotionRig(skeleton *Skeleton, spec RigSpec) (*LocomotionRig, error) 
 		if !ok {
 			continue
 		}
+		gazeBone := bi
+		if i < len(spec.GazeBones) {
+			if gi, ok := idx[spec.GazeBones[i]]; ok {
+				gazeBone = gi
+			}
+		}
 		factor := float32(1)
 		if i%2 == 1 {
 			factor = 0.88
 		}
-		r.eyes = append(r.eyes, eyeSpring{bone: bi, factor: factor})
+		var gazeOrigin maths.Vec3
+		if i < len(spec.GazeOrigins) {
+			gazeOrigin = spec.GazeOrigins[i]
+		}
+		r.eyes = append(r.eyes, eyeSpring{bone: bi, gazeBone: gazeBone, gazeOrigin: gazeOrigin, factor: factor})
 	}
 	return r, nil
 }
@@ -278,6 +323,46 @@ func (r *LocomotionRig) EyeAngles() [][2]float32 {
 // HasEyes reports whether the rig found at least one eye bone to wobble.
 func (r *LocomotionRig) HasEyes() bool { return r != nil && len(r.eyes) > 0 }
 
+// ImpulseEyes adds angular velocity to the spring-loaded eye stalks, used for
+// hit flinches and attack anticipation.
+func (r *LocomotionRig) ImpulseEyes(pitchVel, rollVel float32) {
+	if r == nil {
+		return
+	}
+	for i := range r.eyes {
+		r.eyes[i].vel += pitchVel
+		r.eyes[i].rollVel += rollVel
+	}
+}
+
+// LandingStrength returns the current landing impact strength in [0, 1.4].
+func (r *LocomotionRig) LandingStrength() float32 {
+	if r == nil {
+		return 0
+	}
+	return r.landingStrength
+}
+
+// LookAngles returns the smoothed gaze yaw/pitch relative to the rig's front
+// axis, plus the current look weight. Useful for tests and diagnostics.
+func (r *LocomotionRig) LookAngles() (yaw, pitch, weight float32) {
+	if r == nil {
+		return 0, 0, 0
+	}
+	d := r.lookDir
+	if d.LengthSquared() < 1e-8 {
+		d = maths.V3(0, 0, -r.frontSign)
+	}
+	if r.frontSign < 0 {
+		// Rotate from +Z front into the canonical -Z frame.
+		d = maths.QFromAxisAngle(maths.V3(0, 1, 0), maths.Pi).Rotate(d)
+	}
+	yaw = float32(math.Atan2(float64(-d.X), float64(-d.Z)))
+	horiz := float32(math.Sqrt(float64(d.X*d.X + d.Z*d.Z)))
+	pitch = float32(math.Atan2(float64(d.Y), float64(horiz)))
+	return yaw, pitch, r.lookWeight
+}
+
 // Update advances gait phase, landing recovery and eye springs. dt should be
 // the visual frame delta in seconds.
 func (r *LocomotionRig) Update(dt float32, in LocomotionInput) {
@@ -292,6 +377,50 @@ func (r *LocomotionRig) Update(dt float32, in LocomotionInput) {
 	}
 	r.last = in
 	r.time += dt
+	if dt > 0 {
+		restFront := maths.V3(0, 0, -r.frontSign)
+		if r.lookDir.LengthSquared() < 1e-8 {
+			r.lookDir = restFront
+		}
+		wantWeight := in.LookWeight
+		if wantWeight < 0 {
+			wantWeight = 0
+		}
+		if wantWeight > 1 {
+			wantWeight = 1
+		}
+		targetDir := restFront
+		if wantWeight > 0 && in.LookDir.LengthSquared() > 1e-6 {
+			d := in.LookDir.Normalize()
+			// Clamp the angular offset from the rig's rest front axis.
+			const maxLookAngle = 1.0
+			dot := restFront.Dot(d)
+			if dot > 1 {
+				dot = 1
+			}
+			if dot < -1 {
+				dot = -1
+			}
+			angle := float32(math.Acos(float64(dot)))
+			if angle > maxLookAngle {
+				axis := restFront.Cross(d)
+				if axis.LengthSquared() < 1e-6 {
+					axis = maths.V3(0, 1, 0)
+				}
+				d = maths.QFromAxisAngle(axis.Normalize(), maxLookAngle).Rotate(restFront)
+			}
+			targetDir = d
+		} else {
+			wantWeight = 0
+		}
+		k := 1 - float32(math.Exp(-11*float64(dt)))
+		r.lookDir = r.lookDir.Normalize().Lerp(targetDir, k).Normalize()
+		r.lookWeight += (wantWeight - r.lookWeight) * k
+		r.hasLookTarget = in.HasLookTarget && wantWeight > 0
+		if r.hasLookTarget {
+			r.lookTarget = in.LookTargetLocal
+		}
+	}
 	if dt > 0 {
 		// Distance-driven phase: steps stop when the actor stops and never
 		// drift out of sync with actual ground speed.
@@ -444,8 +573,9 @@ func (r *LocomotionRig) Evaluate(base []maths.Transform) []maths.Transform {
 	bob, sway := r.bodyOffsets()
 	// During a jump the actor root already moves vertically. Keep the torso
 	// near its normal height and let the feet tuck relative to the body.
-	lean := -r.spec.Lean * r.moveWeight
-	twist := r.spec.Twist * float32(math.Sin(float64(2*math.Pi*r.phase))) * r.moveWeight
+	fs := r.frontSign
+	lean := -r.spec.Lean * r.moveWeight * fs
+	twist := r.spec.Twist * float32(math.Sin(float64(2*math.Pi*r.phase))) * r.moveWeight * fs
 	roll := r.spec.Roll * float32(math.Sin(float64(2*math.Pi*r.phase))) * r.moveWeight
 
 	airTuck := float32(0)
@@ -464,17 +594,25 @@ func (r *LocomotionRig) Evaluate(base []maths.Transform) []maths.Transform {
 			airFall = -v
 		}
 		// Slight forward tuck on launch, opening up before landing.
-		lean += (-0.12*airTuck + 0.05*airFall) * jumpWeight
+		lean += (-0.12*airTuck + 0.05*airFall) * jumpWeight * fs
 	}
 	lc := r.landingCurve()
 	if lc > 0 {
 		t := 1 - r.landingTimer/r.landingDur
 		// Lean forward on impact then straighten during recovery.
-		lean += -0.16 * lc * float32(math.Sin(float64(math.Pi*(0.25+0.75*t))))
+		lean += -0.16 * lc * float32(math.Sin(float64(math.Pi*(0.25+0.75*t)))) * fs
 	}
 
+	// Gaze delta maps the rig's rest front axis onto the smoothed look target.
+	restFront := maths.V3(0, 0, -fs)
+	lookDelta := maths.QIdentity()
+	if r.lookWeight > 0.0001 && r.lookDir.LengthSquared() > 1e-6 {
+		d := r.lookDir.Normalize()
+		lookDelta = maths.QIdentity().Slerp(quatFromTo(restFront, d), r.lookWeight)
+	}
+	bodyLook := maths.QIdentity().Slerp(lookDelta, 0.18)
 	if r.body >= 0 {
-		delta := maths.QFromEuler(lean, twist, roll)
+		delta := bodyLook.Mul(maths.QFromEuler(lean, twist, roll))
 		local[r.body].Rotation = delta.Mul(local[r.body].Rotation).Normalize()
 		local[r.body].Position = local[r.body].Position.Add(maths.V3(sway, bob, 0))
 	}
@@ -497,10 +635,11 @@ func (r *LocomotionRig) Evaluate(base []maths.Transform) []maths.Transform {
 			// Blend from ground gait to an airborne tucked/extended leg pose.
 			tuckY := r.spec.JumpLift * airTuck
 			// Toes trail slightly during tuck and spread for balance in fall.
-			tuckZ := r.spec.JumpBack * airTuck
+			tuckZ := r.spec.JumpBack * airTuck * fs
 			airTarget := leg.restFoot.Add(maths.V3(leg.spec.Side*0.8*airFall, tuckY, tuckZ))
 			movement *= 1 - jumpWeight
 			zOff, lift := gaitFootOffset(legPhase, stride, r.spec.Lift, r.spec.Stance)
+			zOff *= fs
 			groundTarget := target.Add(maths.V3(0, lift, zOff))
 			target = groundTarget.Scale(1 - jumpWeight).Add(airTarget.Scale(jumpWeight))
 			_ = movement
@@ -510,7 +649,7 @@ func (r *LocomotionRig) Evaluate(base []maths.Transform) []maths.Transform {
 			continue
 		}
 		zOff, lift := gaitFootOffset(legPhase, stride, r.spec.Lift, r.spec.Stance)
-		target = target.Add(maths.V3(0, lift*movement, zOff*movement))
+		target = target.Add(maths.V3(0, lift*movement, zOff*movement*fs))
 		_ = target
 		plantedTargets[i] = target
 	}
@@ -549,23 +688,69 @@ func (r *LocomotionRig) Evaluate(base []maths.Transform) []maths.Transform {
 		worldPos, _, _ := buildWorldFromLocal(r.skeleton, local)
 		bodyPos := worldPos[r.body]
 		qBody := maths.QFromEuler(lean, twist, roll)
-		gripLocal := maths.QFromAxisAngle(maths.V3(1, 0, 0), in.AimPitch).Rotate(r.hold.grip)
+		kick := in.FireKick
+		if kick < 0 {
+			kick = 0
+		}
+		if kick > 1 {
+			kick = 1
+		}
+		baseGrip := r.hold.grip
+		baseGrip.Z *= fs
+		gripOffset := baseGrip.Add(maths.V3(0, 0.04*kick, 0.10*kick*fs))
+		gripLocal := maths.QFromAxisAngle(maths.V3(1, 0, 0), in.AimPitch*fs).Rotate(gripOffset)
 		grip := bodyPos.Add(qBody.Rotate(gripLocal))
 		local = r.solveHoldArm(local, grip)
 	}
 
-	// Eye wobble: rotate pivot bones in model space using a damped spring
-	// state, so eyes visibly lag the body and overshoot after each step.
+	// Eye wobble + gaze tracking. Wobble is applied first; then each eye's
+	// actual pupil direction is measured from its skinned gaze bone and
+	// corrected to the focus target, so base clips, body lean and the mesh's
+	// authored front axis cannot leave the eyes looking off-target.
 	if len(r.eyes) > 0 {
-		_, wr, _ := buildWorldFromLocal(r.skeleton, local)
+		pos, wr, _ := buildWorldFromLocal(r.skeleton, local)
 		for _, e := range r.eyes {
 			bone := r.skeleton.Bones[e.bone]
 			if bone.Parent < 0 {
 				continue
 			}
 			p := int(bone.Parent)
-			delta := maths.QFromEuler(e.angle*e.factor, 0, e.roll*e.factor)
-			wantRot := delta.Mul(wr[e.bone]).Normalize()
+			wobble := maths.QFromEuler(e.angle*e.factor, 0, e.roll*e.factor)
+			wantRot := wobble.Mul(wr[e.bone]).Normalize()
+			local[e.bone].Rotation = wr[p].Conjugate().Mul(wantRot).Normalize()
+		}
+		pos, wr, _ = buildWorldFromLocal(r.skeleton, local)
+		restGaze := maths.V3(0, 0, -fs)
+		for _, e := range r.eyes {
+			bone := r.skeleton.Bones[e.bone]
+			if bone.Parent < 0 {
+				continue
+			}
+			p := int(bone.Parent)
+			gazeBone := e.gazeBone
+			if gazeBone < 0 || gazeBone >= len(wr) {
+				gazeBone = e.bone
+			}
+			worldMat := maths.Transform{Position: pos[gazeBone], Rotation: wr[gazeBone], Scale: maths.V3(1, 1, 1)}.Matrix()
+			skin := worldMat.Mul(r.skeleton.Bones[gazeBone].InverseBind)
+			currentGaze := skin.TransformVector(restGaze)
+			if currentGaze.LengthSquared() < 1e-8 {
+				continue
+			}
+			currentGaze = currentGaze.Normalize()
+			targetDir := r.lookDir
+			if r.hasLookTarget && r.lookTarget.LengthSquared() > 1e-8 {
+				eyePos := skin.TransformPoint(e.gazeOrigin)
+				if d := r.lookTarget.Sub(eyePos); d.LengthSquared() > 1e-8 {
+					targetDir = d.Normalize()
+				}
+			}
+			if targetDir.LengthSquared() < 1e-8 {
+				continue
+			}
+			targetDir = targetDir.Normalize()
+			lookCorr := maths.QIdentity().Slerp(quatFromTo(currentGaze, targetDir), r.lookWeight)
+			wantRot := lookCorr.Mul(wr[e.bone]).Normalize()
 			local[e.bone].Rotation = wr[p].Conjugate().Mul(wantRot).Normalize()
 		}
 	}
@@ -610,7 +795,7 @@ func (r *LocomotionRig) solveLeg(local []maths.Transform, legIndex int, target m
 	baseDir := target.Sub(H).Scale(1 / dist)
 	// Knee pole points forward (-Z) with a slight outward bias so knees do not
 	// fold inward when a foot crosses the body midline.
-	pole := maths.V3(leg.spec.Side*0.12, -0.12, -1)
+	pole := maths.V3(leg.spec.Side*0.12, -0.12, -r.frontSign)
 	pole = pole.Sub(baseDir.Scale(pole.Dot(baseDir)))
 	if pole.LengthSquared() < 1e-5 {
 		pole = maths.V3(0, 0, -1)

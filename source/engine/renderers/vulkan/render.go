@@ -17,6 +17,16 @@ func (r *Renderer) SetCamera(viewProjection maths.Mat4, position maths.Vec3) {
 	r.cameraPosition = position
 }
 
+// SetClipPlanes records the near/far distances used by the current projection
+// so soft-particle depth reconstruction matches the scene depth buffer.
+func (r *Renderer) SetClipPlanes(near, far float32) {
+	if r == nil || near <= 0 || far <= near {
+		return
+	}
+	r.nearPlane = near
+	r.farPlane = far
+}
+
 func (r *Renderer) Frame() error {
 	if res := C.vkWaitForFences(r.device, 1, &r.inFlight, 1, ^C.uint64_t(0)); res != C.VK_SUCCESS {
 		return fmt.Errorf("vkWaitForFences: %d", int(res))
@@ -39,6 +49,10 @@ func (r *Renderer) Frame() error {
 	if err := r.uploadBlood(); err != nil {
 		return err
 	}
+	r.time += 0.016
+	if r.time > 10000 {
+		r.time -= 10000
+	}
 	r.computeShadowMatrix()
 	r.updateUniforms()
 	cmd := r.commandBuffers[imageIndex]
@@ -48,6 +62,7 @@ func (r *Renderer) Frame() error {
 	}
 	r.drawShadowPass(cmd)
 	r.drawScenePass(cmd)
+	r.drawFXPass(cmd)
 	r.drawPost(cmd, int(imageIndex))
 	if res := C.gk_vk_cmd_finish(cmd); res != 0 {
 		return fmt.Errorf("end frame: %d", int(res))
@@ -132,11 +147,15 @@ func (r *Renderer) updateUniforms() {
 }
 
 func (r *Renderer) draw(cmd C.VkCommandBuffer, draw drawItem) {
+	r.drawWithLayout(cmd, draw, r.pipelineLayout)
+}
+
+func (r *Renderer) drawWithLayout(cmd C.VkCommandBuffer, draw drawItem, layout C.VkPipelineLayout) {
 	if draw.material == nil || draw.material.descriptorSet == nil || draw.mesh == nil {
 		return
 	}
 	set := draw.material.descriptorSet
-	C.vkCmdBindDescriptorSets(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, r.pipelineLayout,
+	C.vkCmdBindDescriptorSets(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, layout,
 		0, 1, &set, 0, nil)
 	offset := C.VkDeviceSize(0)
 	C.vkCmdBindVertexBuffers(cmd, 0, 1, &draw.mesh.vertexBuffer, &offset)
@@ -149,7 +168,7 @@ func (r *Renderer) draw(cmd C.VkCommandBuffer, draw drawItem) {
 		Parameters: params,
 		Emissive:   draw.material.emissive,
 	}
-	C.vkCmdPushConstants(cmd, r.pipelineLayout,
+	C.vkCmdPushConstants(cmd, layout,
 		C.VkShaderStageFlags(C.VK_SHADER_STAGE_VERTEX_BIT)|C.VkShaderStageFlags(C.VK_SHADER_STAGE_FRAGMENT_BIT),
 		0, C.uint32_t(unsafe.Sizeof(push)), unsafe.Pointer(&push))
 	C.vkCmdDrawIndexed(cmd, C.uint32_t(draw.indexCount), 1, C.uint32_t(draw.indexStart), 0, 0)

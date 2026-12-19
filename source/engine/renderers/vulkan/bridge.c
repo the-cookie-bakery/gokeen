@@ -726,7 +726,7 @@ static int32_t gk_create_shader(VkDevice device, const uint32_t *code, size_t si
 }
 
 int32_t gk_vk_create_mesh_pipeline(VkDevice device, VkRenderPass pass, VkDescriptorSetLayout set_layout,
-                                   VkDescriptorSetLayout bone_layout, int32_t skinned,
+                                   VkDescriptorSetLayout bone_layout, int32_t skinned, int32_t overlay,
                                    const uint32_t *vert_code, size_t vert_size,
                                    const uint32_t *frag_code, size_t frag_size,
                                    VkPipelineLayout *layout, VkPipeline *pipeline) {
@@ -801,8 +801,8 @@ int32_t gk_vk_create_mesh_pipeline(VkDevice device, VkRenderPass pass, VkDescrip
     VkPipelineDepthStencilStateCreateInfo depth;
     memset(&depth, 0, sizeof(depth));
     depth.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-    depth.depthTestEnable = VK_TRUE;
-    depth.depthWriteEnable = VK_TRUE;
+    depth.depthTestEnable = overlay ? VK_FALSE : VK_TRUE;
+    depth.depthWriteEnable = overlay ? VK_FALSE : VK_TRUE;
     depth.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
 
     VkPipelineColorBlendAttachmentState blend_attachment;
@@ -1057,21 +1057,22 @@ int32_t gk_vk_create_fx_pipeline(VkDevice device, VkRenderPass pass, VkDescripto
 
     VkVertexInputBindingDescription binding;
     binding.binding = 0;
-    binding.stride = 36;
+    binding.stride = 44;
     binding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
 
-    VkVertexInputAttributeDescription attrs[3];
+    VkVertexInputAttributeDescription attrs[4];
     memset(attrs, 0, sizeof(attrs));
     attrs[0].location = 0; attrs[0].binding = 0; attrs[0].format = VK_FORMAT_R32G32B32_SFLOAT; attrs[0].offset = 0;
     attrs[1].location = 1; attrs[1].binding = 0; attrs[1].format = VK_FORMAT_R32G32_SFLOAT; attrs[1].offset = 12;
     attrs[2].location = 2; attrs[2].binding = 0; attrs[2].format = VK_FORMAT_R32G32B32A32_SFLOAT; attrs[2].offset = 20;
+    attrs[3].location = 3; attrs[3].binding = 0; attrs[3].format = VK_FORMAT_R32G32_SFLOAT; attrs[3].offset = 36;
 
     VkPipelineVertexInputStateCreateInfo vertex_input;
     memset(&vertex_input, 0, sizeof(vertex_input));
     vertex_input.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vertex_input.vertexBindingDescriptionCount = 1;
     vertex_input.pVertexBindingDescriptions = &binding;
-    vertex_input.vertexAttributeDescriptionCount = 3;
+    vertex_input.vertexAttributeDescriptionCount = 4;
     vertex_input.pVertexAttributeDescriptions = attrs;
 
     VkPipelineInputAssemblyStateCreateInfo input_assembly;
@@ -1101,7 +1102,7 @@ int32_t gk_vk_create_fx_pipeline(VkDevice device, VkRenderPass pass, VkDescripto
     VkPipelineDepthStencilStateCreateInfo depth;
     memset(&depth, 0, sizeof(depth));
     depth.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-    depth.depthTestEnable = VK_TRUE;
+    depth.depthTestEnable = VK_FALSE;
     depth.depthWriteEnable = VK_FALSE;
     depth.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
 
@@ -1115,8 +1116,8 @@ int32_t gk_vk_create_fx_pipeline(VkDevice device, VkRenderPass pass, VkDescripto
     } else {
         blend_attachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     }
-    blend_attachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-    blend_attachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    blend_attachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+    blend_attachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
     blend_attachment.alphaBlendOp = VK_BLEND_OP_ADD;
     blend_attachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
                                       VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
@@ -1134,9 +1135,9 @@ int32_t gk_vk_create_fx_pipeline(VkDevice device, VkRenderPass pass, VkDescripto
     dynamic.pDynamicStates = dynamic_states;
 
     VkPushConstantRange push;
-    push.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    push.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     push.offset = 0;
-    push.size = 64;
+    push.size = 80;
 
     VkPipelineLayoutCreateInfo layout_info;
     memset(&layout_info, 0, sizeof(layout_info));
@@ -2162,8 +2163,8 @@ int32_t gk_vk_create_blood_pipeline(VkDevice device, VkRenderPass pass, VkDescri
     blend_attachment.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
     blend_attachment.colorBlendOp = VK_BLEND_OP_ADD;
     blend_attachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-    blend_attachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-    blend_attachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    blend_attachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+    blend_attachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
     blend_attachment.alphaBlendOp = VK_BLEND_OP_ADD;
     blend_attachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
                                       VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
@@ -2213,4 +2214,131 @@ int32_t gk_vk_create_blood_pipeline(VkDevice device, VkRenderPass pass, VkDescri
     vkDestroyShaderModule(device, vert, NULL);
     vkDestroyShaderModule(device, frag, NULL);
     return res;
+}
+
+
+int32_t gk_vk_create_scene_fx_render_pass(VkDevice device, VkFormat color_format, VkRenderPass *out) {
+    VkAttachmentDescription attachment;
+    memset(&attachment, 0, sizeof(attachment));
+    attachment.format = color_format;
+    attachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    attachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+    attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    attachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    attachment.initialLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    attachment.finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    VkAttachmentReference color_ref = {0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+    VkSubpassDescription subpass;
+    memset(&subpass, 0, sizeof(subpass));
+    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpass.colorAttachmentCount = 1;
+    subpass.pColorAttachments = &color_ref;
+    VkSubpassDependency dependency;
+    memset(&dependency, 0, sizeof(dependency));
+    dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
+    dependency.dstSubpass = 0;
+    dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+    dependency.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
+    VkRenderPassCreateInfo info;
+    memset(&info, 0, sizeof(info));
+    info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+    info.attachmentCount = 1;
+    info.pAttachments = &attachment;
+    info.subpassCount = 1;
+    info.pSubpasses = &subpass;
+    info.dependencyCount = 1;
+    info.pDependencies = &dependency;
+    return (int32_t)vkCreateRenderPass(device, &info, NULL, out);
+}
+
+int32_t gk_vk_create_fx_descriptor_layout(VkDevice device, VkDescriptorSetLayout *out) {
+    VkDescriptorSetLayoutBinding bindings[2];
+    memset(bindings, 0, sizeof(bindings));
+    for (int i = 0; i < 2; i++) {
+        bindings[i].binding = (uint32_t)i;
+        bindings[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        bindings[i].descriptorCount = 1;
+        bindings[i].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    }
+    VkDescriptorSetLayoutCreateInfo info;
+    memset(&info, 0, sizeof(info));
+    info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+    info.bindingCount = 2;
+    info.pBindings = bindings;
+    return (int32_t)vkCreateDescriptorSetLayout(device, &info, NULL, out);
+}
+
+void gk_vk_update_fx_descriptor(VkDevice device, VkDescriptorSet set,
+                                VkImageView atlas_view, VkSampler atlas_sampler,
+                                VkImageView depth_view, VkSampler depth_sampler) {
+    VkDescriptorImageInfo infos[2];
+    memset(infos, 0, sizeof(infos));
+    infos[0].imageView = atlas_view;
+    infos[0].sampler = atlas_sampler;
+    infos[0].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    infos[1].imageView = depth_view;
+    infos[1].sampler = depth_sampler;
+    infos[1].imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+    VkWriteDescriptorSet writes[2];
+    memset(writes, 0, sizeof(writes));
+    for (int i = 0; i < 2; i++) {
+        writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[i].dstSet = set;
+        writes[i].dstBinding = (uint32_t)i;
+        writes[i].descriptorCount = 1;
+        writes[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        writes[i].pImageInfo = &infos[i];
+    }
+    vkUpdateDescriptorSets(device, 2, writes, 0, NULL);
+}
+
+
+void gk_vk_update_post_ssao_descriptor(VkDevice device, VkDescriptorSet set,
+                                       VkImageView depth_view, VkSampler depth_sampler) {
+    VkDescriptorImageInfo info;
+    memset(&info, 0, sizeof(info));
+    info.imageView = depth_view;
+    info.sampler = depth_sampler;
+    info.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+    VkWriteDescriptorSet writes[3];
+    memset(writes, 0, sizeof(writes));
+    for (int i = 0; i < 3; i++) {
+        writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[i].dstSet = set;
+        writes[i].dstBinding = (uint32_t)i;
+        writes[i].descriptorCount = 1;
+        writes[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        writes[i].pImageInfo = &info;
+    }
+    vkUpdateDescriptorSets(device, 3, writes, 0, NULL);
+}
+
+void gk_vk_update_post_ssaoblur_descriptor(VkDevice device, VkDescriptorSet set,
+                                           VkImageView ao_view, VkSampler ao_sampler,
+                                           VkImageView depth_view, VkSampler depth_sampler) {
+    VkDescriptorImageInfo infos[3];
+    memset(infos, 0, sizeof(infos));
+    infos[0].imageView = ao_view;
+    infos[0].sampler = ao_sampler;
+    infos[0].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    infos[1].imageView = ao_view;
+    infos[1].sampler = ao_sampler;
+    infos[1].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    infos[2].imageView = depth_view;
+    infos[2].sampler = depth_sampler;
+    infos[2].imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+    VkWriteDescriptorSet writes[3];
+    memset(writes, 0, sizeof(writes));
+    for (int i = 0; i < 3; i++) {
+        writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[i].dstSet = set;
+        writes[i].dstBinding = (uint32_t)i;
+        writes[i].descriptorCount = 1;
+        writes[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        writes[i].pImageInfo = &infos[i];
+    }
+    vkUpdateDescriptorSets(device, 3, writes, 0, NULL);
 }

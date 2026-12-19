@@ -20,3 +20,5 @@ package shaders
 //go:generate glslc -fshader-stage=fragment shadow.frag -o generated/shadow.frag.spv
 //go:generate glslc -fshader-stage=fragment ssao.frag -o generated/ssao.frag.spv
 //go:generate glslc -fshader-stage=fragment ssao_blur.frag -o generated/ssao_blur.frag.spv
+//go:generate glslc -fshader-stage=fragment bloom_down.frag -o generated/bloom_down.frag.spv
+//go:generate glslc -fshader-stage=fragment bloom_up.frag -o generated/bloom_up.frag.spv

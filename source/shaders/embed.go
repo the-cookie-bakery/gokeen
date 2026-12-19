@@ -41,6 +41,12 @@ var BlurFragment []byte
 //go:embed generated/composite.frag.spv
 var CompositeFragment []byte
 
+//go:embed generated/bloom_down.frag.spv
+var BloomDownFragment []byte
+
+//go:embed generated/bloom_up.frag.spv
+var BloomUpFragment []byte
+
 //go:embed generated/shadow.vert.spv
 var ShadowVertex []byte
 

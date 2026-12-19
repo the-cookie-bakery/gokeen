@@ -212,6 +212,9 @@ type Actor struct {
 	RespawnTimer    float32
 	LastAttacker    ActorID
 	VoiceCooldown   float32
+	// Focus is the actor this bot is currently targeting/attacking. Zero means
+	// no focus. Replicated so clients can aim alien gaze consistently.
+	Focus ActorID
 
 	// Garg charge state.
 	Charge      ChargeState
@@ -245,6 +248,16 @@ func (a *Actor) Eye() maths.Vec3 {
 func (a *Actor) Center() maths.Vec3 {
 	p := a.Profile()
 	return a.Position.Add(maths.V3(0, p.Height*0.5, 0))
+}
+
+// FocusPoint returns the point an alien should look at when focusing on this
+// actor. For human Keen targets that is the eye/camera position so the alien
+// visibly looks the player in the eye.
+func (a *Actor) FocusPoint() maths.Vec3 {
+	if a.Kind == KindKeen {
+		return a.Eye()
+	}
+	return a.Center()
 }
 
 func (a *Actor) Direction() maths.Vec3 {

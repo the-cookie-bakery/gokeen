@@ -11,8 +11,14 @@ import (
 	"unsafe"
 
 	"gokeen/engine/fx"
+	maths "gokeen/engine/mathematics"
 	"gokeen/shaders"
 )
+
+type fxPushConstants struct {
+	ViewProjection maths.Mat4
+	DepthParams    [4]float32 // x=near, y=far, z=time, w=unused
+}
 
 type fxState struct {
 	descriptorLayout C.VkDescriptorSetLayout
@@ -33,14 +39,18 @@ type fxState struct {
 	addCount         int
 	additive         []fx.Vertex
 	alpha            []fx.Vertex
+	framebuffer      C.VkFramebuffer
 }
 
 func (r *Renderer) createFX() error {
-	if unsafe.Sizeof(fx.Vertex{}) != 36 {
+	if unsafe.Sizeof(fx.Vertex{}) != 44 {
 		return fmt.Errorf("unexpected FX vertex size %d", unsafe.Sizeof(fx.Vertex{}))
 	}
+	if r.post == nil {
+		return fmt.Errorf("fx requires post targets")
+	}
 	f := &fxState{capacity: 65536}
-	if res := C.gk_vk_create_ui_descriptor_layout(r.device, &f.descriptorLayout); res != 0 {
+	if res := C.gk_vk_create_fx_descriptor_layout(r.device, &f.descriptorLayout); res != 0 {
 		return fmt.Errorf("fx descriptor layout: %d", int(res))
 	}
 	if res := C.gk_vk_create_descriptor_pool(r.device, 1, &f.pool); res != 0 {
@@ -59,7 +69,12 @@ func (r *Renderer) createFX() error {
 		return fmt.Errorf("fx descriptor set: %d", int(res))
 	}
 	f.set = sets[0]
-	C.gk_vk_update_ui_descriptor(r.device, f.set, tex.view, tex.sampler)
+	C.gk_vk_update_fx_descriptor(r.device, f.set, tex.view, tex.sampler, r.depthView, r.post.depthSampler)
+	if res := C.gk_vk_create_framebuffer_color(r.device, r.fxPass, r.post.sceneView,
+		C.uint32_t(r.width), C.uint32_t(r.height), &f.framebuffer); res != 0 {
+		r.destroyFXState(f)
+		return fmt.Errorf("fx framebuffer: %d", int(res))
+	}
 
 	vert := C.CBytes(shaders.FXVertex)
 	defer C.free(vert)
@@ -68,7 +83,7 @@ func (r *Renderer) createFX() error {
 	makePipe := func(additive int32) (C.VkPipelineLayout, C.VkPipeline, error) {
 		var layout C.VkPipelineLayout
 		var pipeline C.VkPipeline
-		res := C.gk_vk_create_fx_pipeline(r.device, r.scenePass, f.descriptorLayout, C.int32_t(additive),
+		res := C.gk_vk_create_fx_pipeline(r.device, r.fxPass, f.descriptorLayout, C.int32_t(additive),
 			(*C.uint32_t)(vert), C.size_t(len(shaders.FXVertex)),
 			(*C.uint32_t)(frag), C.size_t(len(shaders.FXFragment)),
 			&layout, &pipeline)
@@ -110,6 +125,10 @@ func (r *Renderer) destroyFX() {
 func (r *Renderer) destroyFXState(f *fxState) {
 	if f == nil || r.device == nil {
 		return
+	}
+	if f.framebuffer != nil {
+		C.vkDestroyFramebuffer(r.device, f.framebuffer, nil)
+		f.framebuffer = nil
 	}
 	if f.buffer != nil || f.memory != nil {
 		if f.mapped != nil {
@@ -195,25 +214,34 @@ func (r *Renderer) uploadFX() error {
 	return nil
 }
 
-func (r *Renderer) drawFX(cmd C.VkCommandBuffer) {
+func (r *Renderer) drawFXPass(cmd C.VkCommandBuffer) {
 	f := r.fx
-	if f == nil || f.buffer == nil {
+	if f == nil || f.buffer == nil || f.framebuffer == nil || r.fxPass == nil {
 		return
 	}
+	if f.alphaCount == 0 && f.addCount == 0 {
+		return
+	}
+	C.gk_vk_cmd_begin_pass(cmd, r.fxPass, f.framebuffer, r.swapExtent, 0, 0, 0, 0, 0)
 	offset := C.VkDeviceSize(0)
 	C.vkCmdBindVertexBuffers(cmd, 0, 1, &f.buffer, &offset)
+	push := fxPushConstants{
+		ViewProjection: r.viewProjection,
+		DepthParams:    [4]float32{r.nearPlane, r.farPlane, r.time, 0},
+	}
 	if f.alphaCount > 0 {
 		C.vkCmdBindPipeline(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, f.pipelineAlpha)
 		set := f.set
 		C.vkCmdBindDescriptorSets(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, f.layoutAlpha, 0, 1, &set, 0, nil)
-		C.vkCmdPushConstants(cmd, f.layoutAlpha, C.VkShaderStageFlags(C.VK_SHADER_STAGE_VERTEX_BIT), 0, C.uint32_t(64), unsafe.Pointer(&r.viewProjection))
+		C.vkCmdPushConstants(cmd, f.layoutAlpha, C.VkShaderStageFlags(C.VK_SHADER_STAGE_VERTEX_BIT)|C.VkShaderStageFlags(C.VK_SHADER_STAGE_FRAGMENT_BIT), 0, C.uint32_t(unsafe.Sizeof(push)), unsafe.Pointer(&push))
 		C.vkCmdDraw(cmd, C.uint32_t(f.alphaCount), 1, C.uint32_t(f.alphaStart), 0)
 	}
 	if f.addCount > 0 {
 		C.vkCmdBindPipeline(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, f.pipelineAdd)
 		set := f.set
 		C.vkCmdBindDescriptorSets(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, f.layoutAdd, 0, 1, &set, 0, nil)
-		C.vkCmdPushConstants(cmd, f.layoutAdd, C.VkShaderStageFlags(C.VK_SHADER_STAGE_VERTEX_BIT), 0, C.uint32_t(64), unsafe.Pointer(&r.viewProjection))
+		C.vkCmdPushConstants(cmd, f.layoutAdd, C.VkShaderStageFlags(C.VK_SHADER_STAGE_VERTEX_BIT)|C.VkShaderStageFlags(C.VK_SHADER_STAGE_FRAGMENT_BIT), 0, C.uint32_t(unsafe.Sizeof(push)), unsafe.Pointer(&push))
 		C.vkCmdDraw(cmd, C.uint32_t(f.addCount), 1, C.uint32_t(f.addStart), 0)
 	}
+	C.gk_vk_cmd_end_pass(cmd)
 }

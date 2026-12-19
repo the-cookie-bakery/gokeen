@@ -289,3 +289,106 @@ func TestGargChargeDamagesKeen(t *testing.T) {
 		t.Fatalf("garg never damaged the Keen: health=%d", human.Health)
 	}
 }
+
+func TestAlienFocusTracksTargetAndClears(t *testing.T) {
+	world := flatWorld()
+	s, err := New(Config{
+		Players:   []PlayerConfig{{Name: "Tester", Team: TeamKeen}},
+		YorpCount: 1, GargCount: 1,
+	}, world, levels.Rules{}, maths.V3(0, 0.05, 5), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keen := s.ActorByOwner(0)
+	if keen == nil {
+		t.Fatal("missing keen actor")
+	}
+	s.Step(1.0 / 120.0)
+	for _, a := range s.Actors() {
+		if a.Kind == KindKeen {
+			continue
+		}
+		if a.Focus != keen.ID {
+			t.Fatalf("%s focus=%d want keen %d", a.Kind, a.Focus, keen.ID)
+		}
+	}
+	// Killing the focused target must clear stale focus on the next tick.
+	keen.SpawnProtection = 0
+	var attacker *Actor
+	for _, a := range s.Actors() {
+		if a.Kind == KindYorp {
+			attacker = a
+			break
+		}
+	}
+	s.applyDamage(keen, attacker, 9999, false, keen.Center(), maths.V3(0, 0, -1))
+	s.Step(1.0 / 120.0)
+	for _, a := range s.Actors() {
+		if a.Kind == KindKeen {
+			continue
+		}
+		if a.Focus != 0 {
+			t.Fatalf("%s kept dead focus %d", a.Kind, a.Focus)
+		}
+	}
+}
+
+func TestAlienYawTracksTargetAndMovement(t *testing.T) {
+	world := flatWorld()
+	s, err := New(Config{
+		Players:   []PlayerConfig{{Name: "Tester", Team: TeamKeen}},
+		YorpCount: 1, GargCount: 1,
+	}, world, levels.Rules{}, maths.V3(0, 0.05, 5), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keen := s.ActorByOwner(0)
+	// Separate the bots so their facing targets are well-defined.
+	for _, a := range s.Actors() {
+		switch a.Kind {
+		case KindYorp:
+			a.Position = maths.V3(-4, 0.05, 5)
+		case KindGarg:
+			a.Position = maths.V3(4, 0.05, 5)
+		}
+	}
+	checkYaw := func(label string) {
+		for _, a := range s.Actors() {
+			if a.Kind == KindKeen {
+				continue
+			}
+			dx := keen.Position.X - a.Position.X
+			dz := keen.Position.Z - a.Position.Z
+			want := YawFromDirection(maths.V3(dx, 0, dz))
+			diff := a.Yaw - want
+			for diff > math.Pi {
+				diff -= 2 * math.Pi
+			}
+			for diff < -math.Pi {
+				diff += 2 * math.Pi
+			}
+			if math.Abs(float64(diff)) > 0.05 {
+				t.Fatalf("%s: %s yaw %.3f want %.3f (diff %.3f)", label, a.Kind, a.Yaw, want, diff)
+			}
+
+		}
+	}
+	s.Step(1.0 / 120.0)
+	checkYaw("initial")
+	// Move the human target to a different bearing and verify bots re-aim.
+	// Disable Garg charge so it does not lock its facing to a previous dash.
+	for _, a := range s.Actors() {
+		if a.Kind == KindGarg {
+			a.Charge = ChargeNone
+			a.AttackCooldown = 999
+		}
+	}
+	keen.Position = maths.V3(20, 0.05, -10)
+	s.Step(1.0 / 120.0)
+	checkYaw("moved")
+	keen.Position = maths.V3(-5, 0.05, 20)
+	for i := 0; i < 4; i++ {
+		s.Step(1.0 / 120.0)
+	}
+	checkYaw("moved2")
+}

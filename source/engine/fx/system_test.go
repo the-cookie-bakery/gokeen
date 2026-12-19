@@ -1,6 +1,7 @@
 package fx
 
 import (
+	"math"
 	"testing"
 
 	maths "gokeen/engine/mathematics"
@@ -153,4 +154,108 @@ func bloodColorForTest(kind string) [4]float32 {
 		return [4]float32{0.95, 0.80, 0.07, 0.95}
 	}
 	return [4]float32{0.62, 0.035, 0.025, 0.95}
+}
+
+func TestSurfaceAwareImpactsAndAlphaSorting(t *testing.T) {
+	sys := NewSystem(7)
+	sys.WorldImpactSurface(maths.V3(0, 0, -5), maths.V3(0, 1, 0), [4]float32{0.4, 0.9, 1, 1}, SurfaceFloor)
+	sys.Build(maths.V3(0, 2, 5), maths.V3(1, 0, 0), maths.V3(0, 1, 0))
+	if len(sys.decals) == 0 {
+		t.Fatal("floor impact produced no scorch decal")
+	}
+	if len(sys.decals) != 1 {
+		t.Fatalf("floor impact should add exactly one burn decal, got %d", len(sys.decals))
+	}
+	if c := sys.decals[0].cell; c != CellLaserFloorA && c != CellLaserFloorB {
+		t.Fatalf("floor impact used wrong decal cell %d", c)
+	}
+	sys = NewSystem(8)
+	sys.WorldImpactSurface(maths.V3(0, 1, -5), maths.V3(0, 0, 1), [4]float32{0.4, 0.9, 1, 1}, SurfaceWall)
+	sys.Build(maths.V3(0, 2, 5), maths.V3(1, 0, 0), maths.V3(0, 1, 0))
+	if len(sys.decals) != 1 {
+		t.Fatalf("wall impact should add exactly one burn decal, got %d", len(sys.decals))
+	}
+	if c := sys.decals[0].cell; c != CellLaserMetalA && c != CellLaserMetalB {
+		t.Fatalf("wall impact used wrong decal cell %d", c)
+	}
+	// Grazing shot directions should stretch and orient the burn mark.
+	dirSys := NewSystem(12)
+	incident := maths.V3(1, -0.2, 0).Normalize()
+	dirSys.WorldImpactDirectional(maths.V3(0, 0, 0), maths.V3(0, 1, 0), incident, [4]float32{0.4, 0.9, 1, 1}, SurfaceFloor)
+	if len(dirSys.decals) != 1 || dirSys.decals[0].stretch <= 1.1 {
+		t.Fatalf("directional impact did not stretch decal: %+v", dirSys.decals)
+	}
+
+	// Alpha geometry must be sorted farthest-first from the camera.
+	sorted := NewSystem(9)
+	sorted.AddBlobShadow(maths.V3(0, 0, -10), maths.V3(0, 1, 0), 1, 0.4)
+	sorted.AddBlobShadow(maths.V3(0, 0, 0), maths.V3(0, 1, 0), 1, 0.4)
+	sorted.Build(maths.V3(0, 2, 5), maths.V3(1, 0, 0), maths.V3(0, 1, 0))
+	if len(sorted.Alpha) != 12 {
+		t.Fatalf("expected 12 alpha vertices, got %d", len(sorted.Alpha))
+	}
+	if sorted.Alpha[0].Pos[2] > -5 {
+		t.Fatalf("farthest blob should be emitted first, got z=%f", sorted.Alpha[0].Pos[2])
+	}
+}
+
+func TestTelegraphAndBeamSegments(t *testing.T) {
+	sys := NewSystem(11)
+	sys.TelegraphRing(maths.V3(1, 0, 2), maths.V3(0, 1, 0), 2.6, 0.7, [4]float32{1, 0.3, 0.1, 0.8})
+	if len(sys.decals) != 1 || sys.decals[0].cell != CellTelegraph {
+		t.Fatalf("telegraph ring not recorded as a decal: %+v", sys.decals)
+	}
+	sys.Build(maths.V3(0, 2, 5), maths.V3(1, 0, 0), maths.V3(0, 1, 0))
+	if len(sys.Alpha) != 6 {
+		t.Fatalf("telegraph decal vertices: got %d want 6", len(sys.Alpha))
+	}
+	sys.Beam(maths.V3(0, 1, 0), maths.V3(0, 1, -10), 0.1, [4]float32{0.3, 0.9, 1, 1}, 0.1)
+	sys.Build(maths.V3(0, 0, 5), maths.V3(1, 0, 0), maths.V3(0, 1, 0))
+	if len(sys.Additive) != 4*6 {
+		t.Fatalf("tapered beam segments: got %d additive vertices want %d", len(sys.Additive), 4*6)
+	}
+}
+
+func TestLaserBurnAtlasHasNoOpaqueHoleOrRing(t *testing.T) {
+	atlas := Atlas()
+	check := func(cell uint8) {
+		cx := int(cell%AtlasCols) * CellPixels
+		cy := int(cell/AtlasCols) * CellPixels
+		centerAlpha := atlas[((cy+CellPixels/2)*AtlasSize+cx+CellPixels/2)*4+3]
+		if centerAlpha > 220 {
+			t.Fatalf("cell %d center is too opaque (%d), reads as a black hole", cell, centerAlpha)
+		}
+		// Average alpha per radial ring should not show a strong separated rim
+		// far outside a weak center. Check outer ring is weaker than mid-burn.
+		var inner, mid, outer float64
+		var nIn, nMid, nOut int
+		for py := 0; py < CellPixels; py++ {
+			for px := 0; px < CellPixels; px++ {
+				dx := (float64(px)+0.5)/CellPixels*2 - 1
+				dy := (float64(py)+0.5)/CellPixels*2 - 1
+				r := math.Hypot(dx, dy)
+				a := float64(atlas[((cy+py)*AtlasSize+cx+px)*4+3])
+				switch {
+				case r < 0.35:
+					inner += a
+					nIn++
+				case r < 0.62:
+					mid += a
+					nMid++
+				case r < 0.98:
+					outer += a
+					nOut++
+				}
+			}
+		}
+		inner /= float64(nIn)
+		mid /= float64(nMid)
+		outer /= float64(nOut)
+		if outer > mid*0.85 || mid > inner*1.35 {
+			t.Fatalf("cell %d appears ring-like: inner=%.1f mid=%.1f outer=%.1f", cell, inner, mid, outer)
+		}
+	}
+	for _, c := range []uint8{CellLaserFloorA, CellLaserFloorB, CellLaserMetalA, CellLaserMetalB} {
+		check(c)
+	}
 }

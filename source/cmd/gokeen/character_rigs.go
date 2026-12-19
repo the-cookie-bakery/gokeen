@@ -17,10 +17,13 @@ func yorpRigSpec(scale float32) animations.RigSpec {
 			{Hip: "joint9", Knee: "joint10", End: "joint11", Side: -1},
 		},
 		EyePivots:     []string{"joint2"},
+		GazeBones:     []string{"joint5"},
+		GazeOrigins:   []maths.Vec3{maths.V3(0.0, 17.4, 5.7)},
 		CycleDistance: 0.82, Stance: 0.56,
 		BaseDrop: 0.75, BobAmp: 1.55, Lift: 2.1, StrideMax: 3.2,
 		SideSway: 0.22, Lean: 0.14, Twist: 0.09, Roll: 0.08,
 		EyeStiffness: 135, EyeDamping: 9.5, EyeDrive: 0.0042,
+		ForwardSign: -1, // Yorp mesh is authored facing +Z
 	}
 }
 
@@ -34,11 +37,17 @@ func gargRigSpec(scale float32) animations.RigSpec {
 			{Hip: "SFoot1", Knee: "SFoot2", End: "SFoot3", Side: -1},
 			{Hip: "LFoot1", Knee: "LFoot2", End: "LFoot3", Side: 1},
 		},
-		EyePivots:     []string{"LEye1", "SEye1"},
+		EyePivots: []string{"LEye1", "SEye1"},
+		GazeBones: []string{"LEye3", "SEye3"},
+		GazeOrigins: []maths.Vec3{
+			maths.V3(5.34, 18.67, 5.84),
+			maths.V3(-4.81, 13.33, 4.84),
+		},
 		CycleDistance: 0.84, Stance: 0.60,
 		BaseDrop: 0.85, BobAmp: 1.65, Lift: 1.75, StrideMax: 2.4,
 		SideSway: 0.32, Lean: 0.10, Twist: 0.07, Roll: 0.065,
 		EyeStiffness: 88, EyeDamping: 8.2, EyeDrive: 0.0048,
+		ForwardSign: -1, // Garg mesh is authored facing +Z
 	}
 }
 

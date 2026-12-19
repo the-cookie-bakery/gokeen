@@ -33,6 +33,7 @@ type Renderer struct {
 	imageViews            []C.VkImageView
 	renderPass            C.VkRenderPass
 	scenePass             C.VkRenderPass
+	fxPass                C.VkRenderPass
 	postPass              C.VkRenderPass
 	framebuffers          []C.VkFramebuffer
 	commandPool           C.VkCommandPool
@@ -49,7 +50,9 @@ type Renderer struct {
 	depthView             C.VkImageView
 	descriptorLayout      C.VkDescriptorSetLayout
 	pipelineLayout        C.VkPipelineLayout
+	overlayLayout         C.VkPipelineLayout
 	pipeline              C.VkPipeline
+	overlayPipeline       C.VkPipeline
 	skinnedPipeline       C.VkPipeline
 	skinnedPipelineLayout C.VkPipelineLayout
 	boneLayout            C.VkDescriptorSetLayout
@@ -96,6 +99,10 @@ type Renderer struct {
 	exposure              float32
 	bloomStrength         float32
 	vignette              float32
+	time                  float32
+	screenFX              ScreenFX
+	nearPlane             float32
+	farPlane              float32
 }
 
 func New(window *sdl2.Window, width, height int) (*Renderer, error) {
@@ -103,6 +110,7 @@ func New(window *sdl2.Window, width, height int) (*Renderer, error) {
 		window: window, width: width, height: height,
 		shadowsEnabled: true, ssaoEnabled: true,
 		bloomEnabled: true, fxaaEnabled: true, exposure: 0.9, bloomStrength: 0.5, vignette: 0.5,
+		nearPlane: 0.05, farPlane: 250,
 	}
 	if err := r.createInstance(); err != nil {
 		r.Destroy()
@@ -341,7 +349,12 @@ func (r *Renderer) createRenderPass() error {
 	if res := C.gk_vk_create_post_render_pass(r.device, hdrFormat, &postPass); res != 0 {
 		return fmt.Errorf("vkCreateRenderPass(post): %d", int(res))
 	}
+	var fxPass C.VkRenderPass
+	if res := C.gk_vk_create_scene_fx_render_pass(r.device, hdrFormat, &fxPass); res != 0 {
+		return fmt.Errorf("vkCreateRenderPass(fx): %d", int(res))
+	}
 	r.scenePass = scenePass
+	r.fxPass = fxPass
 	r.renderPass = finalPass
 	r.postPass = postPass
 	return nil
@@ -419,6 +432,7 @@ func (r *Renderer) Resize(width, height int) error {
 		return nil
 	}
 	C.vkDeviceWaitIdle(r.device)
+	r.destroyFX()
 	r.destroyPost()
 	r.destroyFramebuffers()
 	r.destroyImageView()
@@ -439,6 +453,9 @@ func (r *Renderer) Resize(width, height int) error {
 		return err
 	}
 	if err := r.createPost(); err != nil {
+		return err
+	}
+	if err := r.createFX(); err != nil {
 		return err
 	}
 	C.vkResetCommandPool(r.device, r.commandPool, 0)
@@ -470,6 +487,12 @@ func (r *Renderer) Destroy() {
 		}
 		if r.skinnedPipeline != nil {
 			C.vkDestroyPipeline(r.device, r.skinnedPipeline, nil)
+		}
+		if r.overlayPipeline != nil {
+			C.vkDestroyPipeline(r.device, r.overlayPipeline, nil)
+		}
+		if r.overlayLayout != nil {
+			C.vkDestroyPipelineLayout(r.device, r.overlayLayout, nil)
 		}
 		if r.pipelineLayout != nil {
 			C.vkDestroyPipelineLayout(r.device, r.pipelineLayout, nil)
@@ -515,6 +538,9 @@ func (r *Renderer) Destroy() {
 		}
 		if r.postPass != nil {
 			C.vkDestroyRenderPass(r.device, r.postPass, nil)
+		}
+		if r.fxPass != nil {
+			C.vkDestroyRenderPass(r.device, r.fxPass, nil)
 		}
 		if r.swapchain != nil {
 			C.vkDestroySwapchainKHR(r.device, r.swapchain, nil)

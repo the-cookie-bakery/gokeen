@@ -561,7 +561,7 @@ func (s *System) BuildBlood(cameraPos, cameraRight, cameraUp maths.Vec3) {
 		p1 := d.pos.Add(ax).Sub(ay)
 		p2 := d.pos.Add(ax).Add(ay)
 		p3 := d.pos.Sub(ax).Add(ay)
-		s.Alpha = appendQuad(s.Alpha, p0, p1, p2, p3, u0, v0, u1, v1, col)
+		s.Alpha = appendQuad(s.Alpha, p0, p1, p2, p3, u0, v0, u1, v1, col, [2]float32{0.12, 0.03})
 	}
 }
 

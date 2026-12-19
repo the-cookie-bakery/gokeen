@@ -2,6 +2,7 @@ package fx
 
 import (
 	"math"
+	"sort"
 
 	maths "gokeen/engine/mathematics"
 )
@@ -27,6 +28,7 @@ type particle struct {
 type decal struct {
 	pos, normal maths.Vec3
 	size        float32
+	stretch     float32 // elongation along the decal tangent axis
 	rot         float32
 	cell        uint8
 	col         [4]float32
@@ -67,6 +69,15 @@ type Light struct {
 	Intensity float32
 }
 
+// Surface classifies world geometry for impact effect selection.
+type Surface uint8
+
+const (
+	SurfaceWall Surface = iota
+	SurfaceFloor
+	SurfaceCeiling
+)
+
 type System struct {
 	particles  []particle
 	decals     []decal
@@ -79,6 +90,7 @@ type System struct {
 	Alpha      []Vertex
 	Blood      []BloodVertex
 	rng        uint64
+	time       float32
 	// GoreScale scales blood particle/mist/decal counts: 1 full, 0.5 reduced,
 	// 0 disabled (callers skip spawning gore entirely at zero).
 	GoreScale float32
@@ -157,18 +169,41 @@ func (s *System) Beam(start, end maths.Vec3, width float32, col [4]float32, life
 }
 
 func (s *System) WorldImpact(point, normal maths.Vec3, col [4]float32) {
+	s.WorldImpactSurface(point, normal, col, SurfaceWall)
+}
+
+func (s *System) WorldImpactSurface(point, normal maths.Vec3, col [4]float32, surface Surface) {
+	s.WorldImpactDirectional(point, normal, maths.Vec3{}, col, surface)
+}
+
+// WorldImpactDirectional spawns surface-aware impact feedback. incidentDir is
+// the projectile travel direction; it orients and stretches the burn mark
+// along the surface so grazing hits leave a directional scorch/ablation streak.
+func (s *System) WorldImpactDirectional(point, normal, incidentDir maths.Vec3, col [4]float32, surface Surface) {
 	if normal.LengthSquared() < 1e-6 {
 		normal = maths.V3(0, 1, 0)
 	}
 	normal = normal.Normalize()
+	flashSize := float32(0.24)
+	if surface == SurfaceFloor {
+		flashSize = 0.18
+	}
 	// Bright flash.
 	s.addParticle(particle{
-		pos: point.Add(normal.Scale(0.04)), sizeA: 0.24, sizeB: 0.09, life: 0.06, maxLife: 0.06,
+		pos: point.Add(normal.Scale(0.04)), sizeA: flashSize, sizeB: flashSize * 0.4, life: 0.06, maxLife: 0.06,
 		colA: col, colB: [4]float32{col[0], col[1], col[2], 0}, cell: CellFlash, additive: true,
 	})
-	// Sparks.
-	for i := 0; i < 6; i++ {
-		dir := normal.Add(maths.V3(s.randRange(-0.9, 0.9), s.randRange(-0.5, 0.9), s.randRange(-0.9, 0.9))).Normalize()
+	sparkCount := 6
+	bias := float32(0.9)
+	if surface == SurfaceFloor {
+		sparkCount = 3
+		bias = 1.15
+	} else if surface == SurfaceCeiling {
+		sparkCount = 4
+		bias = 1.0
+	}
+	for i := 0; i < sparkCount; i++ {
+		dir := normal.Add(maths.V3(s.randRange(-bias, bias), s.randRange(-0.45, 0.9), s.randRange(-bias, bias))).Normalize()
 		spd := s.randRange(2.5, 7)
 		s.addParticle(particle{
 			pos: point.Add(normal.Scale(0.05)), vel: dir.Scale(spd),
@@ -178,23 +213,102 @@ func (s *System) WorldImpact(point, normal maths.Vec3, col [4]float32) {
 			rot: float32(math.Atan2(float64(dir.Y), float64(dir.X))),
 		})
 	}
-	// Small puff of smoke.
-	smoke := [4]float32{0.45, 0.47, 0.52, 0.28}
-	s.addParticle(particle{
-		pos: point.Add(normal.Scale(0.08)), vel: normal.Scale(0.45),
-		drag: 2.2, sizeA: 0.22, sizeB: 0.55, life: 0.45, maxLife: 0.45,
-		colA: smoke, colB: [4]float32{0.4, 0.42, 0.46, 0}, cell: CellSmoke, additive: false,
-		rot: s.randRange(0, 6.28), rotVel: s.randRange(-0.7, 0.7),
-	})
-	// Scorch mark aligned to the surface.
-	if normal.Y > -0.95 {
-		scorch := [4]float32{0.03, 0.03, 0.035, 0.72}
-		s.addDecal(decal{
-			pos: point, normal: normal, size: s.randRange(0.32, 0.45), rot: s.randRange(0, 6.28),
-			cell: CellScorch, col: scorch, life: 26,
+	// Hot embers: more on hard surfaces, a couple of small ones on floors.
+	emberCol := [4]float32{1.0, 0.52, 0.18, 0.95}
+	emberCount := 3
+	if surface == SurfaceFloor {
+		emberCount = 2
+	}
+	for i := 0; i < emberCount; i++ {
+		dir := normal.Add(maths.V3(s.randRange(-1.0, 1.0), s.randRange(-0.2, 1.1), s.randRange(-1.0, 1.0))).Normalize()
+		s.addParticle(particle{
+			pos: point.Add(normal.Scale(0.06)), vel: dir.Scale(s.randRange(1.2, 3.2)),
+			gravity: 2.4, drag: 2.2, sizeA: s.randRange(0.05, 0.1), sizeB: 0.02,
+			life: s.randRange(0.45, 0.9), maxLife: 0.9,
+			colA: emberCol, colB: [4]float32{0.7, 0.12, 0.02, 0}, cell: CellEmber, additive: true,
 		})
 	}
-	s.AddLight(point.Add(normal.Scale(0.15)), [3]float32{col[0], col[1], col[2]}, 6, 1.6, 0.09)
+	// Smoke or dust puff.
+	if surface == SurfaceFloor {
+		dust := [4]float32{0.52, 0.50, 0.46, 0.36}
+		for i := 0; i < 3; i++ {
+			off := maths.V3(s.randRange(-0.12, 0.12), 0.06, s.randRange(-0.12, 0.12))
+			s.addParticle(particle{
+				pos: point.Add(off), vel: normal.Scale(s.randRange(0.3, 0.9)).Add(maths.V3(s.randRange(-0.4, 0.4), 0, s.randRange(-0.4, 0.4))),
+				drag: 2.6, sizeA: 0.18, sizeB: s.randRange(0.45, 0.68), life: s.randRange(0.4, 0.65), maxLife: 0.65,
+				colA: dust, colB: [4]float32{0.48, 0.46, 0.43, 0}, cell: CellDust, additive: false,
+				rot: s.randRange(0, 6.28), rotVel: s.randRange(-0.7, 0.7),
+			})
+		}
+		// Small debris chips.
+		debrisCol := [4]float32{0.14, 0.13, 0.12, 0.85}
+		for i := 0; i < 3; i++ {
+			dir := normal.Add(maths.V3(s.randRange(-0.9, 0.9), s.randRange(0.3, 1.2), s.randRange(-0.9, 0.9))).Normalize()
+			s.addParticle(particle{
+				pos: point.Add(normal.Scale(0.06)), vel: dir.Scale(s.randRange(1.4, 3.0)),
+				gravity: 9.5, drag: 0.4, sizeA: s.randRange(0.05, 0.08), sizeB: 0.035,
+				life: s.randRange(0.4, 0.7), maxLife: 0.7,
+				colA: debrisCol, colB: [4]float32{debrisCol[0], debrisCol[1], debrisCol[2], 0},
+				cell: CellDebris, additive: false, rot: s.randRange(0, 6.28), rotVel: s.randRange(-5, 5),
+			})
+		}
+	} else {
+		smoke := [4]float32{0.45, 0.47, 0.52, 0.28}
+		s.addParticle(particle{
+			pos: point.Add(normal.Scale(0.08)), vel: normal.Scale(0.45),
+			drag: 2.2, sizeA: 0.22, sizeB: 0.55, life: 0.45, maxLife: 0.45,
+			colA: smoke, colB: [4]float32{0.4, 0.42, 0.46, 0}, cell: CellSmoke, additive: false,
+			rot: s.randRange(0, 6.28), rotVel: s.randRange(-0.7, 0.7),
+		})
+	}
+	// Single primary laser burn decal oriented along the shot direction.
+	if normal.Y > -0.95 {
+		floor := surface == SurfaceFloor
+		var cells [2]uint8
+		sizeMin, sizeMax := float32(0.34), float32(0.46)
+		if floor {
+			cells = [2]uint8{CellLaserFloorA, CellLaserFloorB}
+			sizeMin, sizeMax = 0.30, 0.40
+		} else {
+			cells = [2]uint8{CellLaserMetalA, CellLaserMetalB}
+		}
+		cell := cells[int(s.randRange(0, 2))%2]
+		rot := s.randRange(0, 6.28)
+		stretch := float32(1.0)
+		if incidentDir.LengthSquared() > 1e-8 {
+			incident := incidentDir.Normalize()
+			tangent := incident.Sub(normal.Scale(incident.Dot(normal)))
+			if tangent.LengthSquared() > 1e-6 {
+				tangent = tangent.Normalize()
+				// Match the tangent basis used in Build() for surface decals.
+				ref := maths.V3(0, 1, 0)
+				if math.Abs(float64(normal.Y)) > 0.9 {
+					ref = maths.V3(1, 0, 0)
+				}
+				t := ref.Cross(normal).Normalize()
+				b := normal.Cross(t).Normalize()
+				rot = float32(math.Atan2(float64(tangent.Dot(b)), float64(tangent.Dot(t)))) + s.randRange(-0.16, 0.16)
+				grazing := 1 - float32(math.Abs(float64(incident.Dot(normal))))
+				if grazing < 0 {
+					grazing = 0
+				}
+				stretch = 1.12 + grazing*1.05 + s.randRange(-0.05, 0.08)
+				if stretch > 2.2 {
+					stretch = 2.2
+				}
+			}
+		}
+		s.addDecal(decal{
+			pos: point, normal: normal,
+			size: s.randRange(sizeMin, sizeMax), stretch: stretch, rot: rot,
+			cell: cell, col: [4]float32{1, 1, 1, 0.86}, life: 26,
+		})
+	}
+	lightIntensity := float32(1.6)
+	if surface == SurfaceFloor {
+		lightIntensity = 1.0
+	}
+	s.AddLight(point.Add(normal.Scale(0.15)), [3]float32{col[0], col[1], col[2]}, 6, lightIntensity, 0.09)
 }
 
 func minf(a, b float32) float32 {
@@ -240,6 +354,134 @@ func (s *System) SpawnDust(pos maths.Vec3, col [4]float32, count int) {
 	}
 }
 
+// TelegraphRing marks an incoming enemy attack on the ground with a
+// surface-aligned warning ring.
+func (s *System) TelegraphRing(pos, normal maths.Vec3, size, life float32, col [4]float32) {
+	if normal.LengthSquared() < 1e-6 {
+		normal = maths.V3(0, 1, 0)
+	}
+	if life <= 0 {
+		life = 0.7
+	}
+	s.addDecal(decal{
+		pos: pos, normal: normal.Normalize(), size: size * 0.5, rot: 0,
+		cell: CellTelegraph, col: col, life: life, maxLife: life,
+	})
+}
+
+// LandingDust emits a soft dust ring when an actor lands.
+func (s *System) LandingDust(pos maths.Vec3, col [4]float32, strength float32) {
+	if strength < 0 {
+		strength = 0
+	}
+	if strength > 1 {
+		strength = 1
+	}
+	if col[3] == 0 {
+		col = [4]float32{0.58, 0.55, 0.5, 0.34}
+	}
+	s.addParticle(particle{
+		pos: pos.Add(maths.V3(0, 0.08, 0)), sizeA: 0.35 + 0.35*strength, sizeB: 1.1 + 0.8*strength,
+		life: 0.34 + 0.12*strength, maxLife: 0.46, colA: col, colB: [4]float32{col[0], col[1], col[2], 0},
+		cell: CellDust, additive: false, rot: s.randRange(0, 6.28), rotVel: s.randRange(-0.5, 0.5),
+	})
+	count := 3
+	if strength > 0.6 {
+		count = 6
+	}
+	for i := 0; i < count; i++ {
+		ang := s.randRange(0, 2*math.Pi)
+		spd := s.randRange(0.7, 1.8) * (0.6 + 0.4*strength)
+		s.addParticle(particle{
+			pos:  pos.Add(maths.V3(s.randRange(-0.2, 0.2), 0.1, s.randRange(-0.2, 0.2))),
+			vel:  maths.V3(float32(math.Cos(float64(ang)))*spd, s.randRange(0.25, 0.8), float32(math.Sin(float64(ang)))*spd),
+			drag: 2.6, sizeA: 0.18, sizeB: s.randRange(0.45, 0.7), life: s.randRange(0.35, 0.6), maxLife: 0.6,
+			colA: col, colB: [4]float32{col[0], col[1], col[2], 0}, cell: CellDust, additive: false,
+			rot: s.randRange(0, 6.28), rotVel: s.randRange(-0.6, 0.6),
+		})
+	}
+}
+
+// AcidSpit launches a glowing acid glob along a short ballistic arc with a
+// trail and an impact splash.
+func (s *System) AcidSpit(origin, target maths.Vec3, col [4]float32) {
+	delta := target.Sub(origin)
+	dist := delta.Length()
+	if dist < 0.05 {
+		return
+	}
+	flight := dist / 18.0
+	if flight < 0.1 {
+		flight = 0.1
+	}
+	if flight > 0.34 {
+		flight = 0.34
+	}
+	g := float32(7.5)
+	vel := maths.V3(delta.X/flight, (delta.Y+0.5*g*flight*flight)/flight, delta.Z/flight)
+	s.addParticle(particle{
+		pos: origin, vel: vel, gravity: g, drag: 0.4,
+		sizeA: 0.22, sizeB: 0.16, life: flight, maxLife: flight,
+		colA: col, colB: [4]float32{col[0], col[1], col[2], 0.8}, cell: CellDroplet, additive: true,
+	})
+	// Trail droplets distributed along the arc.
+	steps := 5
+	for i := 1; i <= steps; i++ {
+		t := float32(i) / float32(steps+1) * flight
+		p := origin.Add(maths.V3(vel.X*t, vel.Y*t-0.5*g*t*t, vel.Z*t))
+		s.addParticle(particle{
+			pos: p, vel: maths.V3(s.randRange(-0.3, 0.3), s.randRange(-0.1, 0.35), s.randRange(-0.3, 0.3)),
+			gravity: 1.5, drag: 1.5, sizeA: 0.13, sizeB: 0.03, life: 0.22, maxLife: 0.22,
+			colA: col, colB: [4]float32{col[0], col[1], col[2], 0}, cell: CellDroplet, additive: true,
+		})
+	}
+	// Splash and lingering puddle glow at the target.
+	s.addParticle(particle{
+		pos: target, sizeA: 0.4, sizeB: 0.65, life: 0.28, maxLife: 0.28,
+		colA: col, colB: [4]float32{col[0], col[1], col[2], 0}, cell: CellAcid, additive: true,
+	})
+	s.AddLight(target, [3]float32{col[0], col[1], col[2]}, 5.5, 1.3, 0.16)
+}
+
+// BiteSlash emits a quick crescent flash for Garg melee bites.
+func (s *System) BiteSlash(pos maths.Vec3, col [4]float32) {
+	s.addParticle(particle{
+		pos: pos, sizeA: 0.55, sizeB: 0.85, life: 0.14, maxLife: 0.14,
+		colA: col, colB: [4]float32{col[0], col[1], col[2], 0}, cell: CellSlash, additive: true,
+		rot: s.randRange(-0.8, 0.8),
+	})
+	s.addParticle(particle{
+		pos: pos, sizeA: 0.3, sizeB: 0.2, life: 0.09, maxLife: 0.09,
+		colA: col, colB: [4]float32{col[0], col[1], col[2], 0}, cell: CellGlow, additive: true,
+	})
+}
+
+// SpawnMote emits a single slow ambient mote (dust or tunnel mist wisp).
+func (s *System) SpawnMote(center maths.Vec3, radius float32, col [4]float32) {
+	ang := s.randRange(0, 2*math.Pi)
+	r := radius * float32(math.Sqrt(float64(s.rand())))
+	pos := center.Add(maths.V3(
+		float32(math.Cos(float64(ang)))*r,
+		s.randRange(-1.0, 1.2),
+		float32(math.Sin(float64(ang)))*r,
+	))
+	life := s.randRange(3.0, 5.5)
+	s.addParticle(particle{
+		pos: pos, vel: maths.V3(s.randRange(-0.12, 0.12), s.randRange(0.02, 0.14), s.randRange(-0.12, 0.12)),
+		drag: 0.1, sizeA: s.randRange(0.06, 0.1), sizeB: s.randRange(0.12, 0.2),
+		life: life, maxLife: life, colA: col, colB: [4]float32{col[0], col[1], col[2], 0},
+		cell: CellWisp, additive: false, rot: s.randRange(0, 6.28), rotVel: s.randRange(-0.2, 0.2),
+	})
+}
+
+// SpawnShockRing emits a sharp expanding shockwave ring.
+func (s *System) SpawnShockRing(pos maths.Vec3, col [4]float32, size, life float32) {
+	s.addParticle(particle{
+		pos: pos, sizeA: size * 0.15, sizeB: size, life: life, maxLife: life,
+		colA: col, colB: [4]float32{col[0], col[1], col[2], 0}, cell: CellShockwave, additive: true,
+	})
+}
+
 // Update advances all particles, decals, beams, and pulses. Negative dt is
 // ignored; dt is clamped to avoid large jumps after a stall.
 func (s *System) Update(dt float32) {
@@ -249,6 +491,7 @@ func (s *System) Update(dt float32) {
 	if dt > 0.05 {
 		dt = 0.05
 	}
+	s.time += dt
 	kept := s.particles[:0]
 	for _, p := range s.particles {
 		p.life -= dt
@@ -309,18 +552,33 @@ func cellUV(cell uint8) (u0, v0, u1, v1 float32) {
 	return
 }
 
-func appendQuad(dst []Vertex, a, b, c, d maths.Vec3, u0, v0, u1, v1 float32, col [4]float32) []Vertex {
+func appendQuad(dst []Vertex, a, b, c, d maths.Vec3, u0, v0, u1, v1 float32, col [4]float32, params [2]float32) []Vertex {
 	uvA := [2]float32{u0, v0}
 	uvB := [2]float32{u1, v0}
 	uvC := [2]float32{u1, v1}
 	uvD := [2]float32{u0, v1}
 	return append(dst,
-		Vertex{[3]float32{a.X, a.Y, a.Z}, uvA, col},
-		Vertex{[3]float32{b.X, b.Y, b.Z}, uvB, col},
-		Vertex{[3]float32{c.X, c.Y, c.Z}, uvC, col},
-		Vertex{[3]float32{a.X, a.Y, a.Z}, uvA, col},
-		Vertex{[3]float32{c.X, c.Y, c.Z}, uvC, col},
-		Vertex{[3]float32{d.X, d.Y, d.Z}, uvD, col},
+		Vertex{[3]float32{a.X, a.Y, a.Z}, uvA, col, params},
+		Vertex{[3]float32{b.X, b.Y, b.Z}, uvB, col, params},
+		Vertex{[3]float32{c.X, c.Y, c.Z}, uvC, col, params},
+		Vertex{[3]float32{a.X, a.Y, a.Z}, uvA, col, params},
+		Vertex{[3]float32{c.X, c.Y, c.Z}, uvC, col, params},
+		Vertex{[3]float32{d.X, d.Y, d.Z}, uvD, col, params},
+	)
+}
+
+func appendQuads(dst []Vertex, a, b, c, d maths.Vec3, u0, vA, u1, vB float32, col [4]float32, params [2]float32) []Vertex {
+	uvA := [2]float32{u0, vA}
+	uvB := [2]float32{u1, vA}
+	uvC := [2]float32{u1, vB}
+	uvD := [2]float32{u0, vB}
+	return append(dst,
+		Vertex{[3]float32{a.X, a.Y, a.Z}, uvA, col, params},
+		Vertex{[3]float32{b.X, b.Y, b.Z}, uvB, col, params},
+		Vertex{[3]float32{c.X, c.Y, c.Z}, uvC, col, params},
+		Vertex{[3]float32{a.X, a.Y, a.Z}, uvA, col, params},
+		Vertex{[3]float32{c.X, c.Y, c.Z}, uvC, col, params},
+		Vertex{[3]float32{d.X, d.Y, d.Z}, uvD, col, params},
 	)
 }
 
@@ -354,13 +612,26 @@ func (s *System) AddBlobShadow(pos, normal maths.Vec3, radius, alpha float32) {
 }
 
 // Build emits camera-facing particle quads and surface-aligned decals into the
-// additive and alpha vertex batches for this frame.
+// additive and alpha vertex batches for this frame. Alpha geometry is sorted
+// back-to-front so smoke and decals layer consistently.
 func (s *System) Build(cameraPos, cameraRight, cameraUp maths.Vec3) {
 	if s == nil {
 		return
 	}
 	s.Additive = s.Additive[:0]
 	s.Alpha = s.Alpha[:0]
+
+	type alphaQuad struct {
+		center maths.Vec3
+		verts  [6]Vertex
+	}
+	alphaQuads := make([]alphaQuad, 0, len(s.decals)+len(s.blobs)+64)
+	addAlpha := func(center maths.Vec3, a, b, c, d maths.Vec3, u0, v0, u1, v1 float32, col [4]float32, params [2]float32) {
+		quad := appendQuad(nil, a, b, c, d, u0, v0, u1, v1, col, params)
+		var verts [6]Vertex
+		copy(verts[:], quad)
+		alphaQuads = append(alphaQuads, alphaQuad{center: center, verts: verts})
+	}
 
 	// Soft contact shadows under actors (alpha). These are surface-aligned
 	// quads using the radial glow mask tinted dark.
@@ -385,7 +656,7 @@ func (s *System) Build(cameraPos, cameraRight, cameraUp maths.Vec3) {
 		p1 := center.Add(ax).Sub(ay)
 		p2 := center.Add(ax).Add(ay)
 		p3 := center.Sub(ax).Add(ay)
-		s.Alpha = appendQuad(s.Alpha, p0, p1, p2, p3, u0, v0, u1, v1, col)
+		addAlpha(center, p0, p1, p2, p3, u0, v0, u1, v1, col, [2]float32{0, 0.03})
 	}
 
 	// Decals next (alpha).
@@ -403,11 +674,17 @@ func (s *System) Build(cameraPos, cameraRight, cameraUp maths.Vec3) {
 		b := n.Cross(t).Normalize()
 		cs := float32(math.Cos(float64(d.rot)))
 		sn := float32(math.Sin(float64(d.rot)))
-		ax := t.Scale(cs).Add(b.Scale(sn)).Scale(d.size)
-		ay := b.Scale(cs).Sub(t.Scale(sn)).Scale(d.size)
+		stretch := d.stretch
+		if stretch < 1 {
+			stretch = 1
+		}
+		ax := t.Scale(cs).Add(b.Scale(sn)).Scale(d.size * stretch)
+		ay := b.Scale(cs).Sub(t.Scale(sn)).Scale(d.size / float32(math.Sqrt(float64(stretch))))
 		center := d.pos.Add(n.Scale(0.018))
 		col := d.col
-		if d.maxLife > 0 && d.life < 1.5 {
+		if d.maxLife > 0 && d.maxLife <= 1.5 {
+			col[3] *= d.life / d.maxLife
+		} else if d.maxLife > 0 && d.life < 1.5 {
 			col[3] *= d.life / 1.5
 		}
 		u0, v0, u1, v1 := cellUV(d.cell)
@@ -415,7 +692,7 @@ func (s *System) Build(cameraPos, cameraRight, cameraUp maths.Vec3) {
 		p1 := center.Add(ax).Sub(ay)
 		p2 := center.Add(ax).Add(ay)
 		p3 := center.Sub(ax).Add(ay)
-		s.Alpha = appendQuad(s.Alpha, p0, p1, p2, p3, u0, v0, u1, v1, col)
+		addAlpha(center, p0, p1, p2, p3, u0, v0, u1, v1, col, [2]float32{0, 0.025})
 	}
 
 	// Particles.
@@ -442,13 +719,25 @@ func (s *System) Build(cameraPos, cameraRight, cameraUp maths.Vec3) {
 		c := p.pos.Add(rx).Add(uy)
 		d := p.pos.Sub(rx).Add(uy)
 		if p.additive {
-			s.Additive = appendQuad(s.Additive, a, b, c, d, u0, v0, u1, v1, col)
+			s.Additive = appendQuad(s.Additive, a, b, c, d, u0, v0, u1, v1, col, [2]float32{0, 0.02})
 		} else {
-			s.Alpha = appendQuad(s.Alpha, a, b, c, d, u0, v0, u1, v1, col)
+			addAlpha(p.pos, a, b, c, d, u0, v0, u1, v1, col, [2]float32{0.45, 0.08})
 		}
 	}
 
-	// Beams (additive).
+	if len(alphaQuads) > 1 {
+		sort.SliceStable(alphaQuads, func(i, j int) bool {
+			di := alphaQuads[i].center.Sub(cameraPos).LengthSquared()
+			dj := alphaQuads[j].center.Sub(cameraPos).LengthSquared()
+			return di > dj
+		})
+	}
+	for _, q := range alphaQuads {
+		s.Alpha = append(s.Alpha, q.verts[:]...)
+	}
+
+	// Beams (additive), built as tapered segments with a travelling energy
+	// pulse so tracers feel alive instead of flat quads.
 	for _, b := range s.beams {
 		dir := b.end.Sub(b.start)
 		length := dir.Length()
@@ -458,18 +747,43 @@ func (s *System) Build(cameraPos, cameraRight, cameraUp maths.Vec3) {
 		dir = dir.Scale(1 / length)
 		mid := b.start.Add(b.end).Scale(0.5)
 		view := cameraPos.Sub(mid)
-		side := dir.Cross(view)
-		if side.LengthSquared() < 1e-8 {
-			side = cameraRight
+		sideDir := dir.Cross(view)
+		if sideDir.LengthSquared() < 1e-8 {
+			sideDir = cameraRight
 		}
-		side = side.Normalize().Scale(b.width * 0.5)
+		sideDir = sideDir.Normalize()
 		t := 1 - b.life/b.maxLife
-		col := b.col
-		col[3] *= (1 - t) * (1 - t)
-		// The beam cell is narrow across U and soft-faded along V, so U maps
-		// across the width and V runs from start to end.
+		if t < 0 {
+			t = 0
+		}
+		if t > 1 {
+			t = 1
+		}
 		u0, v0, u1, v1 := cellUV(CellBeam)
-		s.Additive = appendQuad(s.Additive, b.start.Sub(side), b.start.Add(side), b.end.Add(side), b.end.Sub(side), u0, v0, u1, v1, col)
+		const segments = 4
+		pulsePos := float32(math.Mod(float64(s.time*16.0), 1.8)) - 0.4
+		for i := 0; i < segments; i++ {
+			f0 := float32(i) / segments
+			f1 := float32(i+1) / segments
+			p0 := b.start.Add(dir.Scale(length * f0))
+			p1 := b.start.Add(dir.Scale(length * f1))
+			w0 := b.width * (0.5 - 0.22*f0)
+			w1 := b.width * (0.5 - 0.22*f1)
+			col := b.col
+			segMid := (f0 + f1) * 0.5
+			pulse := 0.82 + 0.55*float32(math.Exp(-math.Pow(float64(segMid-pulsePos)*5.0, 2)))
+			col[0] *= pulse
+			col[1] *= pulse
+			col[2] *= pulse
+			col[3] *= (1 - t) * (1 - t)
+			va := v0 + (v1-v0)*f0
+			vb := v0 + (v1-v0)*f1
+			a := p0.Sub(sideDir.Scale(w0))
+			bb := p0.Add(sideDir.Scale(w0))
+			c := p1.Add(sideDir.Scale(w1))
+			d := p1.Sub(sideDir.Scale(w1))
+			s.Additive = appendQuads(s.Additive, a, bb, c, d, u0, va, u1, vb, col, [2]float32{0, 0.05})
+		}
 	}
 }
 
