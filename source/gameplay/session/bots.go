@@ -255,7 +255,7 @@ func (s *Session) resolveAlienAttacks() {
 							Tick: s.tick, Type: EventChargeImpact, Actor: a.ID, Target: t.ID,
 							Team: a.Team, Point: t.Center(),
 						})
-						s.applyDamage(t, a, GargChargeDamage, false, t.Center())
+						s.applyDamage(t, a, GargChargeDamage, false, t.Center(), t.Center().Sub(a.Center()).Normalize())
 						a.ChargeHit = true
 						s.endCharge(a)
 						break
@@ -283,7 +283,7 @@ func (s *Session) resolveAlienAttacks() {
 					Tick: s.tick, Type: EventYorpAttack, Actor: a.ID, Target: target.ID,
 					Team: a.Team, Point: target.Center(),
 				})
-				s.applyDamage(target, a, YorpAttackDamage, false, target.Center())
+				s.applyDamage(target, a, YorpAttackDamage, false, target.Center(), target.Center().Sub(a.Center()).Normalize())
 				a.AttackCooldown = YorpAttackDelay
 			}
 		case KindGarg:
@@ -292,7 +292,7 @@ func (s *Session) resolveAlienAttacks() {
 					Tick: s.tick, Type: EventGargBite, Actor: a.ID, Target: target.ID,
 					Team: a.Team, Point: target.Center(),
 				})
-				s.applyDamage(target, a, GargBiteDamage, false, target.Center())
+				s.applyDamage(target, a, GargBiteDamage, false, target.Center(), target.Center().Sub(a.Center()).Normalize())
 				a.AttackCooldown = GargBiteDelay
 			}
 		}

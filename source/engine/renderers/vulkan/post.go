@@ -315,6 +315,7 @@ func (r *Renderer) drawScenePass(cmd C.VkCommandBuffer) {
 		}
 	}
 	r.drawFX(cmd)
+	r.drawBlood(cmd)
 	C.gk_vk_cmd_end_pass(cmd)
 }
 

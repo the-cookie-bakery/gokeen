@@ -137,9 +137,20 @@ func TestHitscanDamagesAndKillsYorp(t *testing.T) {
 	pitch := float32(math.Atan2(float64(to.Y), float64(math.Sqrt(float64(to.X*to.X+to.Z*to.Z)))))
 	cmd := Command{Yaw: yaw, Pitch: pitch, Fire: true}
 	const dt = float32(1.0 / 120.0)
+	hitSawDirection := false
 	for i := 0; i < 2; i++ {
 		s.SetCommand(0, cmd)
-		s.Step(dt)
+		for _, ev := range s.Step(dt) {
+			if ev.Type == EventHit && ev.Target == target.ID {
+				hitSawDirection = true
+				if ev.Direction.LengthSquared() < 0.5 || ev.Direction.Dot(AimDirection(yaw, pitch)) < 0.95 {
+					t.Fatalf("hit event missing shot direction: %v", ev.Direction)
+				}
+			}
+		}
+	}
+	if !hitSawDirection {
+		t.Fatal("no hit event carrying spray direction")
 	}
 	if target.Health != 40-34 {
 		t.Fatalf("health after first shot = %d, want 6", target.Health)
@@ -160,6 +171,9 @@ func TestHitscanDamagesAndKillsYorp(t *testing.T) {
 				killed = true
 				if ev.Team != TeamKeen {
 					t.Fatalf("kill credited to %s", ev.Team)
+				}
+				if ev.Direction.LengthSquared() < 0.5 {
+					t.Fatalf("kill event missing direction: %v", ev.Direction)
 				}
 			}
 		}

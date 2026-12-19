@@ -30,11 +30,11 @@ func (g *gameRuntime) applyFXLights(sys *fx.System) {
 func bloodColor(kind session.ActorKind) [4]float32 {
 	switch kind {
 	case session.KindYorp:
-		return [4]float32{0.62, 0.95, 0.16, 0.95} // acidic lime ichor
+		return [4]float32{0.95, 0.80, 0.07, 0.95} // acidic yellow ichor
 	case session.KindGarg:
-		return [4]float32{0.95, 0.34, 0.10, 0.95} // ember orange-red ichor
+		return [4]float32{0.62, 0.035, 0.025, 0.95} // deep red blood
 	default:
-		return [4]float32{0.78, 0.10, 0.10, 0.95}
+		return [4]float32{0.76, 0.065, 0.045, 0.95}
 	}
 }
 
@@ -92,10 +92,15 @@ func (g *gameRuntime) handleArenaFX(sys *fx.System, world *physics.Mesh, events 
 			}
 			kind := kindOf(ev.Target)
 			col := bloodColor(kind)
-			dir := ev.Normal
+			dir := ev.Direction
+			if dir.LengthSquared() < 1e-6 {
+				dir = ev.Normal
+			}
 			if ev.Target == localID {
 				col = bloodColor(session.KindKeen)
-				dir = maths.V3(0, 0.4, 0)
+				if dir.LengthSquared() < 1e-6 {
+					dir = maths.V3(0, 0.4, 0)
+				}
 			}
 			if dir.LengthSquared() < 1e-6 {
 				dir = maths.V3(0, 0.5, -1)

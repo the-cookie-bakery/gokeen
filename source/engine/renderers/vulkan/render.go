@@ -36,6 +36,9 @@ func (r *Renderer) Frame() error {
 	if err := r.uploadFX(); err != nil {
 		return err
 	}
+	if err := r.uploadBlood(); err != nil {
+		return err
+	}
 	r.computeShadowMatrix()
 	r.updateUniforms()
 	cmd := r.commandBuffers[imageIndex]

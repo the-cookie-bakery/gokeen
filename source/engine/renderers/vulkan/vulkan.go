@@ -79,6 +79,7 @@ type Renderer struct {
 	dynamicLights         []DynamicLight
 	ui                    *uiState
 	fx                    *fxState
+	blood                 *bloodState
 	sky                   *skyState
 	post                  *postState
 	shadow                *shadowState
@@ -187,6 +188,10 @@ func New(window *sdl2.Window, width, height int) (*Renderer, error) {
 		return nil, err
 	}
 	if err := r.createFX(); err != nil {
+		r.Destroy()
+		return nil, err
+	}
+	if err := r.createBlood(); err != nil {
 		r.Destroy()
 		return nil, err
 	}
@@ -456,6 +461,7 @@ func (r *Renderer) Destroy() {
 		r.destroyScene()
 		r.destroyUI()
 		r.destroyFX()
+		r.destroyBlood()
 		r.destroySky()
 		r.destroyPost()
 		r.destroyShadow()

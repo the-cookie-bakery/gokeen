@@ -61,6 +61,17 @@ int32_t gk_vk_create_fx_pipeline(VkDevice device, VkRenderPass pass, VkDescripto
                                  const uint32_t *vert_code, size_t vert_size,
                                  const uint32_t *frag_code, size_t frag_size,
                                  VkPipelineLayout *layout, VkPipeline *pipeline);
+int32_t gk_vk_create_blood_descriptor_layout(VkDevice device, VkDescriptorSetLayout *out);
+int32_t gk_vk_create_blood_pool(VkDevice device, VkDescriptorPool *out);
+void gk_vk_update_blood_descriptors(VkDevice device, VkDescriptorSet set, VkBuffer uniform_buffer,
+                                    VkImageView atlas_view, VkSampler atlas_sampler,
+                                    VkImageView shadow0_view, VkSampler shadow0_sampler,
+                                    VkImageView shadow1_view, VkSampler shadow1_sampler,
+                                    VkImageView shadow2_view, VkSampler shadow2_sampler);
+int32_t gk_vk_create_blood_pipeline(VkDevice device, VkRenderPass pass, VkDescriptorSetLayout set_layout,
+                                    const uint32_t *vert_code, size_t vert_size,
+                                    const uint32_t *frag_code, size_t frag_size,
+                                    VkPipelineLayout *layout, VkPipeline *pipeline);
 int32_t gk_vk_create_sky_pipeline(VkDevice device, VkRenderPass pass,
                                   const uint32_t *vert_code, size_t vert_size,
                                   const uint32_t *frag_code, size_t frag_size,

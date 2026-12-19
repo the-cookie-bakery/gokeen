@@ -222,6 +222,7 @@ func (g *gameRuntime) playLevel(id levels.LevelID) (next string, quit bool, err 
 	}
 	third := cameras.NewThirdPerson(g.player.Center())
 	var playerInstance *vulkan.SkinnedInstance
+	var playerRig *animations.LocomotionRig
 	var playerPogoInstance *vulkan.SkinnedInstance
 	var gunInstance *vulkan.MeshInstance
 	var playerModelOffsetY, pogoModelOffsetY, pogoRise, playerMinY, deathBoneDrop float32
@@ -247,6 +248,7 @@ func (g *gameRuntime) playLevel(id levels.LevelID) (next string, quit bool, err 
 		}
 		playerInstance.SetClip("walk")
 		playerInstance.SetPaused(true)
+		playerRig, _, _ = buildLocomotionRig(g.store, "player_keen_skinned", keenRigSpec(playerModelScale))
 		playerPogoInstance, err = g.renderer.AddSkinnedInstance(g.store, "player_keen_pogo", map[string]animations.ClipID{
 			"pogo": "clip_keen_pogo",
 		})
@@ -468,6 +470,7 @@ func (g *gameRuntime) playLevel(id levels.LevelID) (next string, quit bool, err 
 				squashT := clamp(deathElapsed/0.15, 0, 1)
 				deathSquash := float32(1) + (deathSquashAmount-1)*squashT
 				if !deathStarted {
+					playerInstance.ClearLocalPose()
 					playerInstance.SetClip("die")
 					playerInstance.SetPaused(false)
 					deathStarted = true
@@ -502,19 +505,32 @@ func (g *gameRuntime) playLevel(id levels.LevelID) (next string, quit bool, err 
 				gunPos = g.player.Position.Add(maths.V3(0, g.player.Height*0.55+pogoRise, 0)).
 					Add(right.Scale(0.5)).Add(aim.Scale(0.3))
 			} else {
-				moving := input.Forward != 0 || input.Strafe != 0
-				if shootTimer > 0 {
-					playerInstance.SetClip("shoot")
-					playerInstance.SetPaused(false)
-				} else if !g.player.Grounded {
-					playerInstance.SetClip("jump")
-					playerInstance.SetPaused(false)
-				} else if moving {
-					playerInstance.SetClip("walk")
-					playerInstance.SetPaused(false)
+				if playerRig != nil {
+					speed := float32(math.Sqrt(float64(g.player.Velocity.X*g.player.Velocity.X + g.player.Velocity.Z*g.player.Velocity.Z)))
+					fwdX := float32(math.Sin(float64(g.player.Yaw)))
+					fwdZ := -float32(math.Cos(float64(g.player.Yaw)))
+					forward := g.player.Velocity.X*fwdX + g.player.Velocity.Z*fwdZ
+					playerRig.Update(dt, animations.LocomotionInput{
+						Speed: speed, ForwardSpeed: forward,
+						Airborne: !g.player.Grounded, VerticalVelocity: g.player.Velocity.Y,
+						Holding: true, AimPitch: third.Pitch,
+					})
+					playerInstance.SetLocalPose(playerRig.Evaluate(nil))
 				} else {
-					playerInstance.SetClip("walk")
-					playerInstance.SetPaused(true)
+					moving := input.Forward != 0 || input.Strafe != 0
+					if shootTimer > 0 {
+						playerInstance.SetClip("shoot")
+						playerInstance.SetPaused(false)
+					} else if !g.player.Grounded {
+						playerInstance.SetClip("jump")
+						playerInstance.SetPaused(false)
+					} else if moving {
+						playerInstance.SetClip("walk")
+						playerInstance.SetPaused(false)
+					} else {
+						playerInstance.SetClip("walk")
+						playerInstance.SetPaused(true)
+					}
 				}
 				playerInstance.SetHeadPitch(clamp(-third.Pitch, -0.7, 0.7))
 				playerInstance.Update(dt)

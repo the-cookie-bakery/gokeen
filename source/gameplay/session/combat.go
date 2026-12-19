@@ -108,12 +108,12 @@ func (s *Session) fireHitscan(a *Actor) {
 	if headshot {
 		damage *= a.Weapon.HeadMultiplier
 	}
-	s.applyDamage(target, a, int(math.Round(float64(damage))), headshot, point)
+	s.applyDamage(target, a, int(math.Round(float64(damage))), headshot, point, dir)
 }
 
 // applyDamage deals damage, emits hit/kill events, updates the team score, and
 // schedules a respawn. Friendly fire is ignored by callers and re-checked here.
-func (s *Session) applyDamage(target, attacker *Actor, damage int, headshot bool, point maths.Vec3) int {
+func (s *Session) applyDamage(target, attacker *Actor, damage int, headshot bool, point, direction maths.Vec3) int {
 	if target == nil || !target.Alive || damage <= 0 || attacker == nil {
 		return 0
 	}
@@ -136,7 +136,7 @@ func (s *Session) applyDamage(target, attacker *Actor, damage int, headshot bool
 	s.events = append(s.events, Event{
 		Tick: s.tick, Type: EventHit, Actor: attacker.ID, Target: target.ID,
 		Slot: attacker.Owner, Team: attacker.Team, Amount: actual, Headshot: headshot,
-		Point: point,
+		Point: point, Direction: direction, Normal: direction,
 	})
 	if target.Health <= 0 {
 		target.Health = 0
@@ -153,7 +153,7 @@ func (s *Session) applyDamage(target, attacker *Actor, damage int, headshot bool
 		s.events = append(s.events, Event{
 			Tick: s.tick, Type: EventKill, Actor: attacker.ID, Target: target.ID,
 			Slot: attacker.Owner, Team: attacker.Team, Amount: actual, Headshot: headshot,
-			Score: s.score[attacker.Team], Point: target.Position,
+			Score: s.score[attacker.Team], Point: target.Position, Direction: direction, Normal: direction,
 		})
 		if s.winner == TeamNone && s.Config.ScoreLimit > 0 && s.score[attacker.Team] >= s.Config.ScoreLimit {
 			s.winner = attacker.Team

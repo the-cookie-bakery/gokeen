@@ -46,6 +46,10 @@ SDL_Window *gk_create_window(const char *title, int width, int height, int fulls
 
 void gk_destroy_window(SDL_Window *window) {
     if (window) {
+        if (captured_window == window) {
+            gk_release_mouse_impl(window);
+            captured_window = NULL;
+        }
         SDL_DestroyWindow(window);
     }
 }
@@ -201,24 +205,128 @@ void gk_show_cursor(int show) {
     SDL_PumpEvents();
 }
 
+// gk_safe_pointer_area returns a window-local rectangle that lies wholly on
+// one monitor (the display with the largest overlap with the window). Pointer
+// position/confine logic uses this instead of the window centre because SDL
+// centres windows on the whole X screen, which on multi-monitor desktops puts
+// the centre exactly on a monitor boundary. Input-sharing servers such as
+// Deskflow/Barrier treat touching that boundary as a request to switch to the
+// neighbouring machine, which looks like a lost/broken local mouse.
+static int gk_safe_pointer_area(SDL_Window *window, SDL_Rect *local) {
+    if (!window || !local) return 0;
+    int wx = 0, wy = 0, ww = 0, wh = 0;
+    SDL_GetWindowPosition(window, &wx, &wy);
+    SDL_GetWindowSize(window, &ww, &wh);
+    if (ww <= 0 || wh <= 0) return 0;
+    int best = -1;
+    long long best_area = 0;
+    SDL_Rect best_rect = {0, 0, ww, wh};
+    int displays = SDL_GetNumVideoDisplays();
+    for (int i = 0; i < displays; i++) {
+        SDL_Rect b;
+        if (SDL_GetDisplayBounds(i, &b) != 0) continue;
+        int x0 = wx > b.x ? wx : b.x;
+        int y0 = wy > b.y ? wy : b.y;
+        int x1 = (wx + ww) < (b.x + b.w) ? (wx + ww) : (b.x + b.w);
+        int y1 = (wy + wh) < (b.y + b.h) ? (wy + wh) : (b.y + b.h);
+        if (x1 <= x0 || y1 <= y0) continue;
+        long long area = (long long)(x1 - x0) * (long long)(y1 - y0);
+        if (area > best_area) {
+            best_area = area;
+            best = i;
+            best_rect.x = x0 - wx;
+            best_rect.y = y0 - wy;
+            best_rect.w = x1 - x0;
+            best_rect.h = y1 - y0;
+        }
+    }
+    if (best < 0) {
+        best_rect.x = 0;
+        best_rect.y = 0;
+        best_rect.w = ww;
+        best_rect.h = wh;
+    }
+    // Keep a margin from the monitor edge so a tiny warp or relative motion
+    // cannot cross onto the next machine before the grab takes effect.
+    int mx = best_rect.w / 5;
+    int my = best_rect.h / 5;
+    if (mx > 64) mx = 64;
+    if (my > 64) my = 64;
+    if (mx < 1) mx = 1;
+    if (my < 1) my = 1;
+    if (best_rect.w - 2 * mx > 16) {
+        best_rect.x += mx;
+        best_rect.w -= 2 * mx;
+    }
+    if (best_rect.h - 2 * my > 16) {
+        best_rect.y += my;
+        best_rect.h -= 2 * my;
+    }
+    *local = best_rect;
+    return 1;
+}
+
+static void gk_center_pointer(SDL_Window *window) {
+    if (!window) return;
+    SDL_Rect area;
+    if (!gk_safe_pointer_area(window, &area)) return;
+    int wx = 0, wy = 0;
+    SDL_GetWindowPosition(window, &wx, &wy);
+    int lx = area.x + area.w / 2;
+    int ly = area.y + area.h / 2;
+#if SDL_VERSION_ATLEAST(2, 0, 4)
+    SDL_WarpMouseGlobal(wx + lx, wy + ly);
+#else
+    SDL_WarpMouseInWindow(window, lx, ly);
+#endif
+    SDL_PumpEvents();
+}
+
+static void gk_confine_pointer(SDL_Window *window, int confine) {
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+    if (!window) return;
+    if (confine) {
+        SDL_Rect area;
+        if (gk_safe_pointer_area(window, &area)) {
+            SDL_SetWindowMouseRect(window, &area);
+        }
+    } else {
+        SDL_SetWindowMouseRect(window, NULL);
+    }
+#else
+    (void)window;
+    (void)confine;
+#endif
+}
+
 void gk_capture_mouse(SDL_Window *window) {
     if (!window) return;
     captured_window = window;
+    // Park the pointer inside the game window and confine it there before
+    // engaging relative mode. Input-sharing tools such as Deskflow/Barrier
+    // switch screens when the pointer reaches a monitor edge; leaving the
+    // pointer parked off-centre (or on another monitor) can strand the local
+    // desktop on a remote screen after the game exits.
+    SDL_SetRelativeMouseMode(SDL_FALSE);
+    gk_center_pointer(window);
+    gk_confine_pointer(window, 1);
     SDL_SetRelativeMouseMode(SDL_TRUE);
+    SDL_PumpEvents();
 }
 
 static void gk_release_mouse_impl(SDL_Window *window) {
+    // Recenter while the pointer is still confined, then release the grab and
+    // confine rect, then recenter again. Both the input-sharing server and the
+    // SDL cursor therefore observe the pointer well inside the local window.
+    gk_center_pointer(window);
     SDL_SetRelativeMouseMode(SDL_FALSE);
     if (window) {
         SDL_SetWindowGrab(window, SDL_FALSE);
 #if SDL_VERSION_ATLEAST(2, 0, 16)
         SDL_SetWindowMouseGrab(window, SDL_FALSE);
 #endif
-        int w = 0, h = 0;
-        SDL_GetWindowSize(window, &w, &h);
-        if (w > 0 && h > 0) {
-            SDL_WarpMouseInWindow(window, w / 2, h / 2);
-        }
+        gk_confine_pointer(window, 0);
+        gk_center_pointer(window);
     }
     static SDL_Cursor *arrow_cursor;
     if (!arrow_cursor) {
@@ -229,6 +337,7 @@ static void gk_release_mouse_impl(SDL_Window *window) {
     }
     SDL_ShowCursor(SDL_ENABLE);
     SDL_PumpEvents();
+    gk_center_pointer(window);
 }
 
 void gk_release_mouse(SDL_Window *window) {

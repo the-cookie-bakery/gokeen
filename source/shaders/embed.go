@@ -55,3 +55,9 @@ var SSAOFragment []byte
 
 //go:embed generated/ssao_blur.frag.spv
 var SSAOBlurFragment []byte
+
+//go:embed generated/blood.vert.spv
+var BloodVertex []byte
+
+//go:embed generated/blood.frag.spv
+var BloodFragment []byte

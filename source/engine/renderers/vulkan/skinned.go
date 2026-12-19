@@ -43,6 +43,8 @@ type SkinnedInstance struct {
 	model      maths.Mat4
 	flash      float32
 	pose       animations.Pose
+	localPose  []maths.Transform
+	useLocal   bool
 }
 
 func (r *Renderer) AddSkinnedInstance(store *assets.Store, meshID assets.MeshID, clipIDs map[string]animations.ClipID) (*SkinnedInstance, error) {
@@ -165,31 +167,36 @@ func (s *SkinnedInstance) Update(dt float32) {
 	if s == nil {
 		return
 	}
-	clip, ok := s.clips[s.clipName]
-	if !ok && len(s.clips) > 0 {
-		for name, c := range s.clips {
-			s.clipName = name
-			clip = c
-			ok = true
-			break
-		}
-	}
-	if !ok {
-		return
-	}
-	if !s.paused {
-		s.time += dt * s.speed
-		if clip.Duration > 0 {
-			if clip.Loop {
-				for s.time > clip.Duration {
-					s.time -= clip.Duration
-				}
-			} else if s.time > clip.Duration {
-				s.time = clip.Duration
+	var local []maths.Transform
+	if s.useLocal {
+		local = s.localPose
+	} else {
+		clip, ok := s.clips[s.clipName]
+		if !ok && len(s.clips) > 0 {
+			for name, c := range s.clips {
+				s.clipName = name
+				clip = c
+				ok = true
+				break
 			}
 		}
+		if !ok {
+			return
+		}
+		if !s.paused {
+			s.time += dt * s.speed
+			if clip.Duration > 0 {
+				if clip.Loop {
+					for s.time > clip.Duration {
+						s.time -= clip.Duration
+					}
+				} else if s.time > clip.Duration {
+					s.time = clip.Duration
+				}
+			}
+		}
+		local = animations.Sample(&s.skeleton, &clip, s.time)
 	}
-	local := animations.Sample(&s.skeleton, &clip, s.time)
 	if s.headBone >= 0 && s.headPitch != 0 {
 		extra := maths.QFromAxisAngle(maths.V3(1, 0, 0), s.headPitch)
 		local[s.headBone].Rotation = local[s.headBone].Rotation.Mul(extra).Normalize()
@@ -204,6 +211,28 @@ func (s *SkinnedInstance) Update(dt float32) {
 				dst[i] = maths.M4Identity()
 			}
 		}
+	}
+}
+
+// SetLocalPose overrides clip sampling with an externally evaluated local
+// skeleton pose. The pose is copied; call Update afterward to skin it.
+func (s *SkinnedInstance) SetLocalPose(local []maths.Transform) {
+	if s == nil {
+		return
+	}
+	if cap(s.localPose) < len(local) {
+		s.localPose = make([]maths.Transform, len(local))
+	} else {
+		s.localPose = s.localPose[:len(local)]
+	}
+	copy(s.localPose, local)
+	s.useLocal = true
+}
+
+// ClearLocalPose returns the instance to normal clip sampling.
+func (s *SkinnedInstance) ClearLocalPose() {
+	if s != nil {
+		s.useLocal = false
 	}
 }
 

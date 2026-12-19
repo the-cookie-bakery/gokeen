@@ -398,13 +398,45 @@ local X11 display. There is no automated pixel test yet.
 - Events now drive:
   - additive tracer beams, muzzle flashes, and transient muzzle/impact lights;
   - wall impact sparks, flash, smoke, and surface-aligned scorch decals;
-  - Yorp lime and Garg ember blood droplets, mist, gibs, and floor splats on
-    death (raycast onto the collision mesh);
+  - Yorp acid-yellow and Garg deep-red blood: gravity/drag droplets with
+    swept collision against the arena mesh that turn into persistent splatter;
+    directional impact splashes, floor pools, wall runs, streaks and satellite
+    spatter from a generated coverage/thickness/wetness atlas; dedicated lit
+    decal shader using the scene sun, shadows, ambient and local lights, with
+    wet highlights that darken and dry; wound spray direction is carried by hit
+    and kill events (including replicated LAN events);
   - Garg charge rings/dust and impact flashes, melee bite flashes, and
     respawn/spawn rings.
 - Per-instance hit flash is supported through the mesh/skinned draw parameters.
 - Gore setting in Options: `Off` replaces blood with non-gory impact flashes,
   `Reduced` halves particle/mist/decal counts, `Full` uses all effects.
+
+### Character animation and weapon presentation
+
+- `engine/animations/locomotion.go` provides a distance-driven procedural gait
+  layer: stance feet remain planted in world space, swing feet arc forward, and
+  two-bone IK solves knees/ankles from the real skeleton chains. Body bob,
+  lateral sway, lean and twist emerge from stride phase and speed.
+- Yorp uses `joint1` as its body/hip, the two leg chains for IK, and the
+  `joint2..6` stalk as a spring-loaded eye. Garg uses `Center`, the two
+  `SFoot`/`LFoot` chains, and independent `LEye1`/`SEye1` springs. Eye wobble
+  lags body bob and step impacts, overshoots, and settles when stopping.
+- Keen uses the same rig with leg IK, level feet, shoulder-arm balance,
+  speed-synced walk cadence, and continuous jump phases (launch, tuck, apex,
+  fall, impact crouch and recovery). The same rig drives third-person legacy
+  Keen and remote arena Keen.
+- The first-person viewmodel sits relative to the camera basis so turning does
+  not rotate it; only recoil moves it. The muzzle is also sized/positioned so
+  it no longer fills the corner of the screen.
+- Every visible non-local Keen (arena remote players and third-person legacy
+  Keen) holds a world `item_gun` instance attached at the posed `HandR` bone.
+  The right arm uses IK to bring the hand to the chest grip, and the gun points
+  along the actor's replicated yaw/pitch. It is hidden on death.
+- Mouse capture now centers the pointer inside the window/display intersection
+  and confines it to that monitor before engaging relative mode; releasing the
+  mouse re-centers on the same safe area before ungrabbing. This prevents
+  input-sharing servers (Deskflow/Barrier) from seeing the pointer hit a monitor
+  edge and leaving the local desktop stranded on a remote screen.
 
 ### HDR, post-processing, and bloom
 

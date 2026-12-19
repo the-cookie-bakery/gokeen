@@ -19,11 +19,16 @@ import (
 )
 
 type arenaVisual struct {
-	actor   *session.Actor
-	yorp    *vulkan.SkinnedInstance
-	garg    *vulkan.SkinnedInstance
-	keen    *vulkan.SkinnedInstance
-	deadFor float32
+	actor       *session.Actor
+	yorp        *vulkan.SkinnedInstance
+	garg        *vulkan.SkinnedInstance
+	keen        *vulkan.SkinnedInstance
+	gun         *vulkan.MeshInstance
+	rig         *animations.LocomotionRig
+	rigSkeleton *animations.Skeleton
+	rigClip     *animations.Clip
+	rigTime     float32
+	deadFor     float32
 }
 
 type tracerEffect struct {
@@ -112,6 +117,13 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			inst.SetClip("walk")
 			inst.SetPaused(true)
 			v.keen = inst
+			attachArenaRig(g.store, v, "player_keen_skinned", keenRigSpec(keenScale), "")
+			gunInst, err := g.renderer.AddMeshInstance(g.store, "item_gun")
+			if err != nil {
+				return "", false, fmt.Errorf("add keen gun visual: %w", err)
+			}
+			gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
+			v.gun = gunInst
 		case session.KindYorp:
 			inst, err := g.renderer.AddSkinnedInstance(g.store, "yorp_skinned", map[string]animations.ClipID{
 				"walk": "clip_yorp_walk", "think": "clip_yorp_think",
@@ -123,6 +135,7 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			inst.SetClip("walk")
 			inst.SetPaused(true)
 			v.yorp = inst
+			attachArenaRig(g.store, v, "yorp_skinned", yorpRigSpec(yorpScale), "clip_yorp_think")
 		case session.KindGarg:
 			inst, err := g.renderer.AddSkinnedInstance(g.store, "garg", map[string]animations.ClipID{
 				"think": "clip_garg_think",
@@ -136,6 +149,7 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			}
 			inst.SetClip("think")
 			v.garg = inst
+			attachArenaRig(g.store, v, "garg", gargRigSpec(gargScale), "clip_garg_think")
 		}
 		visuals = append(visuals, v)
 	}
@@ -255,7 +269,9 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			}
 			pUp := pRight.Cross(pAim).Normalize()
 			fxSys.Build(pEye, pRight, pUp)
+			fxSys.BuildBlood(pEye, pRight, pUp)
 			g.renderer.SetFX(fxSys.Additive, fxSys.Alpha)
+			g.renderer.SetBlood(fxSys.Blood)
 			batch.Reset(pw, ph)
 			drawArenaHUD(&batch, pw, ph, sim.Score(session.TeamKeen), sim.Score(session.TeamAlien), sim.Winner(), human, hud)
 			pauseSubtitle := "SOLO PRACTICE - SIMULATION STOPPED"
@@ -373,6 +389,7 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 
 		// Advance visual effects and player-visible actors.
 		fxSys.Update(dt)
+		fxSys.UpdateBlood(dt, world)
 		g.applyFXLights(fxSys)
 		human = sim.ActorByOwner(0)
 		fxSys.ClearBlobShadows()
@@ -437,7 +454,9 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 				camUp = up
 			}
 			fxSys.Build(eye, right, camUp)
+			fxSys.BuildBlood(eye, right, camUp)
 			g.renderer.SetFX(fxSys.Additive, fxSys.Alpha)
+			g.renderer.SetBlood(fxSys.Blood)
 
 			if human.Alive {
 				// Viewmodel sits in front of the camera so it never needs a
@@ -448,10 +467,10 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 				}
 				// Keep the viewmodel closer than the player capsule radius so
 				// it never clips into nearby walls.
-				gunPos := eye.Add(aim.Scale(0.34 - recoil*0.025)).Add(right.Scale(0.155)).Add(maths.V3(0, -0.135, 0))
+				gunPos := eye.Add(aim.Scale(0.54 - recoil*0.04)).Add(right.Scale(0.25)).Add(camUp.Scale(-0.20))
 				gunModel := maths.M4Translate(gunPos).
 					Mul(maths.M4Rotation(quatFromForward(aim))).
-					Mul(maths.M4Scale(maths.V3(0.25, 0.25, 0.25)))
+					Mul(maths.M4Scale(maths.V3(0.16, 0.16, 0.16)))
 				gunInst.SetTransform(gunModel)
 			} else {
 				gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
@@ -459,6 +478,7 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 		} else {
 			gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
 			g.renderer.SetFX(nil, nil)
+			g.renderer.SetBlood(nil)
 		}
 
 		drawArenaHUD(&batch, float32(w), float32(h), sim.Score(session.TeamKeen), sim.Score(session.TeamAlien), sim.Winner(), human, hud)
@@ -547,31 +567,58 @@ func gargParams(_ *levels.Level, scale, offsetY float32) gargVisualParams {
 	return gargVisualParams{scale: scale, offsetY: offsetY}
 }
 
+func arenaIdleBase(v *arenaVisual, dt float32) []maths.Transform {
+	if v.rigClip == nil || v.rigClip.Duration <= 0 {
+		return nil
+	}
+	v.rigTime += dt
+	dur := v.rigClip.Duration
+	if v.rigTime >= dur {
+		v.rigTime -= dur * float32(int(v.rigTime/dur))
+	}
+	return v.rig.BasePose(v.rigClip, v.rigTime)
+}
+
 func updateYorpVisual(v *arenaVisual, scale, offsetY, dt float32) {
 	a := v.actor
+	speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
 	if !a.Alive {
 		v.deadFor += dt
+		v.yorp.ClearLocalPose()
 		v.yorp.SetPaused(false)
 		v.yorp.SetClip("die")
 		v.yorp.Update(dt)
 	} else {
 		v.deadFor = 0
-		speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
-		switch {
-		case a.HitFlash > 0:
+		if v.rig == nil {
+			// Fallback for assets without a usable rig.
+			v.yorp.ClearLocalPose()
+			if speed > 0.35 {
+				v.yorp.SetPaused(false)
+				v.yorp.SetClip("walk")
+				v.yorp.SetSpeed(1.6)
+			} else {
+				v.yorp.SetClip("think")
+				v.yorp.SetPaused(false)
+				v.yorp.SetSpeed(1.0)
+			}
+			v.yorp.Update(dt)
+		} else if a.HitFlash > 0 {
+			v.yorp.ClearLocalPose()
+			v.rig.Update(dt, animations.LocomotionInput{})
 			v.yorp.SetPaused(false)
 			v.yorp.SetClip("conk")
 			v.yorp.SetSpeed(1.0)
-		case speed > 0.35:
-			v.yorp.SetPaused(false)
-			v.yorp.SetClip("walk")
-			v.yorp.SetSpeed(1.6)
-		default:
-			v.yorp.SetClip("think")
-			v.yorp.SetPaused(false)
-			v.yorp.SetSpeed(1.0)
+			v.yorp.Update(dt)
+		} else {
+			v.rig.Update(dt, animations.LocomotionInput{Speed: speed, Airborne: !a.Grounded})
+			var base []maths.Transform
+			if speed <= 0.25 {
+				base = arenaIdleBase(v, dt)
+			}
+			v.yorp.SetLocalPose(v.rig.Evaluate(base))
+			v.yorp.Update(dt)
 		}
-		v.yorp.Update(dt)
 	}
 	flash := float32(0)
 	if a.Alive && a.HitFlash > 0 {
@@ -587,24 +634,39 @@ func updateYorpVisual(v *arenaVisual, scale, offsetY, dt float32) {
 
 func updateKeenVisual(v *arenaVisual, scale, offsetY, dt float32) {
 	a := v.actor
+	speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
 	if !a.Alive {
 		v.deadFor += dt
+		v.keen.ClearLocalPose()
 		v.keen.SetPaused(false)
 		v.keen.SetClip("die")
 		v.keen.Update(dt)
 	} else {
 		v.deadFor = 0
-		speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
-		switch {
-		case !a.Grounded:
-			v.keen.SetPaused(false)
-			v.keen.SetClip("jump")
-		case speed > 0.35:
-			v.keen.SetPaused(false)
-			v.keen.SetClip("walk")
-		default:
-			v.keen.SetClip("walk")
-			v.keen.SetPaused(true)
+		if v.rig == nil {
+			v.keen.ClearLocalPose()
+			switch {
+			case !a.Grounded:
+				v.keen.SetPaused(false)
+				v.keen.SetClip("jump")
+			case speed > 0.35:
+				v.keen.SetPaused(false)
+				v.keen.SetClip("walk")
+			default:
+				v.keen.SetClip("walk")
+				v.keen.SetPaused(true)
+			}
+		} else {
+			// Local forward is model -Z rotated by yaw.
+			fwdX := float32(math.Sin(float64(a.Yaw)))
+			fwdZ := -float32(math.Cos(float64(a.Yaw)))
+			forward := a.Velocity.X*fwdX + a.Velocity.Z*fwdZ
+			v.rig.Update(dt, animations.LocomotionInput{
+				Speed: speed, ForwardSpeed: forward,
+				Airborne: !a.Grounded, VerticalVelocity: a.Velocity.Y,
+				Holding: true, AimPitch: a.Pitch,
+			})
+			v.keen.SetLocalPose(v.rig.Evaluate(nil))
 		}
 		v.keen.SetHeadPitch(clamp(-a.Pitch, -0.7, 0.7))
 		v.keen.Update(dt)
@@ -619,12 +681,31 @@ func updateKeenVisual(v *arenaVisual, scale, offsetY, dt float32) {
 		Mul(maths.M4Rotation(rot)).
 		Mul(maths.M4Scale(maths.V3(scale, scale, scale)))
 	v.keen.SetTransform(model)
+	if v.gun != nil {
+		if !a.Alive {
+			v.gun.SetTransform(maths.M4Scale(maths.Vec3{}))
+		} else if hand, ok := v.keen.BoneModelPosition("HandR"); ok {
+			handWorld := model.TransformPoint(hand)
+			aim := session.AimDirection(a.Yaw, a.Pitch)
+			right := aim.Cross(maths.V3(0, 1, 0))
+			if right.LengthSquared() < 1e-6 {
+				right = maths.V3(1, 0, 0)
+			}
+			right = right.Normalize()
+			gunPos := handWorld.Add(aim.Scale(0.10)).Add(right.Scale(-0.035))
+			v.gun.SetTransform(maths.M4Translate(gunPos).
+				Mul(maths.M4Rotation(quatFromForward(aim))).
+				Mul(maths.M4Scale(maths.V3(0.45, 0.45, 0.45))))
+		}
+	}
 }
 
 func updateGargVisual(v *arenaVisual, p gargVisualParams, dt float32) {
 	a := v.actor
+	speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
 	if !a.Alive {
 		v.deadFor += dt
+		v.garg.ClearLocalPose()
 		if v.deadFor > 0.34 {
 			v.garg.SetClip("dead")
 		} else {
@@ -633,24 +714,36 @@ func updateGargVisual(v *arenaVisual, p gargVisualParams, dt float32) {
 		v.garg.Update(dt)
 	} else {
 		v.deadFor = 0
-		speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
-		clip := "think"
-		switch {
-		case a.Charge == session.ChargeWindup:
-			clip = "think"
-			v.garg.SetSpeed(2.4)
-		case a.Charge == session.ChargeDashing:
-			clip = "run"
-			v.garg.SetSpeed(2.0)
-		case speed > 0.4:
-			clip = "walk"
-			v.garg.SetSpeed(1.6)
-		default:
-			clip = "think"
-			v.garg.SetSpeed(1.0)
+		if v.rig == nil {
+			v.garg.ClearLocalPose()
+			clip := "think"
+			switch {
+			case a.Charge == session.ChargeWindup:
+				clip = "think"
+				v.garg.SetSpeed(2.4)
+			case a.Charge == session.ChargeDashing:
+				clip = "run"
+				v.garg.SetSpeed(2.0)
+			case speed > 0.4:
+				clip = "walk"
+				v.garg.SetSpeed(1.6)
+			default:
+				clip = "think"
+				v.garg.SetSpeed(1.0)
+			}
+			v.garg.SetClip(clip)
+			v.garg.Update(dt)
+		} else {
+			v.rig.Update(dt, animations.LocomotionInput{Speed: speed})
+			// Idle keeps the authored think pose as a base; walking lets the
+			// procedural body/legs take over completely.
+			var base []maths.Transform
+			if speed <= 0.25 {
+				base = arenaIdleBase(v, dt)
+			}
+			v.garg.SetLocalPose(v.rig.Evaluate(base))
+			v.garg.Update(dt)
 		}
-		v.garg.SetClip(clip)
-		v.garg.Update(dt)
 	}
 	flash := float32(0)
 	if a.Alive && a.HitFlash > 0 {

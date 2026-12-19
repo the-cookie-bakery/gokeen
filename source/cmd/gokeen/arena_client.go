@@ -96,6 +96,13 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 					inst.SetClip("walk")
 					inst.SetPaused(true)
 					v.keen = inst
+					attachArenaRig(g.store, v, "player_keen_skinned", keenRigSpec(keenScale), "")
+					gunInst, err := g.renderer.AddMeshInstance(g.store, "item_gun")
+					if err != nil {
+						return err
+					}
+					gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
+					v.gun = gunInst
 				}
 			case session.KindYorp:
 				inst, err := g.renderer.AddSkinnedInstance(g.store, "yorp_skinned", map[string]animations.ClipID{
@@ -108,6 +115,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 				inst.SetClip("walk")
 				inst.SetPaused(true)
 				v.yorp = inst
+				attachArenaRig(g.store, v, "yorp_skinned", yorpRigSpec(yorpScale), "clip_yorp_think")
 			case session.KindGarg:
 				inst, err := g.renderer.AddSkinnedInstance(g.store, "garg", map[string]animations.ClipID{
 					"think": "clip_garg_think", "walk": "clip_garg_walk", "run": "clip_garg_run",
@@ -118,6 +126,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 				}
 				inst.SetClip("think")
 				v.garg = inst
+				attachArenaRig(g.store, v, "garg", gargRigSpec(gargScale), "clip_garg_think")
 			}
 			visuals[id] = v
 			order = append(order, id)
@@ -237,16 +246,18 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 			camUp = up
 		}
 		fxSys.Build(eye, right, camUp)
+		fxSys.BuildBlood(eye, right, camUp)
 		g.renderer.SetFX(fxSys.Additive, fxSys.Alpha)
+		g.renderer.SetBlood(fxSys.Blood)
 		if human != nil && human.Alive {
 			recoil := hud.recoilTTL / 0.08
 			if recoil < 0 {
 				recoil = 0
 			}
-			gunPos := eye.Add(aim.Scale(0.34 - recoil*0.025)).Add(right.Scale(0.155)).Add(maths.V3(0, -0.135, 0))
+			gunPos := eye.Add(aim.Scale(0.54 - recoil*0.04)).Add(right.Scale(0.25)).Add(camUp.Scale(-0.20))
 			gunModel := maths.M4Translate(gunPos).
 				Mul(maths.M4Rotation(quatFromForward(aim))).
-				Mul(maths.M4Scale(maths.V3(0.25, 0.25, 0.25)))
+				Mul(maths.M4Scale(maths.V3(0.16, 0.16, 0.16)))
 			gunInst.SetTransform(gunModel)
 		} else {
 			gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
@@ -287,6 +298,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 
 	refreshSnapshot := func(dt float32) error {
 		fxSys.Update(dt)
+		fxSys.UpdateBlood(dt, world)
 		g.applyFXLights(fxSys)
 		// Decay visual prediction correction and message timers.
 		if dt > 0 {

@@ -4,7 +4,6 @@ import (
 	"math"
 
 	maths "gokeen/engine/mathematics"
-	"gokeen/engine/physics"
 )
 
 const (
@@ -69,14 +68,17 @@ type Light struct {
 }
 
 type System struct {
-	particles []particle
-	decals    []decal
-	beams     []beam
-	lights    []lightPulse
-	blobs     []blobShadow
-	Additive  []Vertex
-	Alpha     []Vertex
-	rng       uint64
+	particles  []particle
+	decals     []decal
+	beams      []beam
+	lights     []lightPulse
+	blobs      []blobShadow
+	bloodDrops []bloodDrop
+	blood      []bloodStain
+	Additive   []Vertex
+	Alpha      []Vertex
+	Blood      []BloodVertex
+	rng        uint64
 	// GoreScale scales blood particle/mist/decal counts: 1 full, 0.5 reduced,
 	// 0 disabled (callers skip spawning gore entirely at zero).
 	GoreScale float32
@@ -208,167 +210,6 @@ func flashColor(c [4]float32, a float32) [4]float32 {
 
 func scaleColor(c [4]float32, f float32) [4]float32 {
 	return [4]float32{c[0] * f, c[1] * f, c[2] * f, c[3]}
-}
-
-func (s *System) BloodHit(point, direction maths.Vec3, col [4]float32, headshot bool) {
-	if s == nil {
-		return
-	}
-	scale := s.GoreScale
-	if scale <= 0 {
-		return
-	}
-	count := 5
-	if headshot {
-		count = 9
-	}
-	count = int(float32(count)*scale + 0.5)
-	if count < 1 {
-		count = 1
-	}
-	dir := direction
-	if dir.LengthSquared() < 1e-6 {
-		dir = maths.V3(0, 0, -1)
-	}
-	dir = dir.Normalize()
-	for i := 0; i < count; i++ {
-		vel := dir.Scale(s.randRange(1.5, 4.5)).Add(maths.V3(s.randRange(-2.2, 2.2), s.randRange(0.2, 2.6), s.randRange(-2.2, 2.2)))
-		c := scaleColor(col, s.randRange(0.75, 1.1))
-		s.addParticle(particle{
-			pos: point, vel: vel, gravity: 9.5, drag: 0.7,
-			sizeA: s.randRange(0.06, 0.13), sizeB: 0.03,
-			life: s.randRange(0.28, 0.6), maxLife: 0.6,
-			colA: c, colB: scaleColor(c, 0.7), cell: CellDroplet, additive: false,
-		})
-	}
-	mistN := 2
-	if headshot {
-		mistN = 4
-	}
-	mistN = int(float32(mistN)*scale + 0.5)
-	if mistN < 1 {
-		mistN = 1
-	}
-	for i := 0; i < mistN; i++ {
-		c := col
-		c[3] = 0.35
-		s.addParticle(particle{
-			pos:  point.Add(maths.V3(s.randRange(-0.12, 0.12), s.randRange(-0.12, 0.12), s.randRange(-0.12, 0.12))),
-			vel:  maths.V3(s.randRange(-0.8, 0.8), s.randRange(0.2, 1.2), s.randRange(-0.8, 0.8)),
-			drag: 2.4, sizeA: 0.16, sizeB: s.randRange(0.45, 0.75), life: s.randRange(0.28, 0.5), maxLife: 0.5,
-			colA: c, colB: [4]float32{c[0], c[1], c[2], 0}, cell: CellMist, additive: false,
-			rot: s.randRange(0, 6.28), rotVel: s.randRange(-1, 1),
-		})
-	}
-	flashCol := flashColor(col, 0.85)
-	s.addParticle(particle{
-		pos: point, sizeA: 0.28, sizeB: 0.1, life: 0.07, maxLife: 0.07,
-		colA: flashCol, colB: [4]float32{flashCol[0], flashCol[1], flashCol[2], 0}, cell: CellFlash, additive: true,
-	})
-}
-
-// BloodDeath spawns a large burst plus floor splats near the death position.
-func (s *System) BloodDeath(world *physics.Mesh, pos maths.Vec3, col [4]float32, big bool) {
-	if s == nil || s.GoreScale <= 0 {
-		return
-	}
-	drops := 14
-	mist := 5
-	gibs := 3
-	if big {
-		drops = 28
-		mist = 9
-		gibs = 7
-	}
-	drops = int(float32(drops)*s.GoreScale + 0.5)
-	mist = int(float32(mist)*s.GoreScale + 0.5)
-	gibs = int(float32(gibs)*s.GoreScale + 0.5)
-	center := pos.Add(maths.V3(0, 1.0, 0))
-	for i := 0; i < drops; i++ {
-		ang := s.randRange(0, 2*math.Pi)
-		horiz := s.randRange(1.0, 5.5)
-		vel := maths.V3(float32(math.Cos(float64(ang)))*horiz, s.randRange(2.0, 6.5), float32(math.Sin(float64(ang)))*horiz)
-		if big {
-			vel = vel.Scale(1.25)
-		}
-		c := scaleColor(col, s.randRange(0.7, 1.1))
-		s.addParticle(particle{
-			pos: center, vel: vel, gravity: 12, drag: 0.5,
-			sizeA: s.randRange(0.08, 0.2), sizeB: 0.035,
-			life: s.randRange(0.45, 1.0), maxLife: 1.0,
-			colA: c, colB: scaleColor(c, 0.65), cell: CellDroplet, additive: false,
-		})
-	}
-	for i := 0; i < gibs; i++ {
-		ang := s.randRange(0, 2*math.Pi)
-		horiz := s.randRange(1.0, 4.0)
-		c := scaleColor(col, s.randRange(0.65, 0.95))
-		s.addParticle(particle{
-			pos: center, vel: maths.V3(float32(math.Cos(float64(ang)))*horiz, s.randRange(2.5, 6), float32(math.Sin(float64(ang)))*horiz),
-			gravity: 13, drag: 0.5, rot: s.randRange(0, 6.28), rotVel: s.randRange(-8, 8),
-			sizeA: s.randRange(0.14, 0.26), sizeB: s.randRange(0.1, 0.18),
-			life: s.randRange(0.6, 1.1), maxLife: 1.1,
-			colA: c, colB: scaleColor(c, 0.7), cell: CellGib, additive: false,
-		})
-	}
-	for i := 0; i < mist; i++ {
-		c := col
-		c[3] = 0.4
-		s.addParticle(particle{
-			pos:  center.Add(maths.V3(s.randRange(-0.3, 0.3), s.randRange(-0.4, 0.4), s.randRange(-0.3, 0.3))),
-			vel:  maths.V3(s.randRange(-1.2, 1.2), s.randRange(0.3, 1.8), s.randRange(-1.2, 1.2)),
-			drag: 2.0, sizeA: 0.3, sizeB: s.randRange(0.8, 1.35), life: s.randRange(0.55, 1.1), maxLife: 1.1,
-			colA: c, colB: [4]float32{c[0], c[1], c[2], 0}, cell: CellMist, additive: false,
-			rot: s.randRange(0, 6.28), rotVel: s.randRange(-0.8, 0.8),
-		})
-	}
-	flashCol := flashColor(col, 0.9)
-	s.addParticle(particle{
-		pos: center, sizeA: 0.7, sizeB: 0.25, life: 0.09, maxLife: 0.09,
-		colA: flashCol, colB: [4]float32{flashCol[0], flashCol[1], flashCol[2], 0}, cell: CellFlash, additive: true,
-	})
-	s.AddLight(center, [3]float32{col[0], col[1], col[2]}, 8, 2.4, 0.16)
-
-	if world == nil {
-		return
-	}
-	// Floor splats around the death position.
-	splats := 3
-	if big {
-		splats = 6
-	}
-	splats = int(float32(splats)*s.GoreScale + 0.5)
-	if splats < 1 {
-		splats = 1
-	}
-	offsets := []struct{ x, z float32 }{{0, 0}, {0.65, 0.25}, {-0.55, 0.4}, {0.2, -0.7}, {-0.7, -0.45}, {0.9, -0.35}}
-	for i := 0; i < splats && i < len(offsets); i++ {
-		o := offsets[i]
-		rad := float32(1.0)
-		if big {
-			rad = 1.45
-		}
-		x := pos.X + o.x*rad + s.randRange(-0.15, 0.15)
-		z := pos.Z + o.z*rad + s.randRange(-0.15, 0.15)
-		hit, ok := world.Raycast(maths.NewRay(maths.V3(x, pos.Y+0.5, z), maths.V3(0, -1, 0)), 6)
-		if !ok || hit.Normal.Y < 0.55 {
-			continue
-		}
-		if hit.Point.Y < pos.Y-4 || hit.Point.Y > pos.Y+2.5 {
-			continue
-		}
-		c := col
-		c[3] = s.randRange(0.68, 0.88)
-		size := s.randRange(0.55, 0.85)
-		if big {
-			size = s.randRange(0.9, 1.45)
-		}
-		cell := CellSplat1 + uint8(i%4)
-		s.addDecal(decal{
-			pos: hit.Point, normal: hit.Normal, size: size, rot: s.randRange(0, 6.28),
-			cell: cell, col: c, life: 42,
-		})
-	}
 }
 
 func (s *System) SpawnRing(pos maths.Vec3, col [4]float32, size float32, life float32) {
