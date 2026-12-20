@@ -1,0 +1,339 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "gokeen-assetconv"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Level1a Platform 2.b3d",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Level1a Platform 2.b3d",
+      "mesh": 0
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Level1a Platform 2.b3d",
+      "primitives": [
+        {
+          "attributes": {
+            "COLOR_0": 4,
+            "NORMAL": 1,
+            "POSITION": 0,
+            "TEXCOORD_0": 2,
+            "TEXCOORD_1": 3
+          },
+          "indices": 5,
+          "material": 0,
+          "mode": 4
+        },
+        {
+          "attributes": {
+            "COLOR_0": 4,
+            "NORMAL": 1,
+            "POSITION": 0,
+            "TEXCOORD_0": 2,
+            "TEXCOORD_1": 3
+          },
+          "indices": 6,
+          "material": 1,
+          "mode": 4
+        },
+        {
+          "attributes": {
+            "COLOR_0": 4,
+            "NORMAL": 1,
+            "POSITION": 0,
+            "TEXCOORD_0": 2,
+            "TEXCOORD_1": 3
+          },
+          "indices": 7,
+          "material": 2,
+          "mode": 4
+        },
+        {
+          "attributes": {
+            "COLOR_0": 4,
+            "NORMAL": 1,
+            "POSITION": 0,
+            "TEXCOORD_0": 2,
+            "TEXCOORD_1": 3
+          },
+          "indices": 8,
+          "material": 2,
+          "mode": 4
+        }
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "C:\\Program Files\\Maplet\\Keen64\\FunkyRed.bmp",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicFactor": 0,
+        "roughnessFactor": 0.875
+      },
+      "extras": {
+        "gokeen": {
+          "alphaMode": 0,
+          "id": "keen1/material/block/level1_platform_2_c_program_files_maplet_keen64_funkyred_bmp_0",
+          "layers": [
+            {
+              "blend": 2,
+              "flags": 1,
+              "texture": "keen1/texture/block/levels_level1_funkyred_bmp_40dc2522",
+              "textureIndex": 0,
+              "uvSet": 0
+            }
+          ],
+          "lightmapUv": 1,
+          "shininess": 16,
+          "specular": [
+            0.15,
+            0.15,
+            0.15
+          ]
+        }
+      }
+    },
+    {
+      "name": "C:\\Program Files\\Maplet\\Keen64\\RedTile.bmp",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorTexture": {
+          "index": 1
+        },
+        "metallicFactor": 0,
+        "roughnessFactor": 0.875
+      },
+      "extras": {
+        "gokeen": {
+          "alphaMode": 0,
+          "id": "keen1/material/block/level1_platform_2_c_program_files_maplet_keen64_redtile_bmp_1",
+          "layers": [
+            {
+              "blend": 2,
+              "flags": 1,
+              "texture": "keen1/texture/block/levels_level1_redtile_bmp_178f1597",
+              "textureIndex": 1,
+              "uvSet": 0
+            }
+          ],
+          "lightmapUv": 1,
+          "shininess": 16,
+          "specular": [
+            0.15,
+            0.15,
+            0.15
+          ]
+        }
+      }
+    },
+    {
+      "name": "Shoe",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1,
+          0,
+          0,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.875
+      },
+      "extras": {
+        "gokeen": {
+          "alphaMode": 0,
+          "id": "keen1/material/block/level1_platform_2_shoe_2",
+          "layers": [],
+          "lightmapUv": 1,
+          "shininess": 16,
+          "specular": [
+            0.15,
+            0.15,
+            0.15
+          ]
+        }
+      }
+    }
+  ],
+  "textures": [
+    {
+      "name": "keen1/texture/block/levels_level1_funkyred_bmp_40dc2522",
+      "source": 0,
+      "sampler": 0
+    },
+    {
+      "name": "keen1/texture/block/levels_level1_redtile_bmp_178f1597",
+      "source": 1,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "keen1/texture/block/levels_level1_funkyred_bmp_40dc2522",
+      "uri": "textures/level1-platform-21.png"
+    },
+    {
+      "name": "keen1/texture/block/levels_level1_redtile_bmp_178f1597",
+      "uri": "textures/level1-platform-22.png"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 156,
+      "type": "VEC3",
+      "min": [
+        -3.5203462,
+        -1,
+        -16.605467
+      ],
+      "max": [
+        3.5203462,
+        3.9046068,
+        16.605467
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 156,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 156,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 156,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5121,
+      "normalized": true,
+      "count": 156,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5125,
+      "count": 30,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5125,
+      "count": 18,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5125,
+      "count": 372,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5125,
+      "count": 372,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 1872,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 1872,
+      "byteLength": 1872,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 3744,
+      "byteLength": 1248,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 4992,
+      "byteLength": 1248,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 6240,
+      "byteLength": 624,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 6864,
+      "byteLength": 120,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 6984,
+      "byteLength": 72,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 7056,
+      "byteLength": 1488,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 8544,
+      "byteLength": 1488,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "level1-platform-2.bin",
+      "byteLength": 10032
+    }
+  ]
+}

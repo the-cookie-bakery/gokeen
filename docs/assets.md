@@ -13,6 +13,7 @@ sets:
 source/assets/
   common/     shared assets used across level styles (style id: shared)
   arena/      first complete style asset set (style id: arena)
+  keen1/      backported Keen 1 style asset set (style id: keen1)
   pack/       generated runtime pack (gokeen.gkp), embedded with go:embed
 ```
 
@@ -22,9 +23,13 @@ source/assets/
   the style id `arena` and falls back to `shared`. It is a full style, not a
   loose collection of tiles: it owns its blocks, props, and future
   items/enemies/specials.
-- The folder name and style ID are intentionally distinct: the `common/`
-  folder backs the `shared` style ID, while `arena/` backs the `arena` style
-  ID. Level JSON always references a style ID, not a folder name.
+- `keen1/` is the backported Keen 1 style asset set. Its `style.json` declares
+  style id `keen1`, name `"Keen 1: Marooned on Mars"`, `series: "keen"`,
+  `episode: 1`, and `fallback_style: "shared"`.
+- The folder name and style ID are intentionally distinct only for the shared
+  base: the `common/` folder backs the `shared` style ID; `arena/` and `keen1/`
+  folders back matching style IDs. Level JSON always references a style ID,
+  not a folder name.
 
 ## Directory Layout
 
@@ -141,6 +146,24 @@ source/assets/arena/
   items/
   enemies/
   specials/
+
+source/assets/keen1/
+  style.json
+  assets.json
+  blocks/
+    blue-column-2x2/       blue-column-2x2.gltf, .bin, textures/
+    blue-platform/         blue-platform.gltf, .bin, textures/
+    level0/                level0.gltf, .bin, textures/
+    level1-blockblue/      level1-blockblue.gltf, .bin, textures/
+    level1-exit-blue/      level1-exit-blue.gltf, .bin, textures/
+    level1-funkyblue/      level1-funkyblue.gltf, .bin, textures/
+    level1-platform-1a/    level1-platform-1a.gltf, .bin, textures/
+    ...                    (all split Level 1 materials and standalone block models)
+  specials/
+    exit/                  exit.gltf, exit.bin, textures/
+  items/
+  props/
+  enemies/
 ```
 
 ## Asset Folder Convention
@@ -246,8 +269,9 @@ Rules:
   manifests.
 - IDs are stable and namespaced; do not add flat IDs or manifest v1 files.
 - `category` values must be one of the canonical asset categories used by the
-  pack validator (`block`, `character`, `enemy`, `item`, `tile`, `prop`,
-  `door`, `light`, `ui`, `audio`, `environment`, `effect`, `level`, `debug`).
+  pack validator (`block`, `character`, `enemy`, `item`, `special`, `tile`,
+  `prop`, `door`, `light`, `ui`, `audio`, `environment`, `effect`, `level`,
+  `debug`).
 
 ## Generation and Validation
 
@@ -264,8 +288,8 @@ go generate ./assets
 
 - loads the existing source pack,
 - rebuilds procedural arena meshes/materials/textures and synthesized audio,
-- loads `style.json` from `common/` and `arena/`,
-- exports split arena and shared model sources as glTF + `.bin` + numbered
+- loads `style.json` from `common/`, `arena/`, and `keen1/`,
+- exports shared, arena, and keen1 model sources as glTF + `.bin` + numbered
   textures,
 - writes per-asset-set `assets.json` manifests,
 - rewrites `source/levels/data/arena.json`,

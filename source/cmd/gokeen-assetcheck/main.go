@@ -104,7 +104,10 @@ func run(packPath, levelDir, backportPath, sourcesRoot string) error {
 				if _, ok := pack.Meshes[assets.MeshID(asset.ID)]; !ok {
 					return fmt.Errorf("source manifest references missing mesh %q", asset.ID)
 				}
-				base := strings.TrimSuffix(filepath.Base(asset.Path), filepath.Ext(asset.Path))
+				base := filepath.Base(filepath.Dir(asset.Path))
+				if filepath.Base(asset.Path) != base+".gltf" {
+					return fmt.Errorf("source asset %q gltf filename must be %q", asset.ID, base+".gltf")
+				}
 				if err := checkSourceGLTFTextures(fullPath, base); err != nil {
 					return fmt.Errorf("source asset %q: %w", asset.ID, err)
 				}
@@ -196,6 +199,9 @@ func checkSourceGLTFTextures(gltfPath, baseName string) error {
 	var doc gltf.Document
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return fmt.Errorf("parse glTF: %w", err)
+	}
+	if len(doc.Buffers) != 1 || doc.Buffers[0].URI != baseName+".bin" {
+		return fmt.Errorf("buffer URI must be %q", baseName+".bin")
 	}
 	expected := make(map[string]bool, len(doc.Images))
 	for i, img := range doc.Images {

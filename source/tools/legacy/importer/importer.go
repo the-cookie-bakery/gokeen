@@ -662,7 +662,7 @@ func (c *Converter) import3DSMaterials(f *threeds.File, materialPrefix string) (
 		if key == "" {
 			key = fmt.Sprintf("__material_%d", i)
 		}
-		id := assets.MaterialID("mat_" + slug(materialPrefix) + "_" + slug(key) + "_" + fmt.Sprint(i))
+		id := assets.MaterialID(c.assetID("material", slug(materialPrefix)+"_"+slug(key)+"_"+fmt.Sprint(i)))
 		if _, exists := c.pack.Materials[id]; !exists {
 			alpha := float32(1) - mat.Transparency
 			if alpha < 0 {

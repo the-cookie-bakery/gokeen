@@ -1,0 +1,276 @@
+{
+  "format_version": 2,
+  "style": "keen1",
+  "assets": [
+    {
+      "id": "keen1/mesh/block/blue_column_2x2",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "blue-column-2x2",
+      "path": "blocks/blue-column-2x2/blue-column-2x2.gltf",
+      "mesh_id": "keen1/mesh/block/blue_column_2x2"
+    },
+    {
+      "id": "keen1/mesh/block/blue_platform",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "blue-platform",
+      "path": "blocks/blue-platform/blue-platform.gltf",
+      "mesh_id": "keen1/mesh/block/blue_platform"
+    },
+    {
+      "id": "keen1/mesh/block/level0",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level0",
+      "path": "blocks/level0/level0.gltf",
+      "mesh_id": "keen1/mesh/block/level0"
+    },
+    {
+      "id": "keen1/mesh/block/level1_blockblue",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-blockblue",
+      "path": "blocks/level1-blockblue/level1-blockblue.gltf",
+      "mesh_id": "keen1/mesh/block/level1_blockblue"
+    },
+    {
+      "id": "keen1/mesh/block/level1_column_pyramid",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-column-pyramid",
+      "path": "blocks/level1-column-pyramid/level1-column-pyramid.gltf",
+      "mesh_id": "keen1/mesh/block/level1_column_pyramid"
+    },
+    {
+      "id": "keen1/mesh/block/level1_exit_blue",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-exit-blue",
+      "path": "blocks/level1-exit-blue/level1-exit-blue.gltf",
+      "mesh_id": "keen1/mesh/block/level1_exit_blue"
+    },
+    {
+      "id": "keen1/mesh/block/level1_exit_purple",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-exit-purple",
+      "path": "blocks/level1-exit-purple/level1-exit-purple.gltf",
+      "mesh_id": "keen1/mesh/block/level1_exit_purple"
+    },
+    {
+      "id": "keen1/mesh/block/level1_funkyblue",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-funkyblue",
+      "path": "blocks/level1-funkyblue/level1-funkyblue.gltf",
+      "mesh_id": "keen1/mesh/block/level1_funkyblue"
+    },
+    {
+      "id": "keen1/mesh/block/level1_funkyred",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-funkyred",
+      "path": "blocks/level1-funkyred/level1-funkyred.gltf",
+      "mesh_id": "keen1/mesh/block/level1_funkyred"
+    },
+    {
+      "id": "keen1/mesh/block/level1_mars1a",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-mars1a",
+      "path": "blocks/level1-mars1a/level1-mars1a.gltf",
+      "mesh_id": "keen1/mesh/block/level1_mars1a"
+    },
+    {
+      "id": "keen1/mesh/block/level1_octpurple",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-octpurple",
+      "path": "blocks/level1-octpurple/level1-octpurple.gltf",
+      "mesh_id": "keen1/mesh/block/level1_octpurple"
+    },
+    {
+      "id": "keen1/mesh/block/level1_pillar",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-pillar",
+      "path": "blocks/level1-pillar/level1-pillar.gltf",
+      "mesh_id": "keen1/mesh/block/level1_pillar"
+    },
+    {
+      "id": "keen1/mesh/block/level1_pillar_platform",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-pillar-platform",
+      "path": "blocks/level1-pillar-platform/level1-pillar-platform.gltf",
+      "mesh_id": "keen1/mesh/block/level1_pillar_platform"
+    },
+    {
+      "id": "keen1/mesh/block/level1_platform_1",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-platform-1",
+      "path": "blocks/level1-platform-1/level1-platform-1.gltf",
+      "mesh_id": "keen1/mesh/block/level1_platform_1"
+    },
+    {
+      "id": "keen1/mesh/block/level1_platform_1a",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-platform-1a",
+      "path": "blocks/level1-platform-1a/level1-platform-1a.gltf",
+      "mesh_id": "keen1/mesh/block/level1_platform_1a"
+    },
+    {
+      "id": "keen1/mesh/block/level1_platform_2",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-platform-2",
+      "path": "blocks/level1-platform-2/level1-platform-2.gltf",
+      "mesh_id": "keen1/mesh/block/level1_platform_2"
+    },
+    {
+      "id": "keen1/mesh/block/level1_platform_3",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-platform-3",
+      "path": "blocks/level1-platform-3/level1-platform-3.gltf",
+      "mesh_id": "keen1/mesh/block/level1_platform_3"
+    },
+    {
+      "id": "keen1/mesh/block/level1_purple1",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-purple1",
+      "path": "blocks/level1-purple1/level1-purple1.gltf",
+      "mesh_id": "keen1/mesh/block/level1_purple1"
+    },
+    {
+      "id": "keen1/mesh/block/level1_redtile",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-redtile",
+      "path": "blocks/level1-redtile/level1-redtile.gltf",
+      "mesh_id": "keen1/mesh/block/level1_redtile"
+    },
+    {
+      "id": "keen1/mesh/block/level1_shine1",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-shine1",
+      "path": "blocks/level1-shine1/level1-shine1.gltf",
+      "mesh_id": "keen1/mesh/block/level1_shine1"
+    },
+    {
+      "id": "keen1/mesh/block/level1_shinepurple2",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-shinepurple2",
+      "path": "blocks/level1-shinepurple2/level1-shinepurple2.gltf",
+      "mesh_id": "keen1/mesh/block/level1_shinepurple2"
+    },
+    {
+      "id": "keen1/mesh/block/level1_shoe",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-shoe",
+      "path": "blocks/level1-shoe/level1-shoe.gltf",
+      "mesh_id": "keen1/mesh/block/level1_shoe"
+    },
+    {
+      "id": "keen1/mesh/block/level1_water",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1-water",
+      "path": "blocks/level1-water/level1-water.gltf",
+      "mesh_id": "keen1/mesh/block/level1_water"
+    },
+    {
+      "id": "keen1/mesh/block/level3_platform_2",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level3-platform-2",
+      "path": "blocks/level3-platform-2/level3-platform-2.gltf",
+      "mesh_id": "keen1/mesh/block/level3_platform_2"
+    },
+    {
+      "id": "keen1/mesh/block/octpurple_platform_3x3",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "octpurple-platform-3x3",
+      "path": "blocks/octpurple-platform-3x3/octpurple-platform-3x3.gltf",
+      "mesh_id": "keen1/mesh/block/octpurple_platform_3x3"
+    },
+    {
+      "id": "keen1/mesh/block/purple_platform",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "purple-platform",
+      "path": "blocks/purple-platform/purple-platform.gltf",
+      "mesh_id": "keen1/mesh/block/purple_platform"
+    },
+    {
+      "id": "keen1/mesh/block/round_block_1a",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "round-block-1a",
+      "path": "blocks/round-block-1a/round-block-1a.gltf",
+      "mesh_id": "keen1/mesh/block/round_block_1a"
+    },
+    {
+      "id": "keen1/mesh/block/round_block_2",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "round-block-2",
+      "path": "blocks/round-block-2/round-block-2.gltf",
+      "mesh_id": "keen1/mesh/block/round_block_2"
+    },
+    {
+      "id": "keen1/mesh/block/round_block_exit_1a",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "round-block-exit-1a",
+      "path": "blocks/round-block-exit-1a/round-block-exit-1a.gltf",
+      "mesh_id": "keen1/mesh/block/round_block_exit_1a"
+    },
+    {
+      "id": "keen1/mesh/special/exit",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "special",
+      "group": "exit",
+      "path": "specials/exit/exit.gltf",
+      "mesh_id": "keen1/mesh/special/exit"
+    }
+  ]
+}

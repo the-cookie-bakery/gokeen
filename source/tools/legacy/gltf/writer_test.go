@@ -41,6 +41,9 @@ func TestExportMesh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if filepath.Base(path) != "mesh_tri.gltf" {
+		t.Fatalf("gltf filename: %q", filepath.Base(path))
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

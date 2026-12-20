@@ -1,0 +1,19 @@
+{
+  "format_version": 1,
+  "id": "keen1",
+  "name": "Keen 1: Marooned on Mars",
+  "series": "keen",
+  "episode": 1,
+  "fallback_style": "shared",
+  "tiles": {
+    "floor": "keen1/material/block/level1_c_program_files_maplet_keen64_blockblue_bmp_3",
+    "wall": "keen1/material/block/level1_c_program_files_maplet_keen64_funkyblue_bmp_4",
+    "ramp": "keen1/material/block/level1_c_program_files_maplet_keen64_redtile_bmp_15",
+    "cover": "keen1/material/block/level1_c_program_files_maplet_keen64_pillar_bmp_5",
+    "tunnel": "keen1/material/block/level1_c_program_files_maplet_keen64_octpurple_bmp_12",
+    "high": "keen1/material/block/level1_c_program_files_maplet_keen64_redtile_bmp_15",
+    "hazard": "keen1/material/block/level1_c_program_files_maplet_keen64_funkyred_bmp_16",
+    "platform": "keen1/material/block/level1_c_program_files_maplet_keen64_mars1a_bmp_13",
+    "pole": "keen1/material/block/level1_c_program_files_maplet_keen64_octpurple_bmp_12"
+  }
+}

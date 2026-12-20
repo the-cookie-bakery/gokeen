@@ -196,12 +196,13 @@ and basenames that exist in multiple folders.
 - Editable source assets are glTF/PNG/WAV/JSON; the runtime uses the generated
   `.gkp` pack embedded with `go:embed`.
 - See `assets.md` for the canonical layout. Source assets are grouped under
-  `source/assets/common/` (shared asset set, style id `shared`) and
-  `source/assets/arena/` (first style asset set, style id `arena`, falling
-  back to `shared`).
+  `source/assets/common/` (shared asset set, style id `shared`),
+  `source/assets/arena/` (first style asset set), and `source/assets/keen1/`
+  (backported Keen 1 style set, label `"Keen 1: Marooned on Mars"`).
 - Every leaf asset uses
   `<asset-set>/<category>/<asset-name>/<asset-name>.{gltf,bin}` with
-  `textures/<asset-name><N>.png` starting at `1`. Regenerate rather than
+  `textures/<asset-name><N>.png` starting at `1`. Only textures are numbered;
+  mesh files keep the unnumbered asset basename. Regenerate rather than
   hand-renaming; the exporter clears and rewrites each asset's `textures/`
   directory to avoid stale files.
 - Arena visuals are split by asset (`blocks/floor`, `blocks/wall`, ... and
@@ -501,7 +502,8 @@ Rule of thumb:
   tiles share cells, so editor placement must only replace a tile of the same
   category (solid replaces solid, light replaces light).
 - Asset sources are grouped under `source/assets/common/` (shared style
-  assets) and `source/assets/arena/` (first style asset set) by
+  assets), `source/assets/arena/` (first style asset set), and
+  `source/assets/keen1/` (Keen 1 style asset set) by
   `<category>/<asset-name>/`; canonical IDs are
   `<style>/<kind>/<category>/<name>`. Do not add flat/legacy IDs, manifest v1
   files, or paths outside `source/`; update generators/tests directly. Every

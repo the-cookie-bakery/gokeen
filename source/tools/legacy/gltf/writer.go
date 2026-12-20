@@ -48,6 +48,11 @@ func ExportMeshAt(p *assets.Pack, meshID assets.MeshID, outDir, baseName string)
 	if err := os.MkdirAll(texturesDir, 0o755); err != nil {
 		return "", err
 	}
+	for _, staleName := range []string{baseName + "1.gltf", baseName + "1.bin"} {
+		if err := os.Remove(filepath.Join(outDir, staleName)); err != nil && !os.IsNotExist(err) {
+			return "", err
+		}
+	}
 	b := &builder{
 		dir:      outDir,
 		baseName: baseName,

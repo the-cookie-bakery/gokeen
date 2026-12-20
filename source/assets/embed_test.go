@@ -16,7 +16,11 @@ func TestEmbeddedPackLoads(t *testing.T) {
 	if _, ok := p.Styles["arena"]; !ok {
 		t.Fatal("embedded pack is missing arena style")
 	}
-	if _, ok := p.Styles["keen1"]; ok {
-		t.Fatal("embedded pack still contains deleted keen1 style")
+	st, ok := p.Styles["keen1"]
+	if !ok {
+		t.Fatal("embedded pack is missing keen1 style")
+	}
+	if st.Name != "Keen 1: Marooned on Mars" || st.Episode != 1 || st.FallbackStyle != "shared" {
+		t.Fatalf("keen1 style: %+v", st)
 	}
 }

@@ -15,6 +15,7 @@ var validAssetCategories = map[string]bool{
 	"enemy":       true,
 	"item":        true,
 	"block":       true,
+	"special":     true,
 	"tile":        true,
 	"prop":        true,
 	"door":        true,

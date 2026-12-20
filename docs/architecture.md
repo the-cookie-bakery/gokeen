@@ -33,7 +33,7 @@ structure. This table is the quick reference for what actually exists.
 | Skinned glTF export | Not implemented |
 | Level JSON/validation | Implemented (v3 extended in place; rules.runtime required) |
 | Level library/filesystem save-load | Implemented: `levels/data/*.json`, atomic save, embedded fallback |
-| Asset styles/groups | Implemented: `common` shared asset set and `arena` style asset set, manifest v2 with style/category/group, namespaced asset IDs, pack style registry and fallback chain; see `assets.md` |
+| Asset styles/groups | Implemented: `common` shared asset set, `arena` style set, and `keen1` backported style set, manifest v2 with style/category/group, namespaced asset IDs, pack style registry and fallback chain; see `assets.md` |
 | Entity registry | Implemented for built-in gameplay entities; shared by loader/session/levelcheck/editor |
 | Level selection and editor | Implemented: menu level dialog, first-person grid entity editor, playtest toggle |
 | SDL2 window/events | Implemented |
@@ -99,6 +99,7 @@ source/
   assets/
     common/                  shared asset set (style id `shared`)
     arena/                   first style asset set (style id `arena`)
+    keen1/                   backported Keen 1 style asset set (style id `keen1`)
     pack/                    generated embedded `.gkp`
   shaders/                   GLSL + embedded SPIR-V
   tools/legacy/
@@ -156,13 +157,17 @@ See `docs/assets.md` for the full asset structure and conventions. In brief:
   assets there are available to all level styles through style fallback.
 - `source/assets/arena/` is the first complete style asset set, with style id
   `arena` and `fallback_style: "shared"`.
+- `source/assets/keen1/` is the backported Keen 1 style asset set, with style
+  id `keen1`, label `"Keen 1: Marooned on Mars"`, and fallback `shared`.
 - Each asset set has `style.json` and manifest v2 `assets.json` at its root and
   uses `<asset-set>/<category>/<asset-name>/<asset-name>.{gltf,bin}` plus
-  `textures/<asset-name><N>.png`.
+  `textures/<asset-name><N>.png` (numbered from `1`).
 - Categories include `blocks`, `items`, `props`, `enemies`, `characters`,
   `specials`, and `audio`; the arena style currently has split block assets
   (`floor`, `high`, `ramp`, `wall`, `cover`, `tunnel`, `overlook`, `spawn`,
-  `border`) and prop assets (`light-alien`, `light-cool`, `skyline`).
+  `border`) and prop assets (`light-alien`, `light-cool`, `skyline`). Keen1
+  contains the backported Level 1 block models, material-split level geometry,
+  and `specials/exit`.
 - Canonical asset IDs are `<style>/<kind>/<category>/<name>`; source manifests
   list relative paths and never reference files outside `source/`.
 - `TileMaterial` and `LightMaterial` resolve through the style fallback chain,

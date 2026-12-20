@@ -17,6 +17,7 @@ import (
 )
 
 type modelJob struct {
+	style    string
 	meshID   string
 	category string
 	group    string
@@ -27,6 +28,7 @@ type modelJob struct {
 var styleDirs = map[string]string{
 	"shared": "common",
 	"arena":  "arena",
+	"keen1":  "keen1",
 }
 
 func main() {
@@ -72,15 +74,46 @@ func run(packPath, levelDir, sourcesRoot, reportPath, backportPath string, force
 	}
 
 	modelJobs := []modelJob{
-		{meshID: "shared/mesh/character/keen", category: "character", group: "keen", dir: "characters/keen", baseName: "keen"},
-		{meshID: "shared/mesh/enemy/yorp", category: "enemy", group: "yorp", dir: "enemies/yorp", baseName: "yorp"},
-		{meshID: "shared/mesh/enemy/garg", category: "enemy", group: "garg", dir: "enemies/garg", baseName: "garg"},
-		{meshID: "shared/mesh/item/pogo", category: "item", group: "pogo", dir: "items/pogo", baseName: "pogo"},
-		{meshID: "shared/mesh/item/gun", category: "item", group: "gun", dir: "items/gun", baseName: "gun"},
-		{meshID: "shared/mesh/item/key", category: "item", group: "key", dir: "items/key", baseName: "key"},
-		{meshID: "shared/mesh/item/pizza", category: "item", group: "pizza", dir: "items/pizza", baseName: "pizza"},
-		{meshID: "shared/mesh/item/soda", category: "item", group: "soda", dir: "items/soda", baseName: "soda"},
-		{meshID: "shared/mesh/prop/exit_sign", category: "prop", group: "exit_sign", dir: "props/exit_sign", baseName: "exit_sign"},
+		{style: "shared", meshID: "shared/mesh/character/keen", category: "character", group: "keen", dir: "characters/keen", baseName: "keen"},
+		{style: "shared", meshID: "shared/mesh/enemy/yorp", category: "enemy", group: "yorp", dir: "enemies/yorp", baseName: "yorp"},
+		{style: "shared", meshID: "shared/mesh/enemy/garg", category: "enemy", group: "garg", dir: "enemies/garg", baseName: "garg"},
+		{style: "shared", meshID: "shared/mesh/item/pogo", category: "item", group: "pogo", dir: "items/pogo", baseName: "pogo"},
+		{style: "shared", meshID: "shared/mesh/item/gun", category: "item", group: "gun", dir: "items/gun", baseName: "gun"},
+		{style: "shared", meshID: "shared/mesh/item/key", category: "item", group: "key", dir: "items/key", baseName: "key"},
+		{style: "shared", meshID: "shared/mesh/item/pizza", category: "item", group: "pizza", dir: "items/pizza", baseName: "pizza"},
+		{style: "shared", meshID: "shared/mesh/item/soda", category: "item", group: "soda", dir: "items/soda", baseName: "soda"},
+		{style: "shared", meshID: "shared/mesh/prop/exit_sign", category: "prop", group: "exit_sign", dir: "props/exit_sign", baseName: "exit_sign"},
+
+		{style: "keen1", meshID: "keen1/mesh/block/blue_column_2x2", category: "block", group: "blue-column-2x2", dir: "blocks/blue-column-2x2", baseName: "blue-column-2x2"},
+		{style: "keen1", meshID: "keen1/mesh/block/blue_platform", category: "block", group: "blue-platform", dir: "blocks/blue-platform", baseName: "blue-platform"},
+		{style: "keen1", meshID: "keen1/mesh/block/level0", category: "block", group: "level0", dir: "blocks/level0", baseName: "level0"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_platform_1a", category: "block", group: "level1-platform-1a", dir: "blocks/level1-platform-1a", baseName: "level1-platform-1a"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_platform_1", category: "block", group: "level1-platform-1", dir: "blocks/level1-platform-1", baseName: "level1-platform-1"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_platform_2", category: "block", group: "level1-platform-2", dir: "blocks/level1-platform-2", baseName: "level1-platform-2"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_platform_3", category: "block", group: "level1-platform-3", dir: "blocks/level1-platform-3", baseName: "level1-platform-3"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_column_pyramid", category: "block", group: "level1-column-pyramid", dir: "blocks/level1-column-pyramid", baseName: "level1-column-pyramid"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_pillar_platform", category: "block", group: "level1-pillar-platform", dir: "blocks/level1-pillar-platform", baseName: "level1-pillar-platform"},
+		{style: "keen1", meshID: "keen1/mesh/block/level3_platform_2", category: "block", group: "level3-platform-2", dir: "blocks/level3-platform-2", baseName: "level3-platform-2"},
+		{style: "keen1", meshID: "keen1/mesh/block/octpurple_platform_3x3", category: "block", group: "octpurple-platform-3x3", dir: "blocks/octpurple-platform-3x3", baseName: "octpurple-platform-3x3"},
+		{style: "keen1", meshID: "keen1/mesh/block/purple_platform", category: "block", group: "purple-platform", dir: "blocks/purple-platform", baseName: "purple-platform"},
+		{style: "keen1", meshID: "keen1/mesh/block/round_block_1a", category: "block", group: "round-block-1a", dir: "blocks/round-block-1a", baseName: "round-block-1a"},
+		{style: "keen1", meshID: "keen1/mesh/block/round_block_2", category: "block", group: "round-block-2", dir: "blocks/round-block-2", baseName: "round-block-2"},
+		{style: "keen1", meshID: "keen1/mesh/block/round_block_exit_1a", category: "block", group: "round-block-exit-1a", dir: "blocks/round-block-exit-1a", baseName: "round-block-exit-1a"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_shoe", category: "block", group: "level1-shoe", dir: "blocks/level1-shoe", baseName: "level1-shoe"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_octpurple", category: "block", group: "level1-octpurple", dir: "blocks/level1-octpurple", baseName: "level1-octpurple"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_exit_blue", category: "block", group: "level1-exit-blue", dir: "blocks/level1-exit-blue", baseName: "level1-exit-blue"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_exit_purple", category: "block", group: "level1-exit-purple", dir: "blocks/level1-exit-purple", baseName: "level1-exit-purple"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_shine1", category: "block", group: "level1-shine1", dir: "blocks/level1-shine1", baseName: "level1-shine1"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_blockblue", category: "block", group: "level1-blockblue", dir: "blocks/level1-blockblue", baseName: "level1-blockblue"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_funkyblue", category: "block", group: "level1-funkyblue", dir: "blocks/level1-funkyblue", baseName: "level1-funkyblue"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_pillar", category: "block", group: "level1-pillar", dir: "blocks/level1-pillar", baseName: "level1-pillar"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_redtile", category: "block", group: "level1-redtile", dir: "blocks/level1-redtile", baseName: "level1-redtile"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_funkyred", category: "block", group: "level1-funkyred", dir: "blocks/level1-funkyred", baseName: "level1-funkyred"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_purple1", category: "block", group: "level1-purple1", dir: "blocks/level1-purple1", baseName: "level1-purple1"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_water", category: "block", group: "level1-water", dir: "blocks/level1-water", baseName: "level1-water"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_shinepurple2", category: "block", group: "level1-shinepurple2", dir: "blocks/level1-shinepurple2", baseName: "level1-shinepurple2"},
+		{style: "keen1", meshID: "keen1/mesh/block/level1_mars1a", category: "block", group: "level1-mars1a", dir: "blocks/level1-mars1a", baseName: "level1-mars1a"},
+		{style: "keen1", meshID: "keen1/mesh/special/exit", category: "special", group: "exit", dir: "specials/exit", baseName: "exit"},
 	}
 
 	manifests := make(map[string][]assets.SourceAsset)
@@ -91,12 +124,12 @@ func run(packPath, levelDir, sourcesRoot, reportPath, backportPath string, force
 
 	// Export model sources into their category/group directories.
 	for _, job := range modelJobs {
-		root := filepath.Join(sourcesRoot, styleDirs["shared"])
+		root := filepath.Join(sourcesRoot, styleDirs[job.style])
 		outDir := filepath.Join(root, filepath.FromSlash(job.dir))
 		if _, err := gltf.ExportMeshAt(pack, assets.MeshID(job.meshID), outDir, job.baseName); err != nil {
 			return fmt.Errorf("export glTF for %s: %w", job.meshID, err)
 		}
-		addSource("shared", assets.SourceAsset{
+		addSource(job.style, assets.SourceAsset{
 			ID: job.meshID, Kind: "mesh", Category: job.category, Group: job.group,
 			Path: job.dir + "/" + job.baseName + ".gltf", MeshID: job.meshID,
 		})

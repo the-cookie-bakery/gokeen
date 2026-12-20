@@ -154,34 +154,37 @@ Asset source organization (see `assets.md` for full conventions):
   `items/{gun,key,pizza,pogo,soda}/`, `props/exit_sign/`, and shared
   `audio/{ambience,effect,ui}/`.
 - `source/assets/arena/` is the first complete style asset set (style id
-  `arena`, falling back to `shared`). It currently contains split
+  `arena`, falling back to `shared`). It contains split
   `blocks/{floor,high,ramp,wall,cover,tunnel,overlook,spawn,border}/` and
-  `props/{light-alien,light-cool,skyline}/`, with `items/`, `enemies/`, and
-  `specials/` reserved for future style-specific assets.
+  `props/{light-alien,light-cool,skyline}/`.
+- `source/assets/keen1/` is the backported Keen 1 style asset set (style id
+  `keen1`, label `"Keen 1: Marooned on Mars"`, episode 1, falling back to
+  `shared`). It contains `blocks/` with the individual Level 1 block models and
+  material-split Level 1 geometry assets, plus `specials/exit/`.
 - Every asset folder is named after the asset and contains
   `<name>.gltf`, `<name>.bin`, and `textures/<name><N>.png` (for example
-  `common/characters/keen/textures/keen1.png`, `arena/blocks/floor/floor1.png`).
+  `common/characters/keen/keen.gltf`, `common/characters/keen/textures/keen1.png`,
+  `arena/blocks/floor/floor.gltf`, `keen1/blocks/level1-water/level1-water.gltf`).
   Each asset set root holds `style.json` and manifest v2 `assets.json`.
 - Asset IDs are namespaced `<style>/<kind>/<category>/<name>` with no legacy
   aliases. Level JSON requires `style`; tile/light materials resolve through
   the style fallback chain and the editor palette filters by that chain.
-- Only the `shared` and `arena` styles remain. All `keen*`/`legacy64` style
-  placeholders and extraction tooling were removed.
+- Styles present: `shared` (backed by `common/`), `arena`, and `keen1`.
 
 Current pack:
 
-- 28 meshes (split arena blocks/props, shared models, and skinned
-  characters/enemies)
-- 109 materials
-- 15 textures
+- 58 meshes (split arena blocks/props, shared models, keen1 blocks/specials,
+  and skinned characters/enemies)
+- 156 materials
+- 34 textures
 - 4 skeletons (Keen 26 bones, legacy death 6 bones, Garg 18 bones, Yorp 13
   bones)
 - 35 synthesized audio clips
 - 16 animation clips (Keen `walk`/`jump`/`shoot`/`pogo`/`die`, legacy `death`,
   Garg `think`/`walk`/`run`/`die`/`dead`, Yorp
   `walk`/`think`/`think2`/`conk`/`die`)
-- 2 styles (`shared`, `arena`)
-- approximately 8.4 MiB
+- 3 styles (`shared`, `arena`, `keen1`)
+- approximately 5.0 MiB
 
 ### Rendering
 

@@ -59,6 +59,10 @@ gokeen-assetconv
         +--> source/assets/arena/assets.json
         +--> source/assets/arena/<category>/<asset-name>/
         |      <asset-name>.gltf, <asset-name>.bin, textures/<asset-name><N>.png
+        +--> source/assets/keen1/style.json
+        +--> source/assets/keen1/assets.json
+        +--> source/assets/keen1/<category>/<asset-name>/
+        |      <asset-name>.gltf, <asset-name>.bin, textures/<asset-name><N>.png
         +--> source/levels/data/*.json
         +--> build/asset-report.json
         |
@@ -74,6 +78,8 @@ Asset sets and conventions are documented in `assets.md`:
 - `common/` is the shared asset set backing style id `shared`.
 - `arena/` is the first complete style asset set (style id `arena`, falling
   back to `shared`).
+- `keen1/` is the backported Keen 1 style asset set (style id `keen1`, label
+  `"Keen 1: Marooned on Mars"`, episode 1, falling back to `shared`).
 - Asset folders are `<asset-set>/<category>/<asset-name>/` with matching glTF
   and bin basenames, numbered textures in `textures/`, and per-asset-set
   `style.json`/`assets.json`.
