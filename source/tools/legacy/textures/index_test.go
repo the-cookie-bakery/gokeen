@@ -59,6 +59,30 @@ func TestResolveRelativeAndCase(t *testing.T) {
 	}
 }
 
+func TestResolveRelativeSuffixPreferred(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"NPC/Garg2/GargUV1e.png", "NPC/Garg2/GargDead/GargUV1e.png"} {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	idx, err := NewIndex(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := idx.Resolve(`..\Garg2\GargUV1e.png`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Relative != "NPC/Garg2/GargUV1e.png" || got.Ambiguous {
+		t.Fatalf("relative: %+v", got)
+	}
+}
+
 func TestResolveMissing(t *testing.T) {
 	idx, err := NewIndex(makeTree(t))
 	if err != nil {

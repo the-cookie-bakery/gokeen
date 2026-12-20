@@ -5,9 +5,15 @@ import "testing"
 func TestSourceManifestRoundTrip(t *testing.T) {
 	m := &SourceManifest{
 		FormatVersion: SourceManifestVersion,
+		Style:         "legacy64",
 		Assets: []SourceAsset{{
-			ID: "level1_visual", Kind: "mesh", Path: "meshes/level1_visual.gltf",
-			LegacySource: "Levels/Level1/Level1.b3d", MeshID: "level1_visual",
+			ID:       "legacy64/mesh/level/level1_visual",
+			Kind:     "mesh",
+			Style:    "legacy64",
+			Category: "level",
+			Group:    "level1",
+			Path:     "levels/level1/visual.gltf",
+			MeshID:   "legacy64/mesh/level/level1_visual",
 		}},
 	}
 	data, err := m.Marshal()
@@ -18,7 +24,7 @@ func TestSourceManifestRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Assets) != 1 || got.Assets[0].MeshID != "level1_visual" {
+	if len(got.Assets) != 1 || got.Assets[0].MeshID != "legacy64/mesh/level/level1_visual" {
 		t.Fatalf("manifest: %+v", got)
 	}
 }
@@ -26,12 +32,26 @@ func TestSourceManifestRoundTrip(t *testing.T) {
 func TestSourceManifestRejectsDuplicates(t *testing.T) {
 	m := &SourceManifest{
 		FormatVersion: SourceManifestVersion,
+		Style:         "shared",
 		Assets: []SourceAsset{
-			{ID: "a", Kind: "mesh", Path: "a.gltf"},
-			{ID: "a", Kind: "mesh", Path: "b.gltf"},
+			{ID: "shared/audio/audio/ui_a", Kind: "audio", Style: "shared", Category: "audio", Group: "ui", Path: "audio/ui/a.wav"},
+			{ID: "shared/audio/audio/ui_a", Kind: "audio", Style: "shared", Category: "audio", Group: "ui", Path: "audio/ui/b.wav"},
 		},
 	}
 	if err := m.Validate(); err == nil {
 		t.Fatal("expected duplicate error")
+	}
+}
+
+func TestSourceManifestRejectsOldFlatIDs(t *testing.T) {
+	m := &SourceManifest{
+		FormatVersion: SourceManifestVersion,
+		Style:         "shared",
+		Assets: []SourceAsset{{
+			ID: "sfx_ui_click", Kind: "audio", Style: "shared", Category: "audio", Group: "ui", Path: "audio/ui/click.wav",
+		}},
+	}
+	if err := m.Validate(); err == nil {
+		t.Fatal("expected invalid asset id error")
 	}
 }

@@ -12,7 +12,7 @@ import (
 )
 
 func legacyRoot() string {
-	return "../../../../old_game"
+	return os.Getenv("GOKEEN_LEGACY_SOURCE_ROOT")
 }
 
 func TestImportStaticLevel1(t *testing.T) {
@@ -23,11 +23,11 @@ func TestImportStaticLevel1(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := c.ImportStaticB3D("Levels/Level1/Level1.b3d", "level1_visual", "level1", true)
+	id, err := c.ImportStaticB3D("Levels/Level1/Level1.b3d", "legacy64/mesh/level/level1_visual", "level1", true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id != "level1_visual" {
+	if id != "legacy64/mesh/level/level1_visual" {
 		t.Fatalf("id: %q", id)
 	}
 	mesh := c.Pack().Meshes[id]
@@ -65,10 +65,10 @@ func TestImportAllStaticLevels(t *testing.T) {
 		source string
 		id     string
 	}{
-		{"Map/map2b.b3d", "map_visual"},
-		{"Levels/Level1/Level1.b3d", "level1_visual"},
-		{"Levels/Level2/Level2ba.b3d", "level2_visual"},
-		{"Levels/Level5/Level5a_gls.b3d", "level5_visual"},
+		{"Map/map2b.b3d", "legacy64/mesh/level/map_visual"},
+		{"Levels/Level1/Level1.b3d", "legacy64/mesh/level/level1_visual"},
+		{"Levels/Level2/Level2ba.b3d", "legacy64/mesh/level/level2_visual"},
+		{"Levels/Level5/Level5a_gls.b3d", "legacy64/mesh/level/level5_visual"},
 	}
 	c, err := New(legacyRoot())
 	if err != nil {
@@ -92,11 +92,12 @@ func TestWriteLevelSeed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := c.ImportStaticB3D("Levels/Level2/Level2ba.b3d", "level2_visual", "level2", true)
+	c.Pack().Styles["legacy64"] = assets.Style{FormatVersion: assets.StyleFormatVersion, ID: "legacy64", Name: "Legacy 64", Series: "legacy"}
+	id, err := c.ImportStaticB3D("Levels/Level2/Level2ba.b3d", "legacy64/mesh/level/level2_visual", "level2", true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	collision, err := c.ImportCollisionCopy(string(id), "level2_collision")
+	collision, err := c.ImportCollisionCopy(string(id), "legacy64/mesh/level/level2_collision")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +132,7 @@ func TestImportKeenModel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := c.ImportStatic3DS("Keen3f/Keen3f.3ds", "player_keen", "keen", true)
+	id, err := c.ImportStatic3DS("Keen3f/Keen3f.3ds", "shared/mesh/character/keen", "keen", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,24 +180,25 @@ func TestImportKeenPogo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.ImportSkinnedB3D("Keen3f/KeenWalk.b3d", "player_keen_skinned", "skel_keen", "keen", []ClipSpec{
+	c.SetAssetNamespace("shared", "character", "keen")
+	if _, err := c.ImportSkinnedB3D("Keen3f/KeenWalk.b3d", "shared/mesh/character/keen_skinned", "shared/skeleton/character/keen", "keen", []ClipSpec{
 		{Name: "walk", File: "Keen3f/KeenWalk.b3d", Loop: true},
 		{Name: "jump", File: "Keen3f/KeenJump.b3d", Loop: false},
 	}, true); err != nil {
 		t.Fatal(err)
 	}
-	id, err := c.ImportKeenPogo("Keen3f/KeenPogo.3ds", "player_keen_pogo", "skel_keen")
+	id, err := c.ImportKeenPogo("Keen3f/KeenPogo.3ds", "shared/mesh/character/keen_pogo", "shared/skeleton/character/keen")
 	if err != nil {
 		t.Fatal(err)
 	}
 	mesh := c.Pack().Meshes[id]
-	if mesh.Skeleton != "skel_keen" {
+	if mesh.Skeleton != "shared/skeleton/character/keen" {
 		t.Fatalf("skeleton: %q", mesh.Skeleton)
 	}
 	if mesh.Bounds.Size().Y < 50 {
 		t.Fatalf("unexpected pogo bounds: %+v", mesh.Bounds)
 	}
-	skel := c.Pack().Skeletons["skel_keen"]
+	skel := c.Pack().Skeletons["shared/skeleton/character/keen"]
 	boneNames := make(map[uint8]string)
 	var pogoBone int = -1
 	for i, bone := range skel.Bones {
@@ -223,10 +225,10 @@ func TestImportKeenPogo(t *testing.T) {
 			t.Fatalf("no vertices bound to %s: %v", name, counts)
 		}
 	}
-	if err := c.AddBindPoseClip("clip_keen_pogo", "pogo", 0, true); err != nil {
+	if err := c.AddBindPoseClip("shared/clip/character/keen_pogo", "pogo", 0, true); err != nil {
 		t.Fatal(err)
 	}
-	clip := c.Pack().Clips["clip_keen_pogo"]
+	clip := c.Pack().Clips["shared/clip/character/keen_pogo"]
 	if !clip.Loop || len(clip.Tracks) != 0 {
 		t.Fatalf("pogo clip should be bind-pose only: loop=%v tracks=%d", clip.Loop, len(clip.Tracks))
 	}
@@ -243,30 +245,31 @@ func TestImportKeenDie(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := c.ImportSkinnedB3D("Keen3f/KeenDie.b3d", "player_keen_dead", "skel_keen_dead", "keen_dead", []ClipSpec{
+	c.SetAssetNamespace("shared", "character", "keen")
+	id, err := c.ImportSkinnedB3D("Keen3f/KeenDie.b3d", "shared/mesh/character/keen_dead", "shared/skeleton/character/keen_dead", "keen_dead", []ClipSpec{
 		{Name: "die", File: "Keen3f/KeenDie.b3d", Loop: false},
 	}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	mesh := c.Pack().Meshes[id]
-	if mesh.Skeleton != "skel_keen_dead" {
+	if mesh.Skeleton != "shared/skeleton/character/keen_dead" {
 		t.Fatalf("skeleton: %q", mesh.Skeleton)
 	}
-	skel := c.Pack().Skeletons["skel_keen_dead"]
+	skel := c.Pack().Skeletons["shared/skeleton/character/keen_dead"]
 	if len(skel.Bones) != 6 {
 		t.Fatalf("death bones: %d", len(skel.Bones))
 	}
-	clip := c.Pack().Clips["clip_keen_dead_die"]
+	clip := c.Pack().Clips["shared/clip/character/keen_dead_die"]
 	if len(clip.Tracks) == 0 {
 		t.Fatal("death clip has no tracks")
 	}
-	if _, err := c.ImportSkinnedB3D("Keen3f/KeenWalk.b3d", "player_keen_skinned", "skel_keen", "keen", []ClipSpec{
+	if _, err := c.ImportSkinnedB3D("Keen3f/KeenWalk.b3d", "shared/mesh/character/keen_skinned", "shared/skeleton/character/keen", "keen", []ClipSpec{
 		{Name: "walk", File: "Keen3f/KeenWalk.b3d", Loop: true},
 	}, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.RetargetClip("clip_keen_dead_die", "skel_keen_dead", "skel_keen", "clip_keen_die", "die", map[string]string{
+	if err := c.RetargetClip("shared/clip/character/keen_dead_die", "shared/skeleton/character/keen_dead", "shared/skeleton/character/keen", "shared/clip/character/keen_die", "die", map[string]string{
 		"joint1": "PelvisC",
 		"joint2": "AnkleR",
 		"joint3": "FootR",
@@ -275,11 +278,11 @@ func TestImportKeenDie(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.AddDeathSquash("clip_keen_die", "skel_keen", 0.30, 0.15, 1.2); err != nil {
+	if err := c.AddDeathSquash("shared/clip/character/keen_die", "shared/skeleton/character/keen", 0.30, 0.15, 1.2); err != nil {
 		t.Fatal(err)
 	}
-	target := c.Pack().Skeletons["skel_keen"]
-	retargeted := c.Pack().Clips["clip_keen_die"]
+	target := c.Pack().Skeletons["shared/skeleton/character/keen"]
+	retargeted := c.Pack().Clips["shared/clip/character/keen_die"]
 	if len(retargeted.Tracks) == 0 {
 		t.Fatal("retargeted death clip has no tracks")
 	}
@@ -341,7 +344,7 @@ func TestImportSkinnedKeen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := c.ImportSkinnedB3D("Keen3f/KeenWalk.b3d", "player_keen_skinned", "skel_keen", "keen", []ClipSpec{
+	id, err := c.ImportSkinnedB3D("Keen3f/KeenWalk.b3d", "shared/mesh/character/keen_skinned", "shared/skeleton/character/keen", "keen", []ClipSpec{
 		{Name: "walk", File: "Keen3f/KeenWalk.b3d", Loop: true},
 		{Name: "shoot", File: "Keen3f/KeenShoot.b3d", Loop: false},
 		{Name: "jump", File: "Keen3f/KeenJump.b3d", Loop: false},
@@ -350,10 +353,10 @@ func TestImportSkinnedKeen(t *testing.T) {
 		t.Fatal(err)
 	}
 	mesh := c.Pack().Meshes[id]
-	if mesh.Skeleton != "skel_keen" {
+	if mesh.Skeleton != "shared/skeleton/character/keen" {
 		t.Fatalf("skeleton: %q", mesh.Skeleton)
 	}
-	skel := c.Pack().Skeletons["skel_keen"]
+	skel := c.Pack().Skeletons["shared/skeleton/character/keen"]
 	if len(skel.Bones) < 20 {
 		t.Fatalf("bones: %d", len(skel.Bones))
 	}

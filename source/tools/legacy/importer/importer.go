@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -47,6 +48,9 @@ type Converter struct {
 	report      Report
 	textureIDs  map[string]assets.TextureID
 	materialIDs map[string]assets.MaterialID
+	style       string
+	category    string
+	group       string
 }
 
 func New(root string) (*Converter, error) {
@@ -60,7 +64,22 @@ func New(root string) (*Converter, error) {
 		pack:        assets.NewPack(),
 		textureIDs:  make(map[string]assets.TextureID),
 		materialIDs: make(map[string]assets.MaterialID),
+		style:       "shared",
+		category:    "debug",
+		group:       "core",
 	}, nil
+}
+
+// SetAssetNamespace controls the style/category/group prefix used for all
+// generated material, texture, and clip IDs.
+func (c *Converter) SetAssetNamespace(style, category, group string) {
+	c.style = style
+	c.category = category
+	c.group = group
+}
+
+func (c *Converter) assetID(kind, name string) string {
+	return c.style + "/" + kind + "/" + c.category + "/" + name
 }
 
 func (c *Converter) Root() string {
@@ -125,17 +144,85 @@ func (c *Converter) ImportCollisionCopy(meshID, collisionID string) (assets.Mesh
 	return copyMesh.ID, nil
 }
 
+// SnapMeshToGrid rounds every used mesh vertex onto the global level grid,
+// drops triangles that collapse to zero area, and compacts the remaining
+// vertex/index data. Static levels go through this so all levels share one
+// fixed grid dimension.
+func (c *Converter) SnapMeshToGrid(meshID assets.MeshID, grid float32) (removed int, err error) {
+	mesh, ok := c.pack.Meshes[meshID]
+	if !ok {
+		return 0, fmt.Errorf("mesh %q not found", meshID)
+	}
+	if grid <= 0 {
+		return 0, fmt.Errorf("invalid grid size %v", grid)
+	}
+	snap := func(v float32) float32 {
+		return float32(math.Round(float64(v/grid))) * grid
+	}
+	snapped := make([]maths.Vec3, len(mesh.Vertices))
+	for i, v := range mesh.Vertices {
+		snapped[i] = maths.V3(snap(v.Position.X), snap(v.Position.Y), snap(v.Position.Z))
+	}
+	remap := make([]int32, len(mesh.Vertices))
+	for i := range remap {
+		remap[i] = -1
+	}
+	var newVerts []assets.Vertex
+	var newIndices []uint32
+	var newSubs []assets.Submesh
+	for _, sub := range mesh.Submeshes {
+		newStart := uint32(len(newIndices))
+		for i := uint32(0); i+2 < sub.IndexCount; i += 3 {
+			base := sub.IndexStart + i
+			if int(base)+2 >= len(mesh.Indices) {
+				break
+			}
+			a, b, cc := mesh.Indices[base], mesh.Indices[base+1], mesh.Indices[base+2]
+			pa, pb, pc := snapped[a], snapped[b], snapped[cc]
+			cross := pb.Sub(pa).Cross(pc.Sub(pa))
+			if cross.LengthSquared() < 1e-8 {
+				removed++
+				continue
+			}
+			for _, oldIdx := range []uint32{a, b, cc} {
+				if remap[oldIdx] < 0 {
+					v := mesh.Vertices[oldIdx]
+					v.Position = snapped[oldIdx]
+					remap[oldIdx] = int32(len(newVerts))
+					newVerts = append(newVerts, v)
+				}
+				newIndices = append(newIndices, uint32(remap[oldIdx]))
+			}
+		}
+		if uint32(len(newIndices)) > newStart {
+			newSubs = append(newSubs, assets.Submesh{
+				Material: sub.Material, IndexStart: newStart, IndexCount: uint32(len(newIndices)) - newStart,
+			})
+		}
+	}
+	mesh.Vertices = newVerts
+	mesh.Indices = newIndices
+	mesh.Submeshes = newSubs
+	mesh.Bounds = meshBounds(newVerts)
+	c.pack.Meshes[meshID] = mesh
+	if err := c.pack.Validate(); err != nil {
+		return removed, fmt.Errorf("invalid snapped mesh %s: %w", meshID, err)
+	}
+	return removed, nil
+}
+
 func (c *Converter) WriteLevelSeed(levelID levels.LevelID, name, meshID, collisionID, outPath string, center maths.Vec3, force bool) error {
 	if !force {
 		if _, err := os.Stat(outPath); err == nil {
 			return nil
 		}
 	}
-	spawn := center.Add(maths.V3(0, 2, 0))
+	spawn := levels.GridSnapVec(center.Add(maths.V3(0, 2, 0)))
 	lvl := levels.Level{
 		FormatVersion: levels.FormatVersion,
 		ID:            levelID,
 		Name:          name,
+		Style:         "legacy64",
 		Metadata: levels.Metadata{
 			Author: "legacy-import",
 			Notes:  "Generated seed. Entity placement still requires manual review.",
@@ -148,7 +235,7 @@ func (c *Converter) WriteLevelSeed(levelID levels.LevelID, name, meshID, collisi
 				Intensity: 1,
 			},
 		},
-		Rules: &levels.Rules{PogoAllowed: true},
+		Rules: &levels.Rules{PogoAllowed: true, Runtime: levels.RuntimeLegacy},
 		Geometry: []levels.GeometryInstance{{
 			ID:        "static",
 			Mesh:      meshID,
@@ -197,7 +284,7 @@ func (c *Converter) importBrushes(f *b3d.File, legacyRel, prefix string) (map[in
 	out := make(map[int32]assets.MaterialID)
 	for i, brush := range f.Brushes {
 		key := fmt.Sprintf("%s#%d", legacyRel, i)
-		id := assets.MaterialID("mat_" + slug(prefix) + "_" + slug(brush.Name) + "_" + fmt.Sprint(i))
+		id := assets.MaterialID(c.assetID("material", slug(prefix)+"_"+slug(brush.Name)+"_"+fmt.Sprint(i)))
 		if existing, ok := c.materialIDs[key]; ok {
 			out[int32(i)] = existing
 			continue
@@ -248,9 +335,9 @@ func (c *Converter) importBrushes(f *b3d.File, legacyRel, prefix string) (map[in
 func (c *Converter) importTexture(name string) (assets.TextureID, error) {
 	res, err := c.index.Resolve(name)
 	if err != nil {
-		id := assets.TextureID("tex_missing")
+		id := assets.TextureID(c.assetID("texture", "missing"))
 		if _, ok := c.pack.Textures[id]; !ok {
-			c.pack.Textures[id] = missingTexture()
+			c.pack.Textures[id] = missingTexture(id)
 		}
 		c.report.Textures = append(c.report.Textures, TextureReport{Requested: name, Status: "missing"})
 		return id, nil
@@ -262,7 +349,7 @@ func (c *Converter) importTexture(name string) (assets.TextureID, error) {
 	if err != nil {
 		return "", fmt.Errorf("texture %q: %w", res.Relative, err)
 	}
-	id := assets.TextureID("tex_" + slug(res.Relative) + "_" + hashSuffix(res.Relative))
+	id := assets.TextureID(c.assetID("texture", slug(res.Relative)+"_"+hashSuffix(res.Relative)))
 	c.pack.Textures[id] = assets.Texture{
 		ID: id, Name: res.Relative, Width: w, Height: h,
 		Format: assets.TextureFormatPNG, Data: data,
@@ -348,7 +435,7 @@ func meshBounds(vertices []assets.Vertex) maths.AABB {
 	return b
 }
 
-func missingTexture() assets.Texture {
+func missingTexture(id assets.TextureID) assets.Texture {
 	const size = 4
 	data := make([]byte, size*size*4)
 	for y := 0; y < size; y++ {
@@ -363,7 +450,7 @@ func missingTexture() assets.Texture {
 		}
 	}
 	return assets.Texture{
-		ID: "tex_missing", Name: "missing", Width: size, Height: size,
+		ID: id, Name: "missing", Width: size, Height: size,
 		Format: assets.TextureFormatRGBA8, Data: data,
 	}
 }
@@ -516,7 +603,7 @@ func (c *Converter) ImportStatic3DS(legacyRel, meshID, materialPrefix string, fl
 			if !ok {
 				// Create a default material when the object has no material list.
 				if len(matIDs) == 0 {
-					def := assets.Material{ID: "mat_default", Name: "default", BaseColor: [4]float32{1, 1, 1, 1}, Shininess: 16}
+					def := assets.Material{ID: assets.MaterialID(c.assetID("material", "default")), Name: "default", BaseColor: [4]float32{1, 1, 1, 1}, Shininess: 16}
 					c.pack.Materials[def.ID] = def
 					matIDs[""] = def.ID
 					matID = def.ID
@@ -789,7 +876,7 @@ func (c *Converter) ImportSkinnedB3D(baseRel, meshID, skeletonID, prefix string,
 			}
 		}
 		clip := animations.Clip{
-			ID:       animations.ClipID("clip_" + slug(prefix) + "_" + slug(spec.Name)),
+			ID:       animations.ClipID(c.assetID("clip", slug(prefix)+"_"+slug(spec.Name))),
 			Name:     spec.Name,
 			Duration: float32(frames) / fps,
 			Loop:     spec.Loop,

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 
 	"gokeen/assets"
 	"gokeen/levels"
@@ -15,161 +16,115 @@ import (
 	"gokeen/tools/legacy/importer"
 )
 
-type levelJob struct {
-	id        levels.LevelID
-	name      string
-	source    string
-	meshID    string
-	collision string
+type modelJob struct {
+	meshID   string
+	category string
+	group    string
+	dir      string
+	baseName string
+}
+
+var styleDirs = map[string]string{
+	"shared": "common",
+	"arena":  "arena",
 }
 
 func main() {
-	game := flag.String("game", "../old_game", "legacy game asset root")
-	packPath := flag.String("pack", "assets/pack/gokeen.gkp", "output asset pack")
+	packPath := flag.String("pack", "assets/pack/gokeen.gkp", "asset pack path")
 	levelDir := flag.String("levels", "levels/data", "output directory for level JSON")
-	sourceDir := flag.String("sources", "assets/sources/meshes", "output directory for editable glTF meshes")
-	reportPath := flag.String("report", "build/asset-report.json", "conversion report path")
+	sourceDir := flag.String("sources", "assets", "source asset root directory")
+	reportPath := flag.String("report", "build/asset-report.json", "asset report path")
 	backportPath := flag.String("backport", "levels/backport.json", "backport manifest path")
 	force := flag.Bool("force", false, "overwrite existing level JSON")
 	flag.Parse()
 
-	if err := run(*game, *packPath, *levelDir, *sourceDir, *reportPath, *backportPath, *force); err != nil {
+	if err := run(*packPath, *levelDir, *sourceDir, *reportPath, *backportPath, *force); err != nil {
 		fmt.Fprintln(os.Stderr, "asset conversion failed:", err)
 		os.Exit(1)
 	}
 }
 
-func run(game, packPath, levelDir, sourceDir, reportPath, backportPath string, force bool) error {
-	conv, err := importer.New(game)
+func run(packPath, levelDir, sourcesRoot, reportPath, backportPath string, force bool) error {
+	_ = backportPath
+	packData, err := os.ReadFile(packPath)
 	if err != nil {
-		return err
+		return fmt.Errorf("read existing asset pack: %w", err)
 	}
-	jobs := []levelJob{
-		{id: "map", name: "Map", source: "Map/map2b.b3d", meshID: "map_visual", collision: "map_collision"},
-		{id: "level1", name: "Level 1", source: "Levels/Level1/Level1.b3d", meshID: "level1_visual", collision: "level1_collision"},
-		{id: "level2", name: "Level 2", source: "Levels/Level2/Level2ba.b3d", meshID: "level2_visual", collision: "level2_collision"},
-		{id: "level5", name: "Level 5", source: "Levels/Level5/Level5a_gls.b3d", meshID: "level5_visual", collision: "level5_collision"},
+	pack, err := assets.ReadPack(packData)
+	if err != nil {
+		return fmt.Errorf("parse existing asset pack: %w", err)
 	}
-	modelJobs := []struct {
-		legacy string
-		meshID string
-		prefix string
-	}{
-		{legacy: "Keen3f/Keen3f.3ds", meshID: "player_keen", prefix: "keen"},
-		{legacy: "NPC/Yorp1h/YorpStand.3ds", meshID: "yorp", prefix: "yorp"},
-		{legacy: "Items/Pogo.3ds", meshID: "item_pogo", prefix: "item_pogo"},
-		{legacy: "Items/Gun4.3ds", meshID: "item_gun", prefix: "item_gun"},
-		{legacy: "Items/Key.3ds", meshID: "item_key", prefix: "item_key"},
-		{legacy: "Items/Pizza.3ds", meshID: "item_pizza", prefix: "item_pizza"},
-		{legacy: "Items/Soda/Soda.3ds", meshID: "item_soda", prefix: "item_soda"},
-		{legacy: "Items/Sign/ExitSign.3ds", meshID: "exit_sign", prefix: "exit_sign"},
-	}
-	for _, job := range jobs {
-		fmt.Printf("importing %s (%s)\n", job.id, job.source)
-		meshID, err := conv.ImportStaticB3D(job.source, job.meshID, string(job.id), true)
-		if err != nil {
-			return err
-		}
-		if _, err := conv.ImportCollisionCopy(string(meshID), job.collision); err != nil {
-			return err
-		}
-		if _, err := gltf.ExportMesh(sourceDir, conv.Pack(), meshID); err != nil {
-			return fmt.Errorf("export glTF for %s: %w", job.id, err)
-		}
-		mesh := conv.Pack().Meshes[meshID]
-		jsonPath := filepath.Join(levelDir, string(job.id)+".json")
-		if err := conv.WriteLevelSeed(job.id, job.name, string(meshID), job.collision, jsonPath, mesh.Bounds.Center(), force); err != nil {
-			return fmt.Errorf("write level seed %s: %w", job.id, err)
-		}
-	}
-	conv.AddProceduralAssets()
-	if err := arena.AddToPack(conv.Pack()); err != nil {
+	if err := arena.AddToPack(pack); err != nil {
 		return fmt.Errorf("build arena assets: %w", err)
 	}
-	if err := sfx.AddToPack(conv.Pack()); err != nil {
+	if err := sfx.AddToPack(pack); err != nil {
 		return fmt.Errorf("build sound effects: %w", err)
 	}
-	for _, job := range modelJobs {
-		fmt.Printf("importing model %s (%s)\n", job.meshID, job.legacy)
-		meshID, err := conv.ImportStatic3DS(job.legacy, job.meshID, job.prefix, true)
-		if err != nil {
-			return err
-		}
-		if _, err := gltf.ExportMesh(sourceDir, conv.Pack(), meshID); err != nil {
-			return fmt.Errorf("export glTF for %s: %w", job.meshID, err)
-		}
-	}
-	fmt.Println("importing skinned model garg")
-	if _, err := conv.ImportSkinnedB3D("NPC/Garg2/GargWalk1.b3d", "garg", "skel_garg", "garg", []importer.ClipSpec{
-		{Name: "think", File: "NPC/Garg2/GargThink.b3d", Loop: true},
-		{Name: "walk", File: "NPC/Garg2/GargWalk1.b3d", Loop: true},
-		{Name: "run", File: "NPC/Garg2/GargWalk2.b3d", Loop: true},
-		{Name: "die", File: "NPC/Garg2/GargDie.b3d", Loop: false},
-		{Name: "dead", File: "NPC/Garg2/GargDead/GargDead.b3d", Loop: true},
-	}, true); err != nil {
+	if err := loadStyles(sourcesRoot, pack); err != nil {
 		return err
 	}
-	fmt.Println("importing skinned model yorp")
-	if _, err := conv.ImportSkinnedB3D("NPC/Yorp1h/YorpWalk.b3d", "yorp_skinned", "skel_yorp", "yorp", []importer.ClipSpec{
-		{Name: "walk", File: "NPC/Yorp1h/YorpWalk.b3d", Loop: true},
-		{Name: "think", File: "NPC/Yorp1h/YorpThink.b3d", Loop: true},
-		{Name: "think2", File: "NPC/Yorp1h/YorpThink2.b3d", Loop: true},
-		{Name: "conk", File: "NPC/Yorp1h/YorpConk.b3d", Loop: false},
-		{Name: "die", File: "NPC/Yorp1h/YorpDie.b3d", Loop: false},
-	}, true); err != nil {
+	if err := pack.Validate(); err != nil {
 		return err
 	}
-	fmt.Println("importing skinned model player_keen_skinned")
-	if _, err := conv.ImportSkinnedB3D("Keen3f/KeenWalk.b3d", "player_keen_skinned", "skel_keen", "keen", []importer.ClipSpec{
-		{Name: "walk", File: "Keen3f/KeenWalk.b3d", Loop: true},
-		{Name: "shoot", File: "Keen3f/KeenShoot.b3d", Loop: false},
-		{Name: "jump", File: "Keen3f/KeenJump.b3d", Loop: false},
-	}, true); err != nil {
-		return err
-	}
-	fmt.Println("importing skinned pogo model player_keen_pogo")
-	if _, err := conv.ImportKeenPogo("Keen3f/KeenPogo.3ds", "player_keen_pogo", "skel_keen"); err != nil {
-		return err
-	}
-	if err := conv.AddBindPoseClip("clip_keen_pogo", "pogo", 0, true); err != nil {
-		return err
-	}
-	fmt.Println("importing skinned death model player_keen_dead")
-	if _, err := conv.ImportSkinnedB3D("Keen3f/KeenDie.b3d", "player_keen_dead", "skel_keen_dead", "keen_dead", []importer.ClipSpec{
-		{Name: "die", File: "Keen3f/KeenDie.b3d", Loop: false},
-	}, true); err != nil {
-		return err
-	}
-	if err := conv.RetargetClip("clip_keen_dead_die", "skel_keen_dead", "skel_keen", "clip_keen_die", "die", map[string]string{
-		"joint1": "PelvisC",
-		"joint2": "AnkleR",
-		"joint3": "FootR",
-		"joint4": "AnkleL",
-		"joint5": "FootL",
-	}); err != nil {
-		return err
-	}
-	if err := conv.AddDeathSquash("clip_keen_die", "skel_keen", 0.30, 0.15, 1.2); err != nil {
-		return err
-	}
-	if err := conv.Pack().Validate(); err != nil {
-		return err
-	}
-	store, err := assets.NewStore(conv.Pack())
+	store, err := assets.NewStore(pack)
 	if err != nil {
 		return fmt.Errorf("validate generated pack: %w", err)
 	}
-	if _, err := gltf.ExportMesh(sourceDir, conv.Pack(), arena.VisualMesh); err != nil {
-		return fmt.Errorf("export glTF for arena: %w", err)
+
+	modelJobs := []modelJob{
+		{meshID: "shared/mesh/character/keen", category: "character", group: "keen", dir: "characters/keen", baseName: "keen"},
+		{meshID: "shared/mesh/enemy/yorp", category: "enemy", group: "yorp", dir: "enemies/yorp", baseName: "yorp"},
+		{meshID: "shared/mesh/enemy/garg", category: "enemy", group: "garg", dir: "enemies/garg", baseName: "garg"},
+		{meshID: "shared/mesh/item/pogo", category: "item", group: "pogo", dir: "items/pogo", baseName: "pogo"},
+		{meshID: "shared/mesh/item/gun", category: "item", group: "gun", dir: "items/gun", baseName: "gun"},
+		{meshID: "shared/mesh/item/key", category: "item", group: "key", dir: "items/key", baseName: "key"},
+		{meshID: "shared/mesh/item/pizza", category: "item", group: "pizza", dir: "items/pizza", baseName: "pizza"},
+		{meshID: "shared/mesh/item/soda", category: "item", group: "soda", dir: "items/soda", baseName: "soda"},
+		{meshID: "shared/mesh/prop/exit_sign", category: "prop", group: "exit_sign", dir: "props/exit_sign", baseName: "exit_sign"},
+	}
+
+	manifests := make(map[string][]assets.SourceAsset)
+	addSource := func(style string, entry assets.SourceAsset) {
+		entry.Style = style
+		manifests[style] = append(manifests[style], entry)
+	}
+
+	// Export model sources into their category/group directories.
+	for _, job := range modelJobs {
+		root := filepath.Join(sourcesRoot, styleDirs["shared"])
+		outDir := filepath.Join(root, filepath.FromSlash(job.dir))
+		if _, err := gltf.ExportMeshAt(pack, assets.MeshID(job.meshID), outDir, job.baseName); err != nil {
+			return fmt.Errorf("export glTF for %s: %w", job.meshID, err)
+		}
+		addSource("shared", assets.SourceAsset{
+			ID: job.meshID, Kind: "mesh", Category: job.category, Group: job.group,
+			Path: job.dir + "/" + job.baseName + ".gltf", MeshID: job.meshID,
+		})
+	}
+	// Export split arena block/prop sources.
+	arenaRoot := filepath.Join(sourcesRoot, styleDirs["arena"])
+	for _, asset := range arena.VisualAssets() {
+		outDir := filepath.Join(arenaRoot, asset.Dir, asset.Name)
+		if _, err := gltf.ExportMeshAt(pack, asset.MeshID, outDir, asset.Name); err != nil {
+			return fmt.Errorf("export glTF for arena asset %s: %w", asset.Name, err)
+		}
+		addSource("arena", assets.SourceAsset{
+			ID: string(asset.MeshID), Kind: "mesh", Category: asset.Category, Group: asset.Name,
+			Path: asset.Dir + "/" + asset.Name + "/" + asset.Name + ".gltf", MeshID: string(asset.MeshID),
+		})
 	}
 	if err := arena.WriteLevel(filepath.Join(levelDir, string(arena.LevelID)+".json"), levels.StoreResolver{Store: store}); err != nil {
 		return fmt.Errorf("write arena level: %w", err)
 	}
-	audioSources, err := sfx.WriteSources(filepath.Join(filepath.Dir(sourceDir), "audio"))
+	// Audio sources live under common alongside their matching asset groups.
+	audioSources, err := sfx.WriteSources(filepath.Join(sourcesRoot, styleDirs["shared"]))
 	if err != nil {
 		return fmt.Errorf("write audio sources: %w", err)
 	}
-	packData, err := assets.WritePack(conv.Pack())
+	for _, src := range audioSources {
+		addSource(src.Style, src)
+	}
+	packData, err = assets.WritePack(pack)
 	if err != nil {
 		return err
 	}
@@ -179,96 +134,110 @@ func run(game, packPath, levelDir, sourceDir, reportPath, backportPath string, f
 	if err := os.WriteFile(packPath, packData, 0o644); err != nil {
 		return err
 	}
-	report := conv.Report()
-	if err := writeReport(reportPath, report); err != nil {
+	if err := writeReport(reportPath, pack, manifests, sourcesRoot); err != nil {
 		return err
 	}
-	if err := writeSourceManifest(filepath.Join(filepath.Dir(sourceDir), "manifest.json"), jobs, modelJobs, audioSources); err != nil {
+	if err := writeStyleManifests(sourcesRoot, pack, manifests); err != nil {
 		return err
 	}
-	if err := updateBackport(backportPath, jobs); err != nil {
-		return err
-	}
-	fmt.Printf("wrote %s (%d bytes), %d meshes, %d materials, %d textures\n",
-		packPath, len(packData), len(conv.Pack().Meshes), len(conv.Pack().Materials), len(conv.Pack().Textures))
+	fmt.Printf("wrote %s (%d bytes), %d meshes, %d materials, %d textures, %d styles\n",
+		packPath, len(packData), len(pack.Meshes), len(pack.Materials), len(pack.Textures), len(pack.Styles))
 	return nil
 }
 
-func writeReport(path string, report importer.Report) error {
+func loadStyles(sourcesRoot string, pack *assets.Pack) error {
+	found := 0
+	for styleID, dir := range styleDirs {
+		stylePath := filepath.Join(sourcesRoot, dir, "style.json")
+		style, err := assets.LoadStyleFile(stylePath)
+		if err != nil {
+			return err
+		}
+		if string(style.ID) != styleID {
+			return fmt.Errorf("style directory %q declares id %q", dir, style.ID)
+		}
+		pack.Styles[style.ID] = *style
+		found++
+	}
+	if found == 0 {
+		return fmt.Errorf("no styles found in %s", sourcesRoot)
+	}
+	return nil
+}
+
+func writeStyleManifests(sourcesRoot string, pack *assets.Pack, manifests map[string][]assets.SourceAsset) error {
+	styleIDs := make([]string, 0, len(pack.Styles))
+	for id := range pack.Styles {
+		styleIDs = append(styleIDs, string(id))
+	}
+	sort.Strings(styleIDs)
+	for _, style := range styleIDs {
+		assetsList := manifests[style]
+		if assetsList == nil {
+			assetsList = []assets.SourceAsset{}
+		}
+		sort.Slice(assetsList, func(i, j int) bool { return assetsList[i].ID < assetsList[j].ID })
+		manifest := assets.SourceManifest{
+			FormatVersion: assets.SourceManifestVersion,
+			Style:         style,
+			Assets:        assetsList,
+		}
+		data, err := manifest.Marshal()
+		if err != nil {
+			return err
+		}
+		dirName, ok := styleDirs[style]
+		if !ok {
+			return fmt.Errorf("style %q has no source directory mapping", style)
+		}
+		dir := filepath.Join(sourcesRoot, dirName)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dir, "assets.json"), data, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeReport(path string, pack *assets.Pack, manifests map[string][]assets.SourceAsset, sourcesRoot string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
+	report := importer.Report{}
+	styleIDs := make([]string, 0, len(manifests))
+	for id := range manifests {
+		styleIDs = append(styleIDs, id)
+	}
+	sort.Strings(styleIDs)
+	for _, style := range styleIDs {
+		items := append([]assets.SourceAsset(nil), manifests[style]...)
+		sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
+		for _, src := range items {
+			if src.Kind != "mesh" {
+				continue
+			}
+			mesh, ok := pack.Meshes[assets.MeshID(src.MeshID)]
+			if !ok {
+				continue
+			}
+			dirName := styleDirs[style]
+			report.Assets = append(report.Assets, importer.AssetReport{
+				ID:        src.ID,
+				Source:    filepath.ToSlash(filepath.Join(dirName, filepath.FromSlash(src.Path))),
+				Meshes:    1,
+				Vertices:  len(mesh.Vertices),
+				Triangles: len(mesh.Indices) / 3,
+				Materials: len(mesh.Submeshes),
+			})
+		}
+	}
+	_ = sourcesRoot
 	data, err := json.MarshalIndent(report, "", "  ")
 	if err != nil {
 		return err
 	}
 	data = append(data, '\n')
 	return os.WriteFile(path, data, 0o644)
-}
-
-func writeSourceManifest(path string, jobs []levelJob, models []struct {
-	legacy string
-	meshID string
-	prefix string
-}, extra []assets.SourceAsset) error {
-	manifest := assets.SourceManifest{FormatVersion: assets.SourceManifestVersion}
-	manifest.Assets = append(manifest.Assets, extra...)
-	manifest.Assets = append(manifest.Assets, assets.SourceAsset{
-		ID:     string(arena.VisualMesh),
-		Kind:   "mesh",
-		Path:   "meshes/" + string(arena.VisualMesh) + ".gltf",
-		MeshID: string(arena.VisualMesh),
-	})
-	for _, job := range jobs {
-		manifest.Assets = append(manifest.Assets, assets.SourceAsset{
-			ID:           job.meshID,
-			Kind:         "mesh",
-			Path:         "meshes/" + job.meshID + ".gltf",
-			LegacySource: job.source,
-			MeshID:       job.meshID,
-		})
-	}
-	for _, job := range models {
-		manifest.Assets = append(manifest.Assets, assets.SourceAsset{
-			ID:           job.meshID,
-			Kind:         "model",
-			Path:         "meshes/" + job.meshID + ".gltf",
-			LegacySource: job.legacy,
-			MeshID:       job.meshID,
-		})
-	}
-	data, err := manifest.Marshal()
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, data, 0o644)
-}
-
-func updateBackport(path string, jobs []levelJob) error {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	}
-	manifest, err := levels.LoadBackport(data)
-	if err != nil {
-		return err
-	}
-	imported := make(map[levels.LevelID]bool)
-	for _, job := range jobs {
-		imported[job.id] = true
-	}
-	for i := range manifest.Levels {
-		if imported[manifest.Levels[i].ID] && manifest.Levels[i].Status == levels.BackportPending {
-			manifest.Levels[i].Status = levels.BackportImported
-		}
-	}
-	out, err := json.MarshalIndent(manifest, "", "  ")
-	if err != nil {
-		return err
-	}
-	out = append(out, '\n')
-	return os.WriteFile(path, out, 0o644)
 }

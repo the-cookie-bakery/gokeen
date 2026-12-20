@@ -76,25 +76,58 @@ func (g *gameRuntime) playArenaHost(id levels.LevelID, hostNet *netplay.Host, pl
 	return g.playArenaSession(id, players, hostNet)
 }
 
+// playArenaSession runs a first-person session level and follows door
+// transitions to subsequent levels until the player leaves or a campaign ends.
 func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.PlayerConfig, hostNet *netplay.Host) (next string, quit bool, err error) {
-	level, err := levels.LoadEmbedded(id, levels.StoreResolver{Store: g.store}, nil)
-	if err != nil {
-		return "", false, fmt.Errorf("load embedded level: %w", err)
+	current := id
+	entrySpawn := ""
+	for {
+		level, _, lerr := g.library.Load(current)
+		if lerr != nil {
+			return "", false, fmt.Errorf("load level %q: %w", current, lerr)
+		}
+		next, quit, err = g.playArenaLevel(level, players, hostNet, entrySpawn)
+		if err != nil || quit {
+			return next, quit, err
+		}
+		if next == "" || next == menuSentinel {
+			return next, false, nil
+		}
+		entrySpawn = g.pendingSpawn
+		g.pendingSpawn = ""
+		current = levels.LevelID(next)
 	}
+}
+
+func (g *gameRuntime) playArenaLevel(level *levels.Level, players []session.PlayerConfig, hostNet *netplay.Host, entrySpawn string) (next string, quit bool, err error) {
 	world, err := session.WorldFromLevel(g.store, level)
 	if err != nil {
 		return "", false, fmt.Errorf("build arena collision: %w", err)
 	}
 	cfg := session.Config{
-		Players:   players,
-		YorpCount: g.cfg.yorpCount,
-		GargCount: g.cfg.gargCount,
+		Players:    players,
+		YorpCount:  g.cfg.yorpCount,
+		GargCount:  g.cfg.gargCount,
+		EntrySpawn: entrySpawn,
 	}
 	if hostNet != nil {
 		settings := hostNet.Lobby().Settings
 		cfg.YorpCount = settings.YorpCount
 		cfg.GargCount = settings.GargCount
 		cfg.ScoreLimit = settings.ScoreLimit
+	} else if level.ID != "arena" {
+		// Authored levels control alien populations through their spawn
+		// markers: each yorp_spawn/garg_spawn marker adds one alien.
+		cfg.YorpCount = 0
+		cfg.GargCount = 0
+		for _, e := range level.Entities {
+			switch e.Type {
+			case "yorp_spawn":
+				cfg.YorpCount++
+			case "garg_spawn":
+				cfg.GargCount++
+			}
+		}
 	}
 	sim, err := session.NewFromLevel(level, world, cfg)
 	if err != nil {
@@ -109,18 +142,18 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 	g.mouse = make(map[int]bool)
 
 	visuals := make([]*arenaVisual, 0, len(sim.Actors()))
-	yorpMesh, _ := g.store.Mesh("yorp_skinned")
+	yorpMesh, _ := g.store.Mesh("shared/mesh/enemy/yorp_skinned")
 	yorpScale := float32(2.0) / (yorpMesh.Bounds.Max.Y - yorpMesh.Bounds.Min.Y)
 	yorpOffsetY := -yorpMesh.Bounds.Min.Y * yorpScale
-	gargMesh, _ := g.store.Mesh("garg")
+	gargMesh, _ := g.store.Mesh("shared/mesh/enemy/garg")
 	gargScale := float32(2.9) / (gargMesh.Bounds.Max.Y - gargMesh.Bounds.Min.Y)
 	gargOffsetY := -gargMesh.Bounds.Min.Y * gargScale
-	keenMesh, _ := g.store.Mesh("player_keen_skinned")
+	keenMesh, _ := g.store.Mesh("shared/mesh/character/keen_skinned")
 	keenScale := playerModelScale
 	keenOffsetY := -keenMesh.Bounds.Min.Y * keenScale
 	keenClips := map[string]animations.ClipID{
-		"walk": "clip_keen_walk", "shoot": "clip_keen_shoot",
-		"jump": "clip_keen_jump", "die": "clip_keen_die",
+		"walk": "shared/clip/character/keen_walk", "shoot": "shared/clip/character/keen_shoot",
+		"jump": "shared/clip/character/keen_jump", "die": "shared/clip/character/keen_die",
 	}
 	for _, a := range sim.Actors() {
 		v := &arenaVisual{actor: a}
@@ -130,24 +163,24 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 				// The local first-person Keen is never drawn as a world model.
 				break
 			}
-			inst, err := g.renderer.AddSkinnedInstance(g.store, "player_keen_skinned", keenClips)
+			inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/character/keen_skinned", keenClips)
 			if err != nil {
 				return "", false, fmt.Errorf("add keen visual: %w", err)
 			}
 			inst.SetClip("walk")
 			inst.SetPaused(true)
 			v.keen = inst
-			attachArenaRig(g.store, v, "player_keen_skinned", keenRigSpec(keenScale), "")
-			gunInst, err := g.renderer.AddMeshInstance(g.store, "item_gun")
+			attachArenaRig(g.store, v, "shared/mesh/character/keen_skinned", keenRigSpec(keenScale), "")
+			gunInst, err := g.renderer.AddMeshInstance(g.store, "shared/mesh/item/gun")
 			if err != nil {
 				return "", false, fmt.Errorf("add keen gun visual: %w", err)
 			}
 			gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
 			v.gun = gunInst
 		case session.KindYorp:
-			inst, err := g.renderer.AddSkinnedInstance(g.store, "yorp_skinned", map[string]animations.ClipID{
-				"walk": "clip_yorp_walk", "think": "clip_yorp_think",
-				"think2": "clip_yorp_think2", "conk": "clip_yorp_conk", "die": "clip_yorp_die",
+			inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/enemy/yorp_skinned", map[string]animations.ClipID{
+				"walk": "shared/clip/enemy/yorp_walk", "think": "shared/clip/enemy/yorp_think",
+				"think2": "shared/clip/enemy/yorp_think2", "conk": "shared/clip/enemy/yorp_conk", "die": "shared/clip/enemy/yorp_die",
 			})
 			if err != nil {
 				return "", false, fmt.Errorf("add yorp visual: %w", err)
@@ -156,14 +189,14 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			inst.SetPaused(true)
 			v.yorp = inst
 			v.dieDuration = alienDeathDuration(g.store, session.KindYorp)
-			attachArenaRig(g.store, v, "yorp_skinned", yorpRigSpec(yorpScale), "clip_yorp_think")
+			attachArenaRig(g.store, v, "shared/mesh/enemy/yorp_skinned", yorpRigSpec(yorpScale), "shared/clip/enemy/yorp_think")
 		case session.KindGarg:
-			inst, err := g.renderer.AddSkinnedInstance(g.store, "garg", map[string]animations.ClipID{
-				"think": "clip_garg_think",
-				"walk":  "clip_garg_walk",
-				"run":   "clip_garg_run",
-				"die":   "clip_garg_die",
-				"dead":  "clip_garg_dead",
+			inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/enemy/garg", map[string]animations.ClipID{
+				"think": "shared/clip/enemy/garg_think",
+				"walk":  "shared/clip/enemy/garg_walk",
+				"run":   "shared/clip/enemy/garg_run",
+				"die":   "shared/clip/enemy/garg_die",
+				"dead":  "shared/clip/enemy/garg_dead",
 			})
 			if err != nil {
 				return "", false, fmt.Errorf("add garg visual: %w", err)
@@ -171,21 +204,21 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			inst.SetClip("think")
 			v.garg = inst
 			v.dieDuration = alienDeathDuration(g.store, session.KindGarg)
-			attachArenaRig(g.store, v, "garg", gargRigSpec(gargScale), "clip_garg_think")
+			attachArenaRig(g.store, v, "shared/mesh/enemy/garg", gargRigSpec(gargScale), "shared/clip/enemy/garg_think")
 		}
 		visuals = append(visuals, v)
 	}
 
 	// First-person viewmodel and a small tracer pool. The crosshair and HUD are
 	// drawn by the 2D UI pipeline.
-	gunInst, err := g.renderer.AddMeshInstance(g.store, "item_gun")
+	gunInst, err := g.renderer.AddMeshInstance(g.store, "shared/mesh/item/gun")
 	if err != nil {
 		return "", false, fmt.Errorf("add viewmodel: %w", err)
 	}
 	gunInst.SetOverlay(true)
 	tracers := make([]tracerEffect, 24)
 	for i := range tracers {
-		inst, err := g.renderer.AddMeshInstance(g.store, "laser_bolt")
+		inst, err := g.renderer.AddMeshInstance(g.store, "shared/mesh/effect/laser_bolt")
 		if err != nil {
 			return "", false, fmt.Errorf("add tracer visual: %w", err)
 		}
@@ -281,6 +314,9 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 				}
 				g.window.ReleaseMouse()
 				g.window.SetCursorVisible(true)
+				if g.inPlaytest {
+					return menuSentinel, false, nil
+				}
 				if g.cfg.menu {
 					return menuSentinel, false, nil
 				}
@@ -415,6 +451,25 @@ func (g *gameRuntime) playArenaSession(id levels.LevelID, players []session.Play
 			handleArenaEvents(events, &hud, tracers, human)
 			g.handleArenaAudioEvents(events, localID, 0, kindLookup)
 			g.handleArenaFX(fxSys, world, events, localID, kindLookup)
+			if tr := sim.TakeTransition(); tr != nil && hostNet == nil {
+				g.stopArenaAmbience()
+				if tr.Done {
+					if g.inPlaytest {
+						return menuSentinel, false, nil
+					}
+					if g.cfg.menu {
+						g.lastMenuMessage = "Level complete"
+						return menuSentinel, false, nil
+					}
+					return "", true, nil
+				}
+				if g.inPlaytest {
+					g.lastMenuMessage = "Playtest reached door to " + tr.Level
+					return menuSentinel, false, nil
+				}
+				g.pendingSpawn = tr.Spawn
+				return tr.Level, false, nil
+			}
 			if hostNet != nil {
 				pendingNetEvents = append(pendingNetEvents, events...)
 				if len(pendingNetEvents) > 12 {

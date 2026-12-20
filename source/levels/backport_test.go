@@ -14,14 +14,11 @@ func TestBackportManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m.Levels) != 8 {
+	if len(m.Levels) != 1 {
 		t.Fatalf("levels: %d", len(m.Levels))
 	}
 	if m.Levels[0].ID != "arena" || m.Levels[0].Status != BackportPlayable {
 		t.Fatalf("first entry: %+v", m.Levels[0])
-	}
-	if m.Levels[1].ID != "map" || m.Levels[1].Status != BackportImported {
-		t.Fatalf("second entry: %+v", m.Levels[1])
 	}
 }
 

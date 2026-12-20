@@ -6,7 +6,11 @@ import (
 )
 
 func legacyPath(parts ...string) string {
-	out := "../../../../old_game/"
+	out := os.Getenv("GOKEEN_LEGACY_SOURCE_ROOT")
+	if out == "" {
+		return ""
+	}
+	out += "/"
 	for i, p := range parts {
 		if i > 0 {
 			out += "/"

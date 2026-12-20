@@ -8,13 +8,17 @@ import (
 )
 
 func TestParseRealFiles(t *testing.T) {
+	root := os.Getenv("GOKEEN_LEGACY_SOURCE_ROOT")
+	if root == "" {
+		t.Skip("legacy source root not configured")
+	}
 	cases := []struct {
 		path   string
 		header float32
 		count  int
 	}{
-		{"../../../../old_game/Levels/Level1/level1.dat", 35, 36},
-		{"../../../../old_game/Levels/Level2/level2.dat", 6, 7},
+		{root + "/Levels/Level1/level1.dat", 35, 36},
+		{root + "/Levels/Level2/level2.dat", 6, 7},
 	}
 	for _, tc := range cases {
 		if _, err := os.Stat(tc.path); err != nil {

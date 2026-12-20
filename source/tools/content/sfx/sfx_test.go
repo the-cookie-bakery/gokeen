@@ -59,7 +59,7 @@ func TestWriteSources(t *testing.T) {
 		t.Fatalf("source count %d", len(assetsList))
 	}
 	for _, a := range assetsList {
-		info, err := os.Stat(filepath.Join(dir, filepath.Base(a.Path)))
+		info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(a.Path)))
 		if err != nil {
 			t.Fatalf("%s: %v", a.ID, err)
 		}

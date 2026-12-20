@@ -65,6 +65,32 @@ func (b *Batch) Outline(x, y, w, h, thickness float32, c Color) {
 	b.Rect(x+w-thickness, y, thickness, h, c)
 }
 
+// Tri draws a solid-colour triangle from three screen-space points.
+func (b *Batch) Tri(p0, p1, p2 [2]float32, c Color) {
+	const u, v = 0.5, 0.75 // inside the solid white lower half of the atlas
+	col := [4]float32{c.R, c.G, c.B, c.A}
+	b.Vertices = append(b.Vertices,
+		Vertex{p0, [2]float32{u, v}, col},
+		Vertex{p1, [2]float32{u, v}, col},
+		Vertex{p2, [2]float32{u, v}, col},
+	)
+}
+
+// Quad draws a solid-colour quad from four screen-space points in winding
+// order. It is used by editor overlays for projected cube faces.
+func (b *Batch) Quad(p0, p1, p2, p3 [2]float32, c Color) {
+	const u, v = 0.5, 0.75
+	col := [4]float32{c.R, c.G, c.B, c.A}
+	b.Vertices = append(b.Vertices,
+		Vertex{p0, [2]float32{u, v}, col},
+		Vertex{p1, [2]float32{u, v}, col},
+		Vertex{p2, [2]float32{u, v}, col},
+		Vertex{p0, [2]float32{u, v}, col},
+		Vertex{p2, [2]float32{u, v}, col},
+		Vertex{p3, [2]float32{u, v}, col},
+	)
+}
+
 func (b *Batch) Line(x0, y0, x1, y1, thickness float32, c Color) {
 	dx, dy := x1-x0, y1-y0
 	length := float32Sqrt(dx*dx + dy*dy)

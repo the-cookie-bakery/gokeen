@@ -32,8 +32,15 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 	if l.Name == "" {
 		errs = append(errs, errors.New("level name is empty"))
 	}
+	if l.Style == "" {
+		errs = append(errs, errors.New("level style is empty"))
+	} else if resolver != nil && !resolver.HasStyle(l.Style) {
+		errs = append(errs, fmt.Errorf("level references missing style %q", l.Style))
+	}
 	if !l.Spawn.Position.IsFinite() || !l.Spawn.Rotation.IsFinite() {
 		errs = append(errs, errors.New("spawn transform is not finite"))
+	} else if !GridVec3World(l.Spawn.Position) {
+		errs = append(errs, fmt.Errorf("spawn position %v is not on the %.2fm grid", l.Spawn.Position, GridSize))
 	}
 	if !l.Environment.Ambient.IsFinite() {
 		errs = append(errs, errors.New("ambient color is not finite"))
@@ -53,6 +60,12 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 	}
 	if l.Rules == nil {
 		errs = append(errs, errors.New("rules block is required"))
+	} else {
+		switch l.Rules.Runtime {
+		case RuntimeSession, RuntimeLegacy:
+		default:
+			errs = append(errs, fmt.Errorf("rules.runtime %q is invalid (want %q or %q)", l.Rules.Runtime, RuntimeSession, RuntimeLegacy))
+		}
 	}
 
 	seen := make(map[string]string)
@@ -74,6 +87,17 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 			errs = append(errs, fmt.Errorf("geometry %q transform is not finite", g.ID))
 			continue
 		}
+		if !GridVec3World(g.Transform.Position) {
+			errs = append(errs, fmt.Errorf("geometry %q position %v is not on the %.2fm grid", g.ID, g.Transform.Position, GridSize))
+		}
+		if g.Transform.Scale != nil {
+			for _, sc := range *g.Transform.Scale {
+				if !GridWorld(sc) || sc == 0 {
+					errs = append(errs, fmt.Errorf("geometry %q scale %v is not an integer grid scale", g.ID, *g.Transform.Scale))
+					break
+				}
+			}
+		}
 		if g.Mesh == "" {
 			errs = append(errs, fmt.Errorf("geometry %q has no mesh", g.ID))
 		} else if resolver != nil && !resolver.HasMesh(g.Mesh) {
@@ -85,6 +109,10 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 		_ = i
 	}
 
+	entityTypes := make(map[string]string, len(l.Entities))
+	for _, e := range l.Entities {
+		entityTypes[e.ID] = e.Type
+	}
 	for _, e := range l.Entities {
 		addID("entity", e.ID)
 		if e.Type == "" {
@@ -92,12 +120,50 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 		} else if registry != nil {
 			if !registry.Has(e.Type) {
 				errs = append(errs, fmt.Errorf("entity %q has unknown type %q", e.ID, e.Type))
-			} else if _, err := registry.Decode(e.Type, e.Properties); err != nil {
+			} else if props, err := registry.Decode(e.Type, e.Properties); err != nil {
 				errs = append(errs, fmt.Errorf("entity %q properties: %w", e.ID, err))
+			} else if err := validateEntity(e, props, entityTypes); err != nil {
+				errs = append(errs, err)
 			}
 		}
 		if !e.Transform.IsFinite() {
 			errs = append(errs, fmt.Errorf("entity %q transform is not finite", e.ID))
+		} else if !GridVec3World(e.Transform.Position) {
+			errs = append(errs, fmt.Errorf("entity %q position %v is not on the %.2fm grid", e.ID, e.Transform.Position, GridSize))
+		}
+	}
+
+	for _, tile := range l.Tiles {
+		addID("tile", tile.ID)
+		if !ValidTileKind(tile.Kind) {
+			errs = append(errs, fmt.Errorf("tile %q has unknown kind %q", tile.ID, tile.Kind))
+		}
+		if !tile.Position.IsFinite() || !GridVec3World(tile.Position) {
+			errs = append(errs, fmt.Errorf("tile %q position %v is not on the %.2fm grid", tile.ID, tile.Position, GridSize))
+		}
+		if !tile.Rotation.IsFinite() || !GridRotationY(tile.Rotation[1]) {
+			errs = append(errs, fmt.Errorf("tile %q rotation %v must use 90 degree steps", tile.ID, tile.Rotation))
+		}
+		if tile.Kind == TileLight {
+			if tile.Light == nil {
+				errs = append(errs, fmt.Errorf("light tile %q is missing light config", tile.ID))
+			} else {
+				l := tile.Light
+				if !ValidLightType(l.Type) {
+					errs = append(errs, fmt.Errorf("light tile %q has unknown light type %q", tile.ID, l.Type))
+				}
+				if !l.Color.IsFinite() || l.Color[0] < 0 || l.Color[1] < 0 || l.Color[2] < 0 {
+					errs = append(errs, fmt.Errorf("light tile %q has invalid color %v", tile.ID, l.Color))
+				}
+				if math.IsNaN(float64(l.Intensity)) || math.IsInf(float64(l.Intensity), 0) || l.Intensity < 0 {
+					errs = append(errs, fmt.Errorf("light tile %q has invalid intensity %v", tile.ID, l.Intensity))
+				}
+				if l.Range <= 0 || !GridWorld(l.Range) {
+					errs = append(errs, fmt.Errorf("light tile %q range %v must be a positive %.2fm grid multiple", tile.ID, l.Range, GridSize))
+				}
+			}
+		} else if tile.Light != nil {
+			errs = append(errs, fmt.Errorf("tile %q has light config but kind %q is not a light tile", tile.ID, tile.Kind))
 		}
 	}
 
@@ -106,6 +172,9 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 		if !light.Transform.IsFinite() || !light.Color.IsFinite() {
 			errs = append(errs, fmt.Errorf("light %q has non-finite values", light.ID))
 			continue
+		}
+		if !GridVec3World(light.Transform.Position) {
+			errs = append(errs, fmt.Errorf("light %q position %v is not on the %.2fm grid", light.ID, light.Transform.Position, GridSize))
 		}
 		switch light.Type {
 		case LightDirectional:
@@ -134,12 +203,89 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 		}
 		if !t.Transform.IsFinite() {
 			errs = append(errs, fmt.Errorf("trigger %q transform is not finite", t.ID))
+		} else if !GridVec3World(t.Transform.Position) {
+			errs = append(errs, fmt.Errorf("trigger %q position %v is not on the %.2fm grid", t.ID, t.Transform.Position, GridSize))
 		}
 		if t.Size == nil && t.Radius <= 0 {
 			errs = append(errs, fmt.Errorf("trigger %q has neither size nor positive radius", t.ID))
 		}
 		if t.Size != nil && (!t.Size.IsFinite() || t.Size.Vector().X < 0 || t.Size.Vector().Y < 0 || t.Size.Vector().Z < 0) {
 			errs = append(errs, fmt.Errorf("trigger %q size is invalid", t.ID))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func validateEntity(e EntitySpec, props any, entityTypes map[string]string) error {
+	var errs []error
+	switch p := props.(type) {
+	case SpawnProps:
+		if p.Slot < 0 || p.Slot > 4 {
+			errs = append(errs, fmt.Errorf("entity %q spawn slot %d is out of range 1..4", e.ID, p.Slot))
+		}
+	case CheckpointProps:
+		validateVolume(p.VolumeProps, e.ID, &errs)
+	case ExitProps:
+		validateVolume(p.VolumeProps, e.ID, &errs)
+	case SublevelDoorProps:
+		validateVolume(p.VolumeProps, e.ID, &errs)
+		if p.TargetLevel == "" {
+			errs = append(errs, fmt.Errorf("sublevel door %q has no target_level", e.ID))
+		}
+	case TransportDoorProps:
+		validateVolume(p.VolumeProps, e.ID, &errs)
+		if p.Cooldown < 0 {
+			errs = append(errs, fmt.Errorf("transport door %q has negative cooldown", e.ID))
+		}
+		hasLink := p.Link != ""
+		hasTarget := p.TargetPosition != nil
+		if !hasLink && !hasTarget {
+			errs = append(errs, fmt.Errorf("transport door %q needs a link or target_position", e.ID))
+		}
+		if hasLink {
+			if p.Link == e.ID {
+				errs = append(errs, fmt.Errorf("transport door %q links to itself", e.ID))
+			} else if targetType, ok := entityTypes[p.Link]; !ok {
+				errs = append(errs, fmt.Errorf("transport door %q links to missing entity %q", e.ID, p.Link))
+			} else if targetType != "transport_door" {
+				errs = append(errs, fmt.Errorf("transport door %q links to %s %q, want transport_door", e.ID, targetType, p.Link))
+			}
+		}
+		if hasTarget && (!p.TargetPosition.IsFinite() || !GridVec3World(*p.TargetPosition)) {
+			errs = append(errs, fmt.Errorf("transport door %q target_position %v is not on the %.2fm grid", e.ID, *p.TargetPosition, GridSize))
+		}
+		if p.TargetRotation != nil && !p.TargetRotation.IsFinite() {
+			errs = append(errs, fmt.Errorf("transport door %q target_rotation is not finite", e.ID))
+		}
+	case KeyDoorProps:
+		validateVolume(p.VolumeProps, e.ID, &errs)
+		if !ValidKeyColor(p.Key) {
+			errs = append(errs, fmt.Errorf("key door %q has invalid key color %q", e.ID, p.Key))
+		}
+	case SwitchProps:
+		validateVolume(p.VolumeProps, e.ID, &errs)
+		if p.Link == "" {
+			errs = append(errs, fmt.Errorf("switch %q has no link", e.ID))
+		} else if p.Link == e.ID {
+			errs = append(errs, fmt.Errorf("switch %q links to itself", e.ID))
+		} else if targetType, ok := entityTypes[p.Link]; !ok {
+			errs = append(errs, fmt.Errorf("switch %q links to missing entity %q", e.ID, p.Link))
+		} else if targetType != "key_door" && targetType != "elevator" {
+			errs = append(errs, fmt.Errorf("switch %q links to %s %q, want key_door or elevator", e.ID, targetType, p.Link))
+		}
+		if p.Cooldown < 0 {
+			errs = append(errs, fmt.Errorf("switch %q has negative cooldown", e.ID))
+		}
+	case ElevatorProps:
+		validateVolume(p.VolumeProps, e.ID, &errs)
+		if !p.TargetPosition.IsFinite() || !GridVec3World(p.TargetPosition) {
+			errs = append(errs, fmt.Errorf("elevator %q target_position %v is not on the %.2fm grid", e.ID, p.TargetPosition, GridSize))
+		}
+		if p.Speed < 0 || math.IsNaN(float64(p.Speed)) || math.IsInf(float64(p.Speed), 0) {
+			errs = append(errs, fmt.Errorf("elevator %q has invalid speed %v", e.ID, p.Speed))
+		}
+		if p.Wait < 0 || math.IsNaN(float64(p.Wait)) || math.IsInf(float64(p.Wait), 0) {
+			errs = append(errs, fmt.Errorf("elevator %q has invalid wait %v", e.ID, p.Wait))
 		}
 	}
 	return errors.Join(errs...)

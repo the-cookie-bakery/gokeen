@@ -75,6 +75,7 @@ type Pack struct {
 	Skeletons map[animations.SkeletonID]animations.Skeleton
 	Clips     map[animations.ClipID]animations.Clip
 	Audio     map[AudioClipID]AudioClip
+	Styles    map[StyleID]Style
 }
 
 func NewPack() *Pack {
@@ -85,5 +86,6 @@ func NewPack() *Pack {
 		Skeletons: make(map[animations.SkeletonID]animations.Skeleton),
 		Clips:     make(map[animations.ClipID]animations.Clip),
 		Audio:     make(map[AudioClipID]AudioClip),
+		Styles:    make(map[StyleID]Style),
 	}
 }

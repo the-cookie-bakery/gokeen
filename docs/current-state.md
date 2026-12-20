@@ -34,6 +34,25 @@ GoKeen is now a runnable Linux prototype with:
 - Skinned Yorp and Garg idle/walk/hit/death animation, plus Keen's
   walk/jump/shoot/death clips.
 - Pickups, player state, exit triggers, and legacy level transitions.
+- A filesystem level library over `source/levels/data/*.json` with embedded
+  fallback, a menu Level Selection/Editor dialog, and an in-game first-person
+  grid editor with playtest, undo/redo, and canonical JSON saving.
+- Extended v3 gameplay entity schema: Keen/co-op spawn slots, alien spawns,
+  checkpoints, level exits, sublevel and transport doors, keycard doors,
+  switches linked to doors/elevators, moving elevators, and pickups, with
+  session runtime support and LAN host-to-client level JSON transfer.
+- A single global level grid (`levels.GridSize = 1.0 m`) enforced everywhere:
+  all level JSON spatial data/tiles, arena generation, imported B3D meshes
+  (grid-snapped and compacted at import), and editor tile placement/preview.
+- Grid building tiles authored in editor palette and stored in level JSON
+  (`tiles`), compiled at runtime into visual/collision meshes. Supported kinds
+  are floor, wall, ramp, cover, tunnel, high, hazard (visual lethal trigger),
+  platform (thin top-quarter slab) and pole (narrow climbable shaft).
+- Transparent and visible light tile variants for warm, cool, and alien light:
+  transparent lights emit point light only with no geometry/collision; visible
+  lights also render an emissive 1x1x1 lamp cube (visual-only). Light tiles can
+  share a cell with solid blocks; arena lamp cubes were removed from baked
+  geometry (arena lights remain as invisible point lights).
 
 It is not yet a complete game. Full HUD art, final audio listening tuning on
 real hardware, and the legacy levels' gameplay loops are still pending.
@@ -97,6 +116,24 @@ Debug keys in player mode: `K` kills Keen to verify the death/respawn flow.
 Debug/viewer keys in fly mode: `WASD` move, `Q`/`E` down/up, `I`/`J`/`K`/`L`
 look around.
 
+Editor mode (first-person fly, entered from LEVELS / EDITOR or `-edit`):
+
+| Input | Action |
+|---|---|
+| `W`, `A`, `S`, `D` / mouse | Fly / look (noclip) |
+| `Q` / `E`, `Shift` | Down / up, boost |
+| Mouse wheel | Placement distance |
+| `1`–`9` | Choose palette entry (entities, solid tiles, light variants) |
+| `Shift` + mouse wheel | Cycle all palette entries (sorted by size, shape, color) |
+| `F` / Enter / left click | Place tile/entity at camera + wheel distance, snapped to fixed 1 m grid |
+| `G` | Removed; the grid is fixed at 1 m everywhere |
+| `Tab` / `[` `]` | Cycle selected entity |
+| `R` | Edit selected entity properties |
+| `C` / `Backspace` | Clone at placement cursor / delete selected (entity or tile) |
+| `Ctrl+S` / `Ctrl+Z` / `Ctrl+Y` | Save / undo / redo |
+| `P` | Playtest current level in first-person session mode |
+| `Escape` | Editor pause menu (Resume / Save / Back to Levels) |
+
 ## Implemented
 
 ### Assets and conversion
@@ -110,18 +147,40 @@ look around.
 - Level `.dat` record parser (semantics still partially unresolved).
 - Asset conversion, asset verification, and level validation CLIs.
 
+Asset source organization (see `assets.md` for full conventions):
+
+- `source/assets/common/` is the shared asset set (style id `shared`) used by
+  all level styles. It contains `characters/keen/`, `enemies/{garg,yorp}/`,
+  `items/{gun,key,pizza,pogo,soda}/`, `props/exit_sign/`, and shared
+  `audio/{ambience,effect,ui}/`.
+- `source/assets/arena/` is the first complete style asset set (style id
+  `arena`, falling back to `shared`). It currently contains split
+  `blocks/{floor,high,ramp,wall,cover,tunnel,overlook,spawn,border}/` and
+  `props/{light-alien,light-cool,skyline}/`, with `items/`, `enemies/`, and
+  `specials/` reserved for future style-specific assets.
+- Every asset folder is named after the asset and contains
+  `<name>.gltf`, `<name>.bin`, and `textures/<name><N>.png` (for example
+  `common/characters/keen/textures/keen1.png`, `arena/blocks/floor/floor1.png`).
+  Each asset set root holds `style.json` and manifest v2 `assets.json`.
+- Asset IDs are namespaced `<style>/<kind>/<category>/<name>` with no legacy
+  aliases. Level JSON requires `style`; tile/light materials resolve through
+  the style fallback chain and the editor palette filters by that chain.
+- Only the `shared` and `arena` styles remain. All `keen*`/`legacy64` style
+  placeholders and extraction tooling were removed.
+
 Current pack:
 
-- 25 meshes (including the generated arena visual/collision meshes and
-  skinned Yorp)
-- 134 materials
-- 41 textures (including five generated arena zone textures)
+- 28 meshes (split arena blocks/props, shared models, and skinned
+  characters/enemies)
+- 109 materials
+- 15 textures
 - 4 skeletons (Keen 26 bones, legacy death 6 bones, Garg 18 bones, Yorp 13
   bones)
 - 35 synthesized audio clips
 - 16 animation clips (Keen `walk`/`jump`/`shoot`/`pogo`/`die`, legacy `death`,
   Garg `think`/`walk`/`run`/`die`/`dead`, Yorp
   `walk`/`think`/`think2`/`conk`/`die`)
+- 2 styles (`shared`, `arena`)
 - approximately 8.4 MiB
 
 ### Rendering
@@ -167,18 +226,49 @@ Not implemented in the renderer yet:
 ### Level rules
 
 - Level format version 3 requires an explicit `rules` block on every level.
-- `rules.pogo_allowed` is required by custom JSON unmarshalling; omitting it or
-  omitting the whole block is a validation error. There is no default.
-- The arena sets `pogo_allowed: false`; legacy levels set it to `true`.
+- `rules.pogo_allowed` and `rules.runtime` (`session` or `legacy`) are required
+  by custom JSON unmarshalling; omitting them or omitting the whole block is a
+  validation error. There is no default.
+- The arena sets `pogo_allowed: false`, `runtime: session`; legacy levels set
+  `pogo_allowed: true`, `runtime: legacy`. New editor levels use `session`.
 - Pogo pickups, deployment, bounce logic, and debug flags honour the rule.
+- Built-in entity registry validates `keen_spawn` (slot 1–4), `yorp_spawn`,
+  `garg_spawn`, `checkpoint`, `exit`/`level_exit`, `sublevel_door`,
+  `transport_door`, `pickup`, and `yorp`. Doors carry trigger volumes and link
+  or target references; validation rejects dangling/self transport links.
+- Grid validation enforces `levels.GridSize` (1.0 m) on spawns, geometry
+  positions/scales, entity/tile/light/trigger positions, trigger sizes/offsets,
+  transport destinations, tile rotations (90° steps), and every referenced
+  geometry mesh vertex (checked by `gokeen-levelcheck`). Legacy level meshes are
+  quantized/compacted by `gokeen-assetconv`; arena geometry is authored on the
+  same 1 m grid.
+- Level JSON has an optional `tiles` array of grid building blocks:
+  `floor`, `wall`, `ramp`, `cover`, `tunnel`, `high`, and `light`. Light tiles
+  carry `light: {type: warm|cool|alien, visible, color, intensity, range}`;
+  validation requires the config on light tiles and rejects it elsewhere.
+  Runtime builds tile visual/collision meshes on load, skips transparent
+  lights, renders visible lights as visual-only emissive cubes, and uploads all
+  light tiles as point lights alongside `lights`. One solid tile and one light
+  tile may share a grid cell. Editor palette therefore has 19 entries (7
+  entities, 6 solid tiles, 6 light variants) and scrolls as needed.
+- Session gameplay supports per-slot co-op spawns, per-player checkpoint state
+  and respawn, linked transport teleports with cooldown/edge detection,
+  sublevel/exit transitions, entry-spawn overrides, pickup collection (keys,
+  pogo, gun, health/ammo/treasure), colored keycard doors, edge-triggered
+  switches linked to key doors or elevators, periodic elevators that carry
+  standing actors, climbable pole tiles with vertical climb input, and lethal
+  hazard tile volumes. New pickup/door/switch/hazard events and climb input
+  flags are encoded in LAN snapshots/input packets.
 
 ### Practice Arena and session simulation
 
 - `tools/content/arena` authors the arena as sorted box/ramp brushes, mirrored
   across both X and Z, and compiles them into:
-  - `arena_visual` with nine zone material submeshes (`floor`, `high`, `ramp`,
-    `wall`, `cover`, `tunnel`, `overlook`, `spawn`, `border`),
-  - `arena_collision` (shared triangle geometry),
+  - separate visual block meshes (`blocks/floor`, `high`, `ramp`, `wall`,
+    `cover`, `tunnel`, `overlook`, `spawn`, `border`) and prop meshes
+    (`props/light-cool`, `light-alien`, `skyline`), each exported to its own
+    source asset folder with `.gltf`, `.bin`, and `textures/`,
+  - one `arena_collision` mesh and one visual-only geometry entry per asset,
   - procedural grid texture and tinted materials,
   - `levels/data/arena.json` with explicit rules and spawn markers.
 - Layout: Keen high ground at `-X`, alien high ground at `+X`, protected rear
@@ -220,7 +310,21 @@ Not implemented in the renderer yet:
 - SDL text input is bridged as `EventText` and enabled with
   `SDL_StartTextInput` for menu text fields.
 - `cmd/gokeen/menu.go` implements:
-  - Main menu: Solo Practice, Host LAN Game, Join LAN Game, Quit.
+  - Main menu: Solo Practice, Levels / Editor, Host LAN Game, Join LAN Game,
+    Options, Quit.
+  - Level dialog over `levels/data/*.json` (or `-levels-dir` / embedded
+    fallback): list (with style tag), play, edit, new-from-style, duplicate,
+    rename, delete; host setup has a Level ID field. New levels pick a style
+    (Episode 1-6 first, then variants/arena/legacy) and start as a blank 1 m
+    grid with a Keen spawn instead of copying base geometry.
+  - Editor entry: noclip fly camera, world-projected entity markers and trigger
+    wireframes, fixed 1 m grid-snapped placement at mouse-wheel distance,
+    highlighted hovered grid cell, colored/sized tile/entity ghost preview,
+    sorted palette sidebar (7 entities + 6 solid tiles + 6 transparent/visible
+    light variants, scrollable) with selected object details (`Shift+wheel`
+    cycles palette entries), tile/entity/light property modal, clone/delete,
+    undo/redo, save, and playtest (`P`) returning to the editor. Placing
+    building/light tiles updates visual/collision/lighting live.
   - Host setup: player/server names, port, max human slots, Yorp/Garg counts,
     score limit.
   - Join: automatic LAN discovery list, manual `ip:port` entry, player name.
@@ -230,6 +334,9 @@ Not implemented in the renderer yet:
   reload bar, team score strip, combat/charge messages, respawn overlay,
   match-winner banner, and pause overlay.
 - `gameplay/netplay` implements the LAN stack:
+  - Game start sends the host's complete level JSON document in a
+    `start_level` control message; clients validate and load that document so
+    local custom levels match on every peer.
   - Host discovery: UDP beacons every second on `255.255.255.255:27114` and
     loopback, with duplicate-beacon collapsing in the client list.
   - TCP newline-delimited JSON control channel: hello/welcome/lobby/error
@@ -376,8 +483,10 @@ local X11 display. There is no automated pixel test yet.
   alert/attack/hurt/die, Garg idle/alert/windup/charge/bite/hurt/die, Keen
   hurt/die/respawn/spawn, hit marker, UI hover/click/back, lobby join/leave,
   match win/lose, and an 8-second seamless arena ambience loop.
-- Generated WAV sources are written under `assets/sources/audio/`; pack
-  validation checks channels, sample rate, alignment, and length limits.
+- Generated WAV sources are written under `source/assets/common/` next to
+  their matching asset groups (`characters/keen/`, `enemies/yorp/`,
+  `enemies/garg/`, `items/gun/`, `audio/<group>/`); pack validation checks
+  channels, sample rate, alignment, and length limits.
 - `engine/audio` mixes voices in float internally with master/SFX/UI/ambience
   buses, 32-voice cap with priority stealing, tag coalescing/min intervals,
   subtractive spatial attenuation and stereo panning relative to the listener,
@@ -553,6 +662,14 @@ local X11 display. There is no automated pixel test yet.
   when lives reach zero.
 - The gun follows the right-hand bone; the exact grip offset can still be refined.
 - Level 2/5/map are renderable but not yet gameplay-complete.
+- Editor authors gameplay entities plus grid building tiles on top of an
+  existing base level; arbitrary mesh/brush replacement is not implemented.
+  Legacy imported meshes were grid-snapped to 1 m at import, which simplifies
+  fine detail (tens of thousands of degenerate triangles were dropped).
+- Session level transitions are followed in solo/playtest; LAN hosts ignore
+  door transitions during a live match (LAN clients receive the start level
+  only). Editor UI interaction has build/smoke verification but still needs a
+  full manual click-through pass.
 - The exit trigger uses a forgiving vertical range because the exact legacy
   trigger volume has not been recovered.
 - The player currently starts with the gun enabled and 50 ammo for testing,

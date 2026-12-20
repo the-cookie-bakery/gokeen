@@ -25,6 +25,7 @@ const (
 
 type builder struct {
 	dir      string
+	baseName string
 	doc      Document
 	data     []byte
 	mats     map[assets.MaterialID]int
@@ -32,16 +33,24 @@ type builder struct {
 	images   map[assets.TextureID]int
 }
 
-func ExportMesh(dir string, p *assets.Pack, meshID assets.MeshID) (string, error) {
+func ExportMeshAt(p *assets.Pack, meshID assets.MeshID, outDir, baseName string) (string, error) {
 	mesh, ok := p.Meshes[meshID]
 	if !ok {
 		return "", fmt.Errorf("mesh %q not found", meshID)
 	}
-	if err := os.MkdirAll(filepath.Join(dir, "textures"), 0o755); err != nil {
+	if baseName == "" {
+		return "", fmt.Errorf("empty output base name for mesh %q", meshID)
+	}
+	texturesDir := filepath.Join(outDir, "textures")
+	if err := os.RemoveAll(texturesDir); err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(texturesDir, 0o755); err != nil {
 		return "", err
 	}
 	b := &builder{
-		dir:      dir,
+		dir:      outDir,
+		baseName: baseName,
 		doc:      Document{Asset: Asset{Version: "2.0", Generator: "gokeen-assetconv"}},
 		mats:     make(map[assets.MaterialID]int),
 		textures: make(map[assets.TextureID]int),
@@ -54,12 +63,12 @@ func ExportMesh(dir string, p *assets.Pack, meshID assets.MeshID) (string, error
 	b.doc.Scene = 0
 	b.doc.Scenes = []Scene{{Name: mesh.Name, Nodes: []int{0}}}
 	b.doc.Nodes = []Node{{Name: mesh.Name, Mesh: &meshIndex}}
-	b.doc.Buffers = []Buffer{{URI: string(meshID) + ".bin", ByteLength: len(b.data)}}
-	binPath := filepath.Join(dir, string(meshID)+".bin")
+	b.doc.Buffers = []Buffer{{URI: baseName + ".bin", ByteLength: len(b.data)}}
+	binPath := filepath.Join(outDir, baseName+".bin")
 	if err := os.WriteFile(binPath, b.data, 0o644); err != nil {
 		return "", err
 	}
-	jsonPath := filepath.Join(dir, string(meshID)+".gltf")
+	jsonPath := filepath.Join(outDir, baseName+".gltf")
 	data, err := json.MarshalIndent(b.doc, "", "  ")
 	if err != nil {
 		return "", err
@@ -222,7 +231,8 @@ func (b *builder) addTexture(p *assets.Pack, id assets.TextureID) (int, error) {
 	}
 	imgIdx, ok := b.images[id]
 	if !ok {
-		uri := "textures/" + string(id) + ".png"
+		number := len(b.doc.Images) + 1
+		uri := fmt.Sprintf("textures/%s%d.png", b.baseName, number)
 		if err := writePNG(filepath.Join(b.dir, filepath.FromSlash(uri)), tex); err != nil {
 			return 0, err
 		}

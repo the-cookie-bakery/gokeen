@@ -123,7 +123,7 @@ Status values in the `Verified` column:
 | M6-06 | Title and controls screens | Visual test | no | GUI art exists. |
 | M6-07 | Options: fullscreen/resolution/audio | Settings tests | no | No settings UI/persistence. |
 | M6-08 | Pause and game-over screens | State tests | no | No scene/state manager. |
-| M6-10 | Verify fully self-contained runtime build | Build without `old_game` | no | Embedded assets are used, but this is not yet asserted in CI. |
+| M6-10 | Verify fully self-contained runtime build | Build without external assets | no | Embedded assets are used, but this is not yet asserted in CI. |
 
 ## Polish and Editor Readiness
 
@@ -137,6 +137,18 @@ Status values in the `Verified` column:
 | M7-06 | Editor viewport foundation | Manual check | no | Only a fly-camera level viewer exists. |
 | M7-07 | Reproducible conversion report checks | Hash comparison test | partial | Pack output is deterministic; report verification is not automated. |
 | M7-08 | Windows/macOS build support | Cross-platform build check | no | Linux-first cgo/SDL/Vulkan implementation only. |
+| E0-01 | Filesystem level library (`levels/data`, canonical save, embedded fallback) | `levels` library tests | yes | `levels/library.go`; atomic save, list/load/rename/delete. |
+| E0-02 | Extended v3 entity schema and shared built-in registry | `levels` entity/validation tests, levelcheck | yes | Co-op spawn slots, checkpoints, exits, sublevel and transport doors; `rules.runtime` required. |
+| E0-03 | Session checkpoints, transport doors, exits, entry spawns | `gameplay/session` level-goal tests | yes | Per-player checkpoint respawn state, edge/cooldown teleports, transitions. |
+| E0-04 | Menu Level Selection/Editor dialog and host level field | Manual UI pass + build | partial | Play/edit/new/duplicate/rename/delete wired; needs manual click-through QA. |
+| E0-05 | First-person noclip grid editor with wheel placement distance, property modal, save, playtest | Build + smoke runs | partial | Projected markers/trigger boxes, grid snap, undo/redo, `P` playtest; manual interaction pass pending. |
+| E0-06 | LAN host-to-client level JSON transfer | `gameplay/netplay` test | yes | `start_level` control message; client loads transferred document. |
+| E0-07 | LAN door/level-transition replication | Netplay test | no | Host currently ignores session transitions in live LAN matches. |
+| E0-08 | In-editor grid building tiles and global 1 m grid enforcement | `levels` grid/tile tests, importer snap test, levelcheck, editor smoke | partial | Place/select/delete/clone/property-edit floor/wall/ramp/cover/tunnel/high tiles and transparent/visible warm/cool/alien light tiles stacked on solid cells; all levels and meshes grid-snapped. Arbitrary mesh/brush replacement and manual UI pass still pending. |
+| A2-01 | Style/category/group asset layout and pack style registry | `assets` style/manifest tests, assetcheck | yes | `source/assets/{common,arena}/<category>/<asset>/`, manifest v2, numbered `<asset><N>.png` textures, namespaced IDs, `common` backing `shared` and `arena` as first style set with fallback chain, level `style` required; no legacy manifest/ID compatibility. |
+| A2-02 | Style-based new level template and style-filtered editor palette | `cmd/gokeen` style/palette tests, smoke | yes | New level form picks style (Keen episodes ordered first), creates blank 1 m grid level with spawn; palette filters tiles/lights via style chain; level list shows style tags. |
+| A2-03 | Keen variant tileset extraction and per-style asset population | assetcheck | no | Broken Keen extraction/conversion toolchain, all `keen*` style sets, generated reference output, and Keen style pack entries were removed. Needs a clean, manually verified reimplementation from scratch; only `common` (`shared` style) and `arena` style assets remain. |
+| A2-04 | Keen tile schema and mechanics: hazards, thin platforms, poles, pickups/keys, switches, doors, elevators | `levels` tile/entity tests, `gameplay/session` mechanics tests, netplay tests | partial | Added tile kinds `hazard`/`platform`/`pole`, entities `key_door`/`switch`/`elevator`, session pickups/keys, switch links, elevator carrying, pole climb input, hazard kills, editor metadata/defaults, and netplay event/input flags. Per-style original Keen assets and full episode enemy/item catalogs still pending. |
 
 ## Latest Verification Snapshot
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -13,7 +14,7 @@ import (
 
 const (
 	PackMagic   = "GOKEENPK"
-	PackVersion = 1
+	PackVersion = 2
 
 	headerSize = 8 + 4 + 4 + sha256.Size + 4
 	entrySize  = 4 + 8 + 8
@@ -28,6 +29,7 @@ const (
 	sectionSkeletons
 	sectionClips
 	sectionAudio
+	sectionStyles
 )
 
 type section struct {
@@ -134,6 +136,22 @@ func encodeSections(p *Pack) ([]section, error) {
 			encodeAudio(e, p.Audio[id])
 		}
 		sections = append(sections, section{id: sectionAudio, payload: e.buf})
+	}
+	if len(p.Styles) > 0 {
+		ids := make([]string, 0, len(p.Styles))
+		for id := range p.Styles {
+			ids = append(ids, string(id))
+		}
+		sort.Strings(ids)
+		styles := make([]Style, 0, len(ids))
+		for _, id := range ids {
+			styles = append(styles, p.Styles[StyleID(id)])
+		}
+		payload, err := json.Marshal(styles)
+		if err != nil {
+			return nil, fmt.Errorf("encode styles: %w", err)
+		}
+		sections = append(sections, section{id: sectionStyles, payload: payload})
 	}
 	return sections, nil
 }
@@ -252,6 +270,18 @@ func ReadPack(data []byte) (*Pack, error) {
 				}
 				p.Audio[a.ID] = a
 			}
+		case sectionStyles:
+			var styles []Style
+			if err := json.Unmarshal(payload, &styles); err != nil {
+				return nil, fmt.Errorf("decode styles: %w", err)
+			}
+			for _, style := range styles {
+				if _, ok := p.Styles[style.ID]; ok {
+					return nil, fmt.Errorf("duplicate style %q", style.ID)
+				}
+				p.Styles[style.ID] = style
+			}
+			d.off = len(payload)
 		default:
 			continue
 		}
@@ -302,6 +332,22 @@ func (p *Pack) Clone() *Pack {
 	for k, v := range p.Audio {
 		v.PCM = append([]byte(nil), v.PCM...)
 		c.Audio[k] = v
+	}
+	for k, v := range p.Styles {
+		clone := v
+		if v.Tiles != nil {
+			clone.Tiles = make(map[string]MaterialID, len(v.Tiles))
+			for tk, mat := range v.Tiles {
+				clone.Tiles[tk] = mat
+			}
+		}
+		if v.Lights != nil {
+			clone.Lights = make(map[string]StyleLight, len(v.Lights))
+			for lt, light := range v.Lights {
+				clone.Lights[lt] = light
+			}
+		}
+		c.Styles[k] = clone
 	}
 	return c
 }

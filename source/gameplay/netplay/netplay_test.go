@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,7 +46,7 @@ func waitFor(t *testing.T, what string, timeout time.Duration, cond func() bool)
 }
 
 func TestInputAndSnapshotRoundTrip(t *testing.T) {
-	cmd := session.Command{Forward: 1, Strafe: -0.5, Yaw: 1.25, Pitch: -0.2, Jump: true, Fire: true, Reload: true}
+	cmd := session.Command{Forward: 1, Strafe: -0.5, Yaw: 1.25, Pitch: -0.2, Jump: true, Fire: true, Reload: true, Climb: 1}
 	data := EncodeInput(42, 7, cmd)
 	token, seq, got, err := DecodeInput(data)
 	if err != nil {
@@ -155,6 +156,9 @@ func TestHostTwoClientsLobbyAndSnapshots(t *testing.T) {
 		t.Fatalf("players: %+v", players)
 	}
 	waitFor(t, "clients started", 2*time.Second, func() bool { return c1.Started() && c2.Started() })
+	if doc := string(c1.LevelDocument()); len(doc) == 0 || !strings.Contains(doc, `"id": "arena"`) {
+		t.Fatalf("client did not receive host level document: %q", doc)
+	}
 	if c1.SessionIndex() != 1 || c2.SessionIndex() != 2 {
 		t.Fatalf("session indices: alice=%d bob=%d", c1.SessionIndex(), c2.SessionIndex())
 	}

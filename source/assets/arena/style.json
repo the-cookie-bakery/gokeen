@@ -1,0 +1,32 @@
+{
+  "format_version": 1,
+  "id": "arena",
+  "name": "Practice Arena",
+  "series": "gokeen",
+  "fallback_style": "shared",
+  "tiles": {
+    "floor": "arena/material/tile/floor",
+    "wall": "arena/material/tile/wall",
+    "ramp": "arena/material/tile/ramp",
+    "cover": "arena/material/tile/cover",
+    "tunnel": "arena/material/tile/tunnel",
+    "high": "arena/material/tile/high",
+    "hazard": "arena/material/tile/cover",
+    "platform": "arena/material/tile/high",
+    "pole": "arena/material/tile/tunnel",
+    "overlook": "arena/material/tile/overlook",
+    "spawn": "arena/material/tile/spawn",
+    "border": "arena/material/tile/border"
+  },
+  "lights": {
+    "warm": {
+      "visible_material": "arena/material/light/warm"
+    },
+    "cool": {
+      "visible_material": "arena/material/light/cool"
+    },
+    "alien": {
+      "visible_material": "arena/material/light/alien"
+    }
+  }
+}

@@ -15,6 +15,9 @@ import (
 type SpawnMarker struct {
 	Kind     ActorKind
 	Position maths.Vec3
+	Yaw      float32
+	// Slot is 1..4 for explicit co-op spawn assignment; zero keeps list order.
+	Slot int
 }
 
 type Session struct {
@@ -32,10 +35,25 @@ type Session struct {
 	winner   Team
 	events   []Event
 
-	spawns    map[ActorKind][]maths.Vec3
+	spawns    map[ActorKind][]SpawnMarker
 	nav       map[ActorKind]*navGrid
 	fallback  maths.Vec3
 	botCursor map[ActorKind]int
+
+	checkpoints    []checkpointDef
+	doors          []doorDef
+	savedCheck     map[ActorID]checkpointState
+	doorInside     map[int]map[ActorID]bool
+	doorCooldown   map[int]map[ActorID]float32
+	pendingTransit *Transition
+
+	// Keen mechanics (pickups/keys/doors/switches/elevators/poles/hazards).
+	hazards   []levels.TileVolume
+	poles     []levels.TileVolume
+	pickups   []pickupDef
+	keyDoors  []keyDoorDef
+	switches  []switchDef
+	elevators []elevatorDef
 }
 
 // NewFromLevel builds a session from a validated level. Spawn markers are
@@ -50,9 +68,15 @@ func NewFromLevel(level *levels.Level, world *physics.Mesh, cfg Config) (*Sessio
 	var markers []SpawnMarker
 	for _, e := range level.Entities {
 		var kind ActorKind
+		slot := 0
 		switch e.Type {
 		case "keen_spawn":
 			kind = KindKeen
+			props, perr := levels.DecodeEntityProps[levels.SpawnProps](e)
+			if perr != nil {
+				return nil, fmt.Errorf("keen_spawn %q: %w", e.ID, perr)
+			}
+			slot = props.Slot
 		case "yorp_spawn":
 			kind = KindYorp
 		case "garg_spawn":
@@ -60,13 +84,22 @@ func NewFromLevel(level *levels.Level, world *physics.Mesh, cfg Config) (*Sessio
 		default:
 			continue
 		}
-		markers = append(markers, SpawnMarker{Kind: kind, Position: e.Transform.Position.Vector()})
+		markers = append(markers, SpawnMarker{
+			Kind: kind, Position: e.Transform.Position.Vector(),
+			Yaw: e.Transform.Rotation[1] * maths.DegToRad, Slot: slot,
+		})
 	}
 	s, err := New(cfg, world, *level.Rules, level.Spawn.Position.Vector(), markers)
 	if err != nil {
 		return nil, err
 	}
 	s.LevelID = level.ID
+	if err := s.configureLevelEntities(level, cfg.EntrySpawn); err != nil {
+		return nil, err
+	}
+	if err := s.configureKeenMechanics(level); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -90,20 +123,23 @@ func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallbackSpawn math
 		cfg.GargCount = 0
 	}
 	s := &Session{
-		Rules:     rules,
-		World:     world,
-		Config:    cfg,
-		commands:  make([]Command, len(cfg.Players)),
-		spawns:    make(map[ActorKind][]maths.Vec3),
-		nav:       make(map[ActorKind]*navGrid),
-		fallback:  fallbackSpawn,
-		botCursor: make(map[ActorKind]int),
+		Rules:        rules,
+		World:        world,
+		Config:       cfg,
+		commands:     make([]Command, len(cfg.Players)),
+		spawns:       make(map[ActorKind][]SpawnMarker),
+		nav:          make(map[ActorKind]*navGrid),
+		fallback:     fallbackSpawn,
+		botCursor:    make(map[ActorKind]int),
+		savedCheck:   make(map[ActorID]checkpointState),
+		doorInside:   make(map[int]map[ActorID]bool),
+		doorCooldown: make(map[int]map[ActorID]float32),
 	}
 	for _, m := range markers {
-		s.spawns[m.Kind] = append(s.spawns[m.Kind], m.Position)
+		s.spawns[m.Kind] = append(s.spawns[m.Kind], m)
 	}
 	if len(s.spawns[KindKeen]) == 0 {
-		s.spawns[KindKeen] = []maths.Vec3{fallbackSpawn}
+		s.spawns[KindKeen] = []SpawnMarker{{Kind: KindKeen, Position: fallbackSpawn}}
 	}
 	if cfg.YorpCount > 0 || cfg.GargCount > 0 {
 		for _, kind := range []ActorKind{KindYorp, KindGarg} {
@@ -112,16 +148,19 @@ func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallbackSpawn math
 		}
 	}
 	for slot, pc := range cfg.Players {
-		pos := s.chooseSpawn(KindKeen, pc.Team, slot, nil)
-		s.spawnActor(KindKeen, pc.Team, slot, pc.Name, pos, true)
+		marker := s.chooseSpawnMarker(KindKeen, pc.Team, slot, nil)
+		a := s.spawnActor(KindKeen, pc.Team, slot, pc.Name, marker.Position, true)
+		a.Yaw = marker.Yaw
 	}
 	for i := 0; i < cfg.YorpCount; i++ {
-		pos := s.chooseSpawn(KindYorp, TeamAlien, -1, nil)
-		s.spawnActor(KindYorp, TeamAlien, -1, "Yorp", pos, true)
+		marker := s.chooseSpawnMarker(KindYorp, TeamAlien, -1, nil)
+		a := s.spawnActor(KindYorp, TeamAlien, -1, "Yorp", marker.Position, true)
+		a.Yaw = marker.Yaw
 	}
 	for i := 0; i < cfg.GargCount; i++ {
-		pos := s.chooseSpawn(KindGarg, TeamAlien, -1, nil)
-		s.spawnActor(KindGarg, TeamAlien, -1, "Garg", pos, true)
+		marker := s.chooseSpawnMarker(KindGarg, TeamAlien, -1, nil)
+		a := s.spawnActor(KindGarg, TeamAlien, -1, "Garg", marker.Position, true)
+		a.Yaw = marker.Yaw
 	}
 	return s, nil
 }
@@ -158,10 +197,23 @@ func (s *Session) spawnActor(kind ActorKind, team Team, owner int, name string, 
 }
 
 func (s *Session) chooseSpawn(kind ActorKind, team Team, slot int, exclude *Actor) maths.Vec3 {
+	return s.chooseSpawnMarker(kind, team, slot, exclude).Position
+}
+
+func (s *Session) chooseSpawnMarker(kind ActorKind, team Team, slot int, exclude *Actor) SpawnMarker {
 	if kind == KindKeen {
 		list := s.spawns[KindKeen]
 		if len(list) == 0 {
-			return s.fallback
+			return SpawnMarker{Kind: KindKeen, Position: s.fallback}
+		}
+		// Explicit slot properties (1..4) take priority over list order.
+		wantSlot := slot + 1
+		if slot >= 0 {
+			for _, m := range list {
+				if m.Slot == wantSlot {
+					return m
+				}
+			}
 		}
 		idx := slot
 		if idx < 0 {
@@ -179,7 +231,7 @@ func (s *Session) chooseSpawn(kind ActorKind, team Team, slot int, exclude *Acto
 		if len(keens) > 0 {
 			return keens[len(keens)-1]
 		}
-		return s.fallback
+		return SpawnMarker{Kind: kind, Position: s.fallback}
 	}
 	if len(list) == 1 {
 		return list[0]
@@ -201,7 +253,7 @@ func (s *Session) chooseSpawn(kind ActorKind, team Team, slot int, exclude *Acto
 			if !a.Alive || a.Team != team.EnemyTeam() || a == exclude {
 				continue
 			}
-			if candidate.Sub(a.Position).Length() < safeRadius {
+			if candidate.Position.Sub(a.Position).Length() < safeRadius {
 				tooClose = true
 				break
 			}
@@ -320,14 +372,29 @@ func (s *Session) Step(dt float32) []Event {
 		if !a.Alive {
 			a.RespawnTimer -= dt
 			if a.RespawnTimer <= 0 {
-				pos := s.chooseSpawn(a.Kind, a.Team, a.Owner, a)
+				marker := s.chooseSpawnMarker(a.Kind, a.Team, a.Owner, a)
 				if a.Kind == KindKeen {
-					pos = s.chooseSpawn(KindKeen, a.Team, a.Owner, a)
+					marker = s.chooseSpawnMarker(KindKeen, a.Team, a.Owner, a)
+				}
+				pos := marker.Position
+				yaw := marker.Yaw
+				health := a.MaxHealth
+				magazine := a.Weapon.Magazine
+				if a.Kind == KindKeen {
+					if cp, ok := s.savedCheck[a.ID]; ok {
+						pos = cp.Position
+						yaw = cp.Yaw
+						if cp.SaveState {
+							health = cp.Health
+							magazine = cp.Magazine
+						}
+					}
 				}
 				a.Position = pos
 				a.Velocity = maths.Vec3{}
+				a.Yaw = yaw
 				a.Alive = true
-				a.Health = a.MaxHealth
+				a.Health = health
 				a.Grounded = false
 				a.Reloading = false
 				a.ReloadTimer = 0
@@ -340,11 +407,12 @@ func (s *Session) Step(dt float32) []Event {
 				a.path = nil
 				a.repathTimer = 0
 				a.SpawnProtection = 1.5
+				s.clearDoorInsideFor(a.ID)
 				if a.Kind != KindKeen {
 					a.SpawnProtection = 1.0
 				}
 				if a.Kind == KindKeen {
-					a.Magazine = a.Weapon.Magazine
+					a.Magazine = magazine
 				} else {
 					a.VoiceCooldown = 2.5 + float32((uint32(a.ID)*37)%45)/10
 				}
@@ -423,14 +491,27 @@ func (s *Session) Step(dt float32) []Event {
 		}
 	}
 
+	// Moving platforms advance and carry standing actors before movement.
+	s.updateElevators(dt)
+
 	// Movement against static geometry first.
 	blockedCharge := make([]bool, len(s.actors))
+	prevPositions := make([]maths.Vec3, len(s.actors))
+	for i, a := range s.actors {
+		prevPositions[i] = a.Position
+	}
 	for i, a := range s.actors {
 		if !a.Alive {
 			continue
 		}
-		blockedCharge[i] = s.moveActor(a, cmds[i], dt)
+		poleActive := s.actorOnPole(a)
+		blockedCharge[i] = s.moveActor(a, cmds[i], dt, poleActive)
 	}
+	// Locked key doors block Keens unless they carry the matching key, which
+	// is consumed to open the door.
+	s.resolveKeyDoorBlocking(prevPositions)
+	// Lethal/hazard tile volumes can kill any actor regardless of side.
+	s.applyHazardTiles()
 	// Dynamic actor-vs-actor separation plus static re-projection.
 	s.resolveActorCollisions()
 	// Charge state transitions that depend on the movement result.
@@ -450,6 +531,10 @@ func (s *Session) Step(dt float32) []Event {
 	// Alien melee, bites, and charge impacts.
 	s.resolveAlienAttacks()
 
+	// Checkpoints, transport doors, level exits, switches, and pickups.
+	s.updateLevelTriggers(dt)
+	s.updatePickups()
+
 	// Falling out of the world is treated as a silent respawn.
 	for _, a := range s.actors {
 		if a.Alive && a.Position.Y < -60 {
@@ -463,7 +548,7 @@ func (s *Session) Step(dt float32) []Event {
 	return append([]Event(nil), s.events...)
 }
 
-func (s *Session) moveActor(a *Actor, cmd Command, dt float32) bool {
+func (s *Session) moveActor(a *Actor, cmd Command, dt float32, poleActive bool) bool {
 	forward := maths.V3(float32(math.Sin(float64(cmd.Yaw))), 0, -float32(math.Cos(float64(cmd.Yaw)))).Normalize()
 	right := forward.Cross(maths.V3(0, 1, 0)).Normalize()
 	wish := forward.Scale(cmd.Forward).Add(right.Scale(cmd.Strafe))
@@ -471,13 +556,20 @@ func (s *Session) moveActor(a *Actor, cmd Command, dt float32) bool {
 		wish = wish.Normalize()
 	}
 	charging := a.Kind == KindGarg && a.Charge == ChargeDashing
-	return stepActorMovement(s.World, a, wish, cmd.Jump, charging, dt)
+	prevY := a.Position.Y
+	blocked := stepActorMovementMode(s.World, a, wish, cmd.Jump, charging, dt, cmd.Climb, poleActive)
+	s.applyElevatorSupport(a, prevY)
+	return blocked
 }
 
 // stepActorMovement is the shared movement kernel used by the authoritative
 // session and the client-side local predictor. wish is already expressed as a
 // world-space horizontal direction with length <= 1.
 func stepActorMovement(world *physics.Mesh, a *Actor, wish maths.Vec3, jump, charging bool, dt float32) bool {
+	return stepActorMovementMode(world, a, wish, jump, charging, dt, 0, false)
+}
+
+func stepActorMovementMode(world *physics.Mesh, a *Actor, wish maths.Vec3, jump, charging bool, dt, climb float32, poleActive bool) bool {
 	p := profiles[a.Kind]
 	if charging {
 		a.Velocity.X = a.ChargeDir.X * GargChargeSpeed
@@ -504,10 +596,23 @@ func stepActorMovement(world *physics.Mesh, a *Actor, wish maths.Vec3, jump, cha
 			a.Velocity.Z *= friction
 		}
 	}
-	a.Velocity.Y -= p.Gravity * dt
-	if a.Grounded && jump && p.JumpSpeed > 0 && !charging {
-		a.Velocity.Y = p.JumpSpeed
-		a.Grounded = false
+	if poleActive {
+		if climb > 1 {
+			climb = 1
+		}
+		if climb < -1 {
+			climb = -1
+		}
+		a.Velocity.Y = climb * PoleClimbSpeed
+		if climb == 0 {
+			a.Velocity.Y = 0
+		}
+	} else {
+		a.Velocity.Y -= p.Gravity * dt
+		if a.Grounded && jump && p.JumpSpeed > 0 && !charging {
+			a.Velocity.Y = p.JumpSpeed
+			a.Grounded = false
+		}
 	}
 	capsule := profileCapsule(p, a.Position)
 	collided := false
@@ -518,6 +623,9 @@ func stepActorMovement(world *physics.Mesh, a *Actor, wish maths.Vec3, jump, cha
 	}
 	a.Position = capsule.A.Sub(maths.V3(0, p.Radius, 0))
 	a.Grounded = groundCheckWorld(world, a, capsule, p)
+	if poleActive && climb > 0 {
+		a.Grounded = false
+	}
 	if a.Grounded && a.Velocity.Y <= 0 {
 		a.Velocity.Y = 0
 	}

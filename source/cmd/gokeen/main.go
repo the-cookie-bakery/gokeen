@@ -25,6 +25,7 @@ import (
 	"gokeen/gameplay/enemies"
 	"gokeen/gameplay/pickups"
 	"gokeen/gameplay/players"
+	"gokeen/gameplay/session"
 	"gokeen/gameplay/triggers"
 	"gokeen/gameplay/weapons"
 	"gokeen/levels"
@@ -46,6 +47,8 @@ type config struct {
 	yorpCount   int
 	gargCount   int
 	menu        bool
+	levelsDir   string
+	edit        bool
 }
 
 type gameRuntime struct {
@@ -65,6 +68,9 @@ type gameRuntime struct {
 	lastMenuMessage string
 	audio           *audio.Mixer
 	settings        gameSettings
+	library         *levels.Library
+	pendingSpawn    string
+	inPlaytest      bool
 }
 
 type activeEnemy struct {
@@ -102,11 +108,13 @@ func main() {
 	die := flag.Bool("die", false, "show the legacy death model (debug)")
 	yorps := flag.Int("yorps", 8, "number of Yorp bots in the arena")
 	gargs := flag.Int("gargs", 2, "number of Garg bots in the arena")
+	levelsDir := flag.String("levels-dir", "", "directory containing level JSON files")
+	edit := flag.Bool("edit", false, "open the first-person level editor for the selected level")
 	flag.Parse()
 	direct := false
 	flag.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "level", "frames", "fly", "pogo", "autofire", "spawn-at-exit", "die":
+		case "level", "frames", "fly", "pogo", "autofire", "spawn-at-exit", "die", "edit":
 			direct = true
 		}
 	})
@@ -115,7 +123,7 @@ func main() {
 		width: *width, height: *height, fullscreen: *fullscreen,
 		frames: *frames, title: *title, fly: *fly, pogo: *pogo, autofire: *autofire,
 		spawnAtExit: *spawnAtExit, die: *die, yorpCount: *yorps, gargCount: *gargs,
-		menu: !direct,
+		menu: !direct, levelsDir: *levelsDir, edit: *edit,
 	}
 	if err := run(cfg, levels.LevelID(*levelID)); err != nil {
 		fmt.Fprintln(os.Stderr, "gokeen:", err)
@@ -173,13 +181,22 @@ func run(cfg config, start levels.LevelID) error {
 		mixer.Start()
 		defer mixer.Close()
 	}
+	levelDir := cfg.levelsDir
+	if levelDir == "" {
+		levelDir = levels.DefaultDir()
+	}
 	rt := &gameRuntime{
 		window: window, renderer: renderer, store: store, pack: pack, cfg: cfg,
 		keys: make(map[int]bool), mouse: make(map[int]bool),
 		clock: core.NewWallClock(), player: player, signals: signals, audio: mixer, settings: settings,
+		library: levels.NewLibrary(levelDir, levels.StoreResolver{Store: store}),
 	}
 	if cfg.menu {
 		return rt.runMenu()
+	}
+	if cfg.edit {
+		_, _, err := rt.editLevel(start)
+		return err
 	}
 	window.CaptureMouse()
 	current := start
@@ -187,15 +204,23 @@ func run(cfg config, start levels.LevelID) error {
 		var next string
 		var quit bool
 		var err error
-		if current == "arena" && !cfg.fly {
-			next, quit, err = rt.playArena(current)
+		if !cfg.fly {
+			lvl, _, lerr := rt.library.Load(current)
+			if lerr != nil {
+				return lerr
+			}
+			if lvl.Rules != nil && lvl.Rules.Runtime == levels.RuntimeSession {
+				next, quit, err = rt.playArena(current)
+			} else {
+				next, quit, err = rt.playLevel(current)
+			}
 		} else {
 			next, quit, err = rt.playLevel(current)
 		}
 		if err != nil {
 			return err
 		}
-		if quit || next == "" {
+		if quit || next == "" || next == menuSentinel {
 			return nil
 		}
 		current = levels.LevelID(next)
@@ -203,9 +228,9 @@ func run(cfg config, start levels.LevelID) error {
 }
 
 func (g *gameRuntime) playLevel(id levels.LevelID) (next string, quit bool, err error) {
-	level, err := levels.LoadEmbedded(id, levels.StoreResolver{Store: g.store}, nil)
+	level, _, err := g.library.Load(id)
 	if err != nil {
-		return "", false, fmt.Errorf("load embedded level: %w", err)
+		return "", false, fmt.Errorf("load level %q: %w", id, err)
 	}
 	fmt.Printf("GoKeen: level %s loaded (%d entities)\n", level.ID, len(level.Entities))
 	g.player.SetPogoRule(level.PogoAllowed())
@@ -243,31 +268,31 @@ func (g *gameRuntime) playLevel(id levels.LevelID) (next string, quit bool, err 
 	projectiles := make([]projectileSlot, 16)
 
 	if !g.cfg.fly {
-		playerInstance, err = g.renderer.AddSkinnedInstance(g.store, "player_keen_skinned", map[string]animations.ClipID{
-			"walk":  "clip_keen_walk",
-			"shoot": "clip_keen_shoot",
-			"jump":  "clip_keen_jump",
-			"die":   "clip_keen_die",
+		playerInstance, err = g.renderer.AddSkinnedInstance(g.store, "shared/mesh/character/keen_skinned", map[string]animations.ClipID{
+			"walk":  "shared/clip/character/keen_walk",
+			"shoot": "shared/clip/character/keen_shoot",
+			"jump":  "shared/clip/character/keen_jump",
+			"die":   "shared/clip/character/keen_die",
 		})
 		if err != nil {
 			return "", false, fmt.Errorf("add skinned player mesh: %w", err)
 		}
 		playerInstance.SetClip("walk")
 		playerInstance.SetPaused(true)
-		playerRig, _, _ = buildLocomotionRig(g.store, "player_keen_skinned", keenRigSpec(playerModelScale))
-		playerPogoInstance, err = g.renderer.AddSkinnedInstance(g.store, "player_keen_pogo", map[string]animations.ClipID{
-			"pogo": "clip_keen_pogo",
+		playerRig, _, _ = buildLocomotionRig(g.store, "shared/mesh/character/keen_skinned", keenRigSpec(playerModelScale))
+		playerPogoInstance, err = g.renderer.AddSkinnedInstance(g.store, "shared/mesh/character/keen_pogo", map[string]animations.ClipID{
+			"pogo": "shared/clip/character/keen_pogo",
 		})
 		if err != nil {
 			return "", false, fmt.Errorf("add pogo player mesh: %w", err)
 		}
 		playerPogoInstance.SetClip("pogo")
 		playerPogoInstance.SetTransform(maths.M4Scale(maths.Vec3{}))
-		playerMesh, err := g.store.Mesh("player_keen_skinned")
+		playerMesh, err := g.store.Mesh("shared/mesh/character/keen_skinned")
 		if err != nil {
 			return "", false, err
 		}
-		pogoMesh, err := g.store.Mesh("player_keen_pogo")
+		pogoMesh, err := g.store.Mesh("shared/mesh/character/keen_pogo")
 		if err != nil {
 			return "", false, err
 		}
@@ -295,12 +320,12 @@ func (g *gameRuntime) playLevel(id levels.LevelID) (next string, quit bool, err 
 				break
 			}
 		}
-		gunInstance, err = g.renderer.AddMeshInstance(g.store, "item_gun")
+		gunInstance, err = g.renderer.AddMeshInstance(g.store, "shared/mesh/item/gun")
 		if err != nil {
 			return "", false, fmt.Errorf("add gun mesh: %w", err)
 		}
 		for i := range projectiles {
-			inst, err := g.renderer.AddMeshInstance(g.store, "laser_bolt")
+			inst, err := g.renderer.AddMeshInstance(g.store, "shared/mesh/effect/laser_bolt")
 			if err != nil {
 				return "", false, fmt.Errorf("add projectile mesh: %w", err)
 			}
@@ -311,7 +336,7 @@ func (g *gameRuntime) playLevel(id levels.LevelID) (next string, quit bool, err 
 			switch spec.Type {
 			case "yorp":
 				enemy := enemies.New(spec.Transform.Position.Vector())
-				instance, err := g.renderer.AddMeshInstance(g.store, "yorp")
+				instance, err := g.renderer.AddMeshInstance(g.store, "shared/mesh/enemy/yorp")
 				if err != nil {
 					return "", false, fmt.Errorf("add yorp mesh: %w", err)
 				}
@@ -351,9 +376,9 @@ func (g *gameRuntime) playLevel(id levels.LevelID) (next string, quit bool, err 
 				if len(spec.Properties) > 0 {
 					_ = json.Unmarshal(spec.Properties, &cfg)
 				}
-				mesh, err := g.store.Mesh("exit_sign")
+				mesh, err := g.store.Mesh("shared/mesh/prop/exit_sign")
 				if err == nil {
-					instance, err := g.renderer.AddMeshInstance(g.store, "exit_sign")
+					instance, err := g.renderer.AddMeshInstance(g.store, "shared/mesh/prop/exit_sign")
 					if err != nil {
 						return "", false, fmt.Errorf("add exit mesh: %w", err)
 					}
@@ -683,37 +708,29 @@ func (g *gameRuntime) playLevel(id levels.LevelID) (next string, quit bool, err 
 }
 
 func (g *gameRuntime) buildCollision(level *levels.Level) *physics.Mesh {
-	if len(level.Geometry) == 0 {
+	if len(level.Geometry) == 0 && len(level.Tiles) == 0 {
 		return nil
 	}
-	collisionID := level.Geometry[0].Collision
-	if collisionID == "" {
-		collisionID = level.Geometry[0].Mesh
-	}
-	mesh, err := g.store.Mesh(assets.MeshID(collisionID))
+	world, err := session.WorldFromLevel(g.store, level)
 	if err != nil {
-		fmt.Printf("warning: collision mesh %q unavailable: %v\n", collisionID, err)
+		fmt.Printf("warning: collision world unavailable: %v\n", err)
 		return nil
 	}
-	positions := make([]maths.Vec3, len(mesh.Vertices))
-	for i, v := range mesh.Vertices {
-		positions[i] = v.Position
-	}
-	return physics.NewMesh(physics.TrianglesFromIndexed(positions, mesh.Indices))
+	return world
 }
 
 func pickupMeshID(item pickups.Item) assets.MeshID {
 	switch item {
 	case pickups.Pogo:
-		return "item_pogo"
+		return "shared/mesh/item/pogo"
 	case pickups.Gun:
-		return "item_gun"
+		return "shared/mesh/item/gun"
 	case pickups.BlueKey:
-		return "item_key"
+		return "shared/mesh/item/key"
 	case pickups.Pizza:
-		return "item_pizza"
+		return "shared/mesh/item/pizza"
 	case pickups.Soda:
-		return "item_soda"
+		return "shared/mesh/item/soda"
 	default:
 		return ""
 	}
@@ -762,6 +779,9 @@ func (c *camera) right() maths.Vec3 {
 
 func (c *camera) update(dt float32, keys map[int]bool) {
 	speed := c.speed
+	if keys[1073742049] || keys[1073742053] {
+		speed *= 4
+	}
 	var move maths.Vec3
 	fwd := maths.V3(c.forward().X, 0, c.forward().Z).Normalize()
 	right := maths.V3(c.right().X, 0, c.right().Z).Normalize()

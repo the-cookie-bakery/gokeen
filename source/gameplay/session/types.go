@@ -71,6 +71,17 @@ type Config struct {
 	YorpCount  int
 	GargCount  int
 	ScoreLimit int
+	// EntrySpawn optionally names an entity in the level where the first human
+	// slot enters (sublevel doors / returns). Empty uses the normal spawns.
+	EntrySpawn string
+}
+
+// Transition describes a pending level change triggered by a door.
+type Transition struct {
+	Level  string
+	Spawn  string
+	Return string
+	Done   bool
 }
 
 // Command is one actor's input for a simulation tick. Humans provide it from
@@ -84,6 +95,9 @@ type Command struct {
 	Jump    bool
 	Fire    bool
 	Reload  bool
+	// Climb is vertical pole movement (-1 down .. 1 up) while overlapping a
+	// climbable pole tile.
+	Climb float32
 }
 
 type Profile struct {
@@ -205,6 +219,12 @@ type Actor struct {
 	ReloadTimer  float32
 	FireCooldown float32
 
+	// Keen pickup / key state.
+	PogoEnabled bool
+	HasGun      bool
+	Keys        uint8
+	PickupScore int
+
 	// Shared transient combat state.
 	AttackCooldown  float32
 	SpawnProtection float32
@@ -302,7 +322,38 @@ const (
 	EventYorpAttack   EventType = "yorp_attack"
 	EventGargBite     EventType = "garg_bite"
 	EventMatchWon     EventType = "match_won"
+	EventCheckpoint   EventType = "checkpoint"
+	EventTeleport     EventType = "teleport"
+	EventLevelExit    EventType = "level_exit"
+	EventPickup       EventType = "pickup"
+	EventDoorOpen     EventType = "door_open"
+	EventSwitch       EventType = "switch"
+	EventHazard       EventType = "hazard"
 )
+
+// Key bit masks stored in Actor.Keys.
+const (
+	KeyBlue uint8 = 1 << iota
+	KeyYellow
+	KeyRed
+	KeyGreen
+)
+
+// KeyMask returns the key bit for a color name, or zero for unknown colors.
+func KeyMask(color string) uint8 {
+	switch color {
+	case "blue":
+		return KeyBlue
+	case "yellow":
+		return KeyYellow
+	case "red":
+		return KeyRed
+	case "green":
+		return KeyGreen
+	default:
+		return 0
+	}
+}
 
 // Event describes something that happened during a tick. Clients use these for
 // feedback (tracers, hit markers, kill feed) and future networking.

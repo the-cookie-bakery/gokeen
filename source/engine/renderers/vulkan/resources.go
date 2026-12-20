@@ -234,35 +234,58 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 		mat assets.Material
 	}
 	var pending []pendingMaterial
+	type sceneMeshEntry struct {
+		mesh  assets.Mesh
+		model maths.Mat4
+	}
+	var sceneMeshes []sceneMeshEntry
 	for _, geometry := range level.Geometry {
+		if geometry.Visible != nil && !*geometry.Visible {
+			continue
+		}
 		mesh, err := store.Mesh(assets.MeshID(geometry.Mesh))
 		if err != nil {
 			return err
 		}
+		sceneMeshes = append(sceneMeshes, sceneMeshEntry{
+			mesh: mesh, model: geometry.Transform.Transform().Matrix(),
+		})
+	}
+	if tileVisual, _, hasTiles, err := levels.BuildTileMeshes(level, store.Pack()); err != nil {
+		return err
+	} else if hasTiles {
+		sceneMeshes = append(sceneMeshes, sceneMeshEntry{mesh: tileVisual, model: maths.M4Identity()})
+	}
+	for _, entry := range sceneMeshes {
+		mesh := entry.mesh
 		gpu, err := r.uploadMesh(mesh)
 		if err != nil {
 			return err
 		}
-		model := geometry.Transform.Transform().Matrix()
+		model := entry.model
 		for _, sub := range mesh.Submeshes {
 			if sub.IndexCount == 0 {
 				continue
 			}
 			var material *gpuMaterial
-			if sub.Material == "" {
-				material = &gpuMaterial{baseColor: [4]float32{1, 1, 1, 1}, parameters: [4]float32{0, 16, 0, 1}}
-			} else {
-				if !materialSet[sub.Material] {
-					mat, err := store.Material(sub.Material)
-					if err != nil {
-						return err
-					}
-					pending = append(pending, pendingMaterial{id: sub.Material, mat: mat})
-					r.materials[sub.Material] = &gpuMaterial{}
-					materialSet[sub.Material] = true
+			matID := sub.Material
+			if matID == "" {
+				if fallback, ok := store.Pack().TileMaterial(level.Style, levels.TileFloor); ok {
+					matID = fallback
+				} else {
+					matID = "shared/material/debug/default"
 				}
-				material = r.materials[sub.Material]
 			}
+			if !materialSet[matID] {
+				mat, err := store.Material(matID)
+				if err != nil {
+					return err
+				}
+				pending = append(pending, pendingMaterial{id: matID, mat: mat})
+				r.materials[matID] = &gpuMaterial{}
+				materialSet[matID] = true
+			}
+			material = r.materials[matID]
 			r.draws = append(r.draws, drawItem{
 				mesh: gpu, material: material, model: model,
 				indexStart: sub.IndexStart, indexCount: sub.IndexCount,
@@ -353,6 +376,19 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 	r.skyGround = [4]float32{fogCol[0] * 0.35, fogCol[1] * 0.35, fogCol[2] * 0.4, 1}
 	r.skyZenith = [4]float32{fogCol[0]*0.22 + 0.015, fogCol[1]*0.24 + 0.022, fogCol[2]*0.4 + 0.065, 1}
 	r.levelLights = r.levelLights[:0]
+	addPointLight := func(pos maths.Vec3, col levels.RGB, intensity, radius float32) {
+		if radius <= 0 {
+			radius = 18
+		}
+		if len(r.levelLights) >= maxSceneLights {
+			return
+		}
+		r.levelLights = append(r.levelLights, gpuLight{
+			PosRadius:      [4]float32{pos.X, pos.Y, pos.Z, radius},
+			ColorIntensity: [4]float32{col[0] * intensity, col[1] * intensity, col[2] * intensity, 1},
+			DirType:        [4]float32{0, 0, 0, 0},
+		})
+	}
 	for _, spec := range level.Lights {
 		var l gpuLight
 		pos := spec.Transform.Position.Vector()
@@ -395,6 +431,9 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 		if len(r.levelLights) < maxSceneLights {
 			r.levelLights = append(r.levelLights, l)
 		}
+	}
+	for _, src := range levels.TileLightSources(level) {
+		addPointLight(src.Position, src.Light.Color, src.Light.Intensity, src.Light.Range)
 	}
 	r.dynamicLights = nil
 	return nil

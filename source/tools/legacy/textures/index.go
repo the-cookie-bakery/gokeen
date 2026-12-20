@@ -89,6 +89,27 @@ func (i *Index) Resolve(name string) (Result, error) {
 	if len(matches) == 0 {
 		return Result{}, fmt.Errorf("%w: %s", ErrNotFound, name)
 	}
+	if len(matches) > 1 {
+		// Prefer a candidate whose path ends with the requested relative path.
+		// This keeps .../Garg2/GargUV1e.png distinct from
+		// .../Garg2/GargDead/GargUV1e.png when a brush references it with
+		// legacy "..\\" segments.
+		suffix := strings.ToLower(norm)
+		for strings.HasPrefix(suffix, "../") {
+			suffix = strings.TrimPrefix(suffix, "../")
+		}
+		var suffixMatches []string
+		if suffix != base && suffix != "" {
+			for _, rel := range matches {
+				if strings.HasSuffix(strings.ToLower(filepath.ToSlash(rel)), "/"+suffix) {
+					suffixMatches = append(suffixMatches, rel)
+				}
+			}
+		}
+		if len(suffixMatches) == 1 {
+			return i.result(suffixMatches[0], false)
+		}
+	}
 	rel := matches[0]
 	return i.result(rel, len(matches) > 1)
 }

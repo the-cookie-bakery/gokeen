@@ -6,27 +6,27 @@ import (
 )
 
 func (c *Converter) AddProceduralAssets() {
-	if _, ok := c.pack.Textures["tex_white"]; !ok {
-		c.pack.Textures["tex_white"] = assets.Texture{
-			ID: "tex_white", Name: "white", Width: 1, Height: 1,
+	if _, ok := c.pack.Textures["shared/texture/debug/white"]; !ok {
+		c.pack.Textures["shared/texture/debug/white"] = assets.Texture{
+			ID: "shared/texture/debug/white", Name: "white", Width: 1, Height: 1,
 			Format: assets.TextureFormatRGBA8, Data: []byte{255, 255, 255, 255},
 		}
 	}
-	if _, ok := c.pack.Materials["mat_debug"]; !ok {
-		c.pack.Materials["mat_debug"] = assets.Material{
-			ID: "mat_debug", Name: "debug", BaseColor: [4]float32{1, 1, 1, 1},
+	if _, ok := c.pack.Materials["shared/material/debug/default"]; !ok {
+		c.pack.Materials["shared/material/debug/default"] = assets.Material{
+			ID: "shared/material/debug/default", Name: "debug", BaseColor: [4]float32{1, 1, 1, 1},
 			Specular: [3]float32{0.2, 0.2, 0.2}, Shininess: 16,
-			Layers: []assets.MaterialLayer{{Texture: "tex_white", UVSet: 0, Blend: assets.BlendReplace}},
+			Layers: []assets.MaterialLayer{{Texture: "shared/texture/debug/white", UVSet: 0, Blend: assets.BlendReplace}},
 		}
 	}
-	if _, ok := c.pack.Materials["mat_laser"]; !ok {
-		c.pack.Materials["mat_laser"] = assets.Material{
-			ID: "mat_laser", Name: "laser", BaseColor: [4]float32{0.2, 1, 1, 1},
+	if _, ok := c.pack.Materials["shared/material/effect/laser"]; !ok {
+		c.pack.Materials["shared/material/effect/laser"] = assets.Material{
+			ID: "shared/material/effect/laser", Name: "laser", BaseColor: [4]float32{0.2, 1, 1, 1},
 			Specular: [3]float32{0.5, 0.5, 0.5}, Shininess: 64,
-			Layers: []assets.MaterialLayer{{Texture: "tex_white", UVSet: 0, Blend: assets.BlendReplace}},
+			Layers: []assets.MaterialLayer{{Texture: "shared/texture/debug/white", UVSet: 0, Blend: assets.BlendReplace}},
 		}
 	}
-	if _, ok := c.pack.Meshes["debug_cube"]; ok {
+	if _, ok := c.pack.Meshes["shared/mesh/debug/cube"]; ok {
 		return
 	}
 	vertices := []assets.Vertex{
@@ -43,17 +43,17 @@ func (c *Converter) AddProceduralAssets() {
 		indices = append(indices, base, base+1, base+2, base, base+2, base+3)
 	}
 	mesh := assets.Mesh{
-		ID: "debug_cube", Name: "debug cube",
+		ID: "shared/mesh/debug/cube", Name: "debug cube",
 		Bounds:    maths.NewAABB(maths.V3(-0.5, -0.5, -0.5), maths.V3(0.5, 0.5, 0.5)),
 		Vertices:  vertices,
 		Indices:   indices,
-		Submeshes: []assets.Submesh{{Material: "mat_debug", IndexStart: 0, IndexCount: uint32(len(indices))}},
+		Submeshes: []assets.Submesh{{Material: "shared/material/debug/default", IndexStart: 0, IndexCount: uint32(len(indices))}},
 	}
 	c.pack.Meshes[mesh.ID] = mesh
 	laser := mesh
-	laser.ID = "laser_bolt"
+	laser.ID = "shared/mesh/effect/laser_bolt"
 	laser.Name = "laser bolt"
-	laser.Submeshes = []assets.Submesh{{Material: "mat_laser", IndexStart: 0, IndexCount: uint32(len(indices))}}
+	laser.Submeshes = []assets.Submesh{{Material: "shared/material/effect/laser", IndexStart: 0, IndexCount: uint32(len(indices))}}
 	c.pack.Meshes[laser.ID] = laser
 }
 

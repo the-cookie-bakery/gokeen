@@ -1,0 +1,117 @@
+package levels
+
+import (
+	"encoding/json"
+	"testing"
+
+	maths "gokeen/engine/mathematics"
+)
+
+func TestKeenTileKindsBuildVisualCollisionAndVolumes(t *testing.T) {
+	level := &Level{
+		FormatVersion: FormatVersion,
+		ID:            "keen_tiles",
+		Name:          "Keen Tiles",
+		Style:         "test",
+		Environment:   Environment{Ambient: RGB{}},
+		Rules:         &Rules{PogoAllowed: false, Runtime: RuntimeSession},
+		Spawn:         Spawn{Position: Vec3{0, 1, 0}},
+		Entities:      []EntitySpec{},
+		Tiles: []TileSpec{
+			{ID: "floor", Kind: TileFloor, Position: Vec3{0, 0, 0}, Rotation: Euler{}},
+			{ID: "hazard", Kind: TileHazard, Position: Vec3{2, 0, 0}, Rotation: Euler{}},
+			{ID: "platform", Kind: TilePlatform, Position: Vec3{4, 0, 0}, Rotation: Euler{}},
+			{ID: "pole", Kind: TilePole, Position: Vec3{6, 0, 0}, Rotation: Euler{}},
+		},
+	}
+	if err := level.Validate(fakeResolver{}, BuiltinRegistry()); err != nil {
+		t.Fatalf("valid keen tiles rejected: %v", err)
+	}
+	visual, collision, hasTiles, err := BuildTileMeshes(level, tileTestPack())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Hazard and pole are visual-only; only floor and platform contribute collision.
+	if !hasTiles || len(visual.Vertices) == 0 || len(collision.Indices) != 72 {
+		t.Fatalf("tile meshes: has=%v visual=%d collisionIndices=%d", hasTiles, len(visual.Vertices), len(collision.Indices))
+	}
+	// Hazard full cell and platform slab must render.
+	if len(visual.Submeshes) != 4 {
+		t.Fatalf("visual submeshes = %d, want 4", len(visual.Submeshes))
+	}
+	sawPlatformSlab := false
+	for _, v := range collision.Vertices {
+		if v.Position.X >= 4 && v.Position.X <= 5 && v.Position.Y >= 0.74 && v.Position.Y <= 1.0 {
+			sawPlatformSlab = true
+			break
+		}
+	}
+	if !sawPlatformSlab {
+		t.Fatal("platform collision does not occupy the thin top slab")
+	}
+	hazards := HazardTileVolumes(level)
+	if len(hazards) != 1 || hazards[0].ID != "hazard" || hazards[0].Min != (maths.Vec3{X: 2, Y: 0, Z: 0}) || hazards[0].Max != (maths.Vec3{X: 3, Y: 1, Z: 1}) {
+		t.Fatalf("hazard volumes = %+v", hazards)
+	}
+	poles := PoleTileVolumes(level)
+	if len(poles) != 1 || poles[0].ID != "pole" || poles[0].Min != (maths.Vec3{X: 6, Y: 0, Z: 0}) || poles[0].Max != (maths.Vec3{X: 7, Y: 1, Z: 1}) {
+		t.Fatalf("pole volumes = %+v", poles)
+	}
+}
+
+func TestKeenEntityValidation(t *testing.T) {
+	base := func(entities []EntitySpec) *Level {
+		return &Level{
+			FormatVersion: FormatVersion,
+			ID:            "keen_entities",
+			Name:          "Keen Entities",
+			Style:         "legacy64",
+			Environment:   Environment{Ambient: RGB{}},
+			Rules:         &Rules{PogoAllowed: true, Runtime: RuntimeSession},
+			Spawn:         Spawn{Position: Vec3{0, 1, 0}},
+			Entities:      entities,
+			Tiles:         []TileSpec{},
+		}
+	}
+	entity := func(id, typ string, props any) EntitySpec {
+		raw, _ := json.Marshal(props)
+		return EntitySpec{
+			ID: id, Type: typ,
+			Transform:  TransformSpec{Position: Vec3{2, 0, 0}, Rotation: Euler{}},
+			Properties: json.RawMessage(raw),
+		}
+	}
+	valid := base([]EntitySpec{
+		entity("door_1", "key_door", KeyDoorProps{VolumeProps: VolumeProps{Size: &Vec3{1, 3, 1}}, Key: "blue"}),
+		entity("elev_1", "elevator", ElevatorProps{VolumeProps: VolumeProps{Size: &Vec3{2, 1, 2}}, TargetPosition: Vec3{2, 3, 0}, Speed: 2, Wait: 0.5}),
+		entity("sw_1", "switch", SwitchProps{VolumeProps: VolumeProps{Size: &Vec3{1, 2, 1}}, Link: "door_1", Cooldown: 0.25}),
+	})
+	if err := valid.Validate(fakeResolver{}, BuiltinRegistry()); err != nil {
+		t.Fatalf("valid keen entities rejected: %v", err)
+	}
+	badKey := base([]EntitySpec{
+		entity("door_1", "key_door", KeyDoorProps{VolumeProps: VolumeProps{Size: &Vec3{1, 3, 1}}, Key: "purple"}),
+	})
+	if err := badKey.Validate(fakeResolver{}, BuiltinRegistry()); err == nil {
+		t.Fatal("invalid key color accepted")
+	}
+	badLink := base([]EntitySpec{
+		entity("sw_1", "switch", SwitchProps{VolumeProps: VolumeProps{Size: &Vec3{1, 2, 1}}, Link: "missing"}),
+	})
+	if err := badLink.Validate(fakeResolver{}, BuiltinRegistry()); err == nil {
+		t.Fatal("dangling switch link accepted")
+	}
+	badTarget := base([]EntitySpec{
+		entity("exit_1", "level_exit", ExitProps{VolumeProps: VolumeProps{Size: &Vec3{1, 3, 1}}, TargetLevel: "next"}),
+		entity("sw_1", "switch", SwitchProps{VolumeProps: VolumeProps{Size: &Vec3{1, 2, 1}}, Link: "exit_1"}),
+	})
+	if err := badTarget.Validate(fakeResolver{}, BuiltinRegistry()); err == nil {
+		t.Fatal("switch linked to unsupported entity accepted")
+	}
+	badElevator := base([]EntitySpec{
+		entity("elev_1", "elevator", ElevatorProps{VolumeProps: VolumeProps{Size: &Vec3{2, 1, 2}}, TargetPosition: Vec3{2.5, 3, 0}}),
+	})
+	if err := badElevator.Validate(fakeResolver{}, BuiltinRegistry()); err == nil {
+		t.Fatal("off-grid elevator target accepted")
+	}
+}

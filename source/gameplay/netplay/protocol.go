@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	ProtocolVersion = 2
+	ProtocolVersion = 3
 	DiscoveryPort   = 27114
 	DefaultPort     = 27115
 	MaxPlayersLimit = 8
@@ -117,13 +117,14 @@ type DiscoveryInfo struct {
 
 // TCP control messages are newline-delimited JSON.
 type controlMessage struct {
-	Type    string      `json:"type"`
-	Version int         `json:"version,omitempty"`
-	Name    string      `json:"name,omitempty"`
-	Message string      `json:"message,omitempty"`
-	Slot    int         `json:"slot,omitempty"`
-	Token   uint32      `json:"token,omitempty"`
-	Lobby   *LobbyState `json:"lobby,omitempty"`
+	Type      string      `json:"type"`
+	Version   int         `json:"version,omitempty"`
+	Name      string      `json:"name,omitempty"`
+	Message   string      `json:"message,omitempty"`
+	Slot      int         `json:"slot,omitempty"`
+	Token     uint32      `json:"token,omitempty"`
+	Lobby     *LobbyState `json:"lobby,omitempty"`
+	LevelJSON string      `json:"level_json,omitempty"`
 }
 
 func jsonUnmarshal(data []byte, v any) error {
@@ -160,6 +161,11 @@ func EncodeInput(token, seq uint32, cmd session.Command) []byte {
 	if cmd.Reload {
 		flags |= 4
 	}
+	if cmd.Climb > 0 {
+		flags |= 8
+	} else if cmd.Climb < 0 {
+		flags |= 16
+	}
 	binary.LittleEndian.PutUint32(buf[28:32], flags)
 	return buf
 }
@@ -178,6 +184,11 @@ func DecodeInput(data []byte) (token, seq uint32, cmd session.Command, err error
 	cmd.Jump = flags&1 != 0
 	cmd.Fire = flags&2 != 0
 	cmd.Reload = flags&4 != 0
+	if flags&8 != 0 {
+		cmd.Climb = 1
+	} else if flags&16 != 0 {
+		cmd.Climb = -1
+	}
 	if math.IsNaN(float64(cmd.Forward)) || math.IsNaN(float64(cmd.Strafe)) ||
 		math.IsNaN(float64(cmd.Yaw)) || math.IsNaN(float64(cmd.Pitch)) {
 		return 0, 0, cmd, errors.New("non-finite input")
@@ -203,6 +214,13 @@ var eventTypeCodes = map[session.EventType]uint8{
 	session.EventGargVoice:    15,
 	session.EventYorpAttack:   16,
 	session.EventGargBite:     17,
+	session.EventCheckpoint:   18,
+	session.EventTeleport:     19,
+	session.EventLevelExit:    20,
+	session.EventPickup:       21,
+	session.EventDoorOpen:     22,
+	session.EventSwitch:       23,
+	session.EventHazard:       24,
 }
 
 var codeEventTypes = func() map[uint8]session.EventType {
@@ -221,6 +239,8 @@ func eventVectorCount(t session.EventType) int {
 		return 9
 	case session.EventChargeStart, session.EventChargeDash, session.EventChargeImpact, session.EventGargBite:
 		return 6
+	case session.EventPickup, session.EventDoorOpen, session.EventSwitch, session.EventHazard:
+		return 3
 	default:
 		return 0
 	}
@@ -281,6 +301,12 @@ func EncodeSnapshot(token, ackSeq uint32, snap session.Snapshot) ([]byte, error)
 		}
 		if a.ChargeHit {
 			flags |= 8
+		}
+		if a.PogoEnabled {
+			flags |= 16
+		}
+		if a.HasGun {
+			flags |= 32
 		}
 		buf.WriteByte(flags)
 		if err := write(int16(a.Health)); err != nil {
@@ -459,6 +485,8 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 		a.Grounded = flags&2 != 0
 		a.Reloading = flags&4 != 0
 		a.ChargeHit = flags&8 != 0
+		a.PogoEnabled = flags&16 != 0
+		a.HasGun = flags&32 != 0
 		a.Health = int(health)
 		a.MaxHealth = int(maxHealth)
 		a.Position = maths.V3(vals[0], vals[1], vals[2])

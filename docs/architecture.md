@@ -31,8 +31,11 @@ structure. This table is the quick reference for what actually exists.
 | B3D/3DS/`.dat` parsing | Implemented; `.dat` semantics partial |
 | Static glTF export | Implemented |
 | Skinned glTF export | Not implemented |
-| Level JSON/validation | Implemented |
-| Entity registry | Implemented; runtime spawning is still an ad-hoc switch |
+| Level JSON/validation | Implemented (v3 extended in place; rules.runtime required) |
+| Level library/filesystem save-load | Implemented: `levels/data/*.json`, atomic save, embedded fallback |
+| Asset styles/groups | Implemented: `common` shared asset set and `arena` style asset set, manifest v2 with style/category/group, namespaced asset IDs, pack style registry and fallback chain; see `assets.md` |
+| Entity registry | Implemented for built-in gameplay entities; shared by loader/session/levelcheck/editor |
+| Level selection and editor | Implemented: menu level dialog, first-person grid entity editor, playtest toggle |
 | SDL2 window/events | Implemented |
 | SDL2 gamepad/audio | Not implemented |
 | Vulkan static mesh rendering | Implemented |
@@ -94,8 +97,9 @@ source/
     data/                    embedded level JSON
     format/loader/registry/validation/backport manifest
   assets/
+    common/                  shared asset set (style id `shared`)
+    arena/                   first style asset set (style id `arena`)
     pack/                    generated embedded `.gkp`
-    sources/                 editable glTF, PNG, source manifest
   shaders/                   GLSL + embedded SPIR-V
   tools/legacy/
     b3d/ threeds/ leveldat/ textures/ gltf/ verify/ importer/
@@ -146,6 +150,24 @@ Gameplay-specific component definitions live under `source/entities/components`.
 
 ### Assets
 
+See `docs/assets.md` for the full asset structure and conventions. In brief:
+
+- `source/assets/common/` is the shared asset set backing style id `shared`;
+  assets there are available to all level styles through style fallback.
+- `source/assets/arena/` is the first complete style asset set, with style id
+  `arena` and `fallback_style: "shared"`.
+- Each asset set has `style.json` and manifest v2 `assets.json` at its root and
+  uses `<asset-set>/<category>/<asset-name>/<asset-name>.{gltf,bin}` plus
+  `textures/<asset-name><N>.png`.
+- Categories include `blocks`, `items`, `props`, `enemies`, `characters`,
+  `specials`, and `audio`; the arena style currently has split block assets
+  (`floor`, `high`, `ramp`, `wall`, `cover`, `tunnel`, `overlook`, `spawn`,
+  `border`) and prop assets (`light-alien`, `light-cool`, `skyline`).
+- Canonical asset IDs are `<style>/<kind>/<category>/<name>`; source manifests
+  list relative paths and never reference files outside `source/`.
+- `TileMaterial` and `LightMaterial` resolve through the style fallback chain,
+  and level JSON requires a `style` field.
+
 Asset IDs are typed strings:
 
 ```go
@@ -176,27 +198,63 @@ limits, hashes, and cross-references before exposing typed lookups.
 A level is a typed JSON document:
 
 - Environment and lighting.
-- Explicit gameplay rules, currently `rules.pogo_allowed` (required in every
-  level; no implicit default).
-- Geometry instances referencing mesh assets.
+- Explicit gameplay rules: `rules.pogo_allowed` and `rules.runtime`
+  (`session` or `legacy`), both required in every level; no implicit default.
+- Geometry instances referencing mesh assets (editor v1 reuses existing
+  geometry meshes as the base for new levels).
+- `tiles`: grid building blocks (`floor`/`wall`/`ramp`/`cover`/`tunnel`/`high`)
+  plus `light` tiles with min-corner grid positions and 90° ramp rotations.
+  Light tiles carry a warm/cool/alien config and a `visible` flag: transparent
+  lights emit point light only with no geometry/collision, visible lights also
+  add an emissive visual-only 1x1x1 cube. Solid and light tiles may share a
+  cell. `levels.BuildTileMeshes` compiles visual/collision meshes separately;
+  `TileLightSources` feeds point lights into `UploadScene`.
+- One global grid dimension `levels.GridSize = 1.0 m`. Validation rejects
+  off-grid spawn/geometry/entity/tile/light/trigger positions, trigger volumes,
+  and transport destinations; `gokeen-levelcheck` also verifies every vertex of
+  referenced level geometry meshes. The arena generator and the legacy B3D
+  importer (`SnapMeshToGrid`) both conform to the same grid.
 - Spawn point.
-- Entities with typed properties.
+- Entities with typed properties decoded through `levels.BuiltinRegistry()`:
+  `keen_spawn` (slot 1–4), `yorp_spawn`, `garg_spawn`, `checkpoint`,
+  `exit`/`level_exit`, `sublevel_door`, `transport_door`, plus legacy
+  `pickup`/`yorp`. Door/checkpoint properties include a trigger volume
+  (`size`/`radius`/`offset`); transport doors carry a `link` or explicit target
+  position/rotation and cooldown.
 - Triggers.
 - Lights.
 - Optional editor metadata.
+
+`levels.Library` resolves editable files from `levels/data` (or
+`-levels-dir`/`GOKEEN_LEVELS_DIR`) with embedded fallback, validates with the
+shared registry, and writes canonical pretty JSON atomically. The menu level
+dialog lists/creates/duplicates/renames/deletes levels and launches play or the
+editor. New levels choose a style from the pack (Keen episodes sorted first) and
+start as a blank grid template with a Keen spawn; duplicate copies the level
+into the selected style. The editor palette is filtered through the level
+style's fallback chain (`Pack.TileMaterial`/`HasLightType`). The first-person
+editor uses a noclip fly camera, mouse-wheel placement distance, fixed 1 m cell
+snapping, a highlighted hovered grid cell with colored/sized tile/entity ghost
+preview, a sorted palette/selection sidebar
+(entities plus building tiles; `Shift+wheel` cycles palette entries),
+projected entity/trigger markers, tile/entity property editing, undo/redo,
+saving, live scene re-upload when tiles change, and in-memory playtest through
+the session runtime. The UI batch exposes projected triangle/quad primitives for
+translucent tile and preview cube faces; `UploadScene` uploads generated tile
+meshes alongside referenced geometry meshes.
 
 The loader:
 
 1. Strictly decodes known fields.
 2. Rejects unknown runtime fields.
 3. Resolves asset references.
-4. Validates IDs, transforms, bounds, and entity properties.
+4. Validates IDs, transforms, bounds, entity properties, and cross-entity door
+   links (using the built-in registry).
 5. Produces a runtime `Level` value.
 
-A typed entity registry exists with definitions for type name, display metadata,
-property decoding, and spawn metadata. The current runtime still spawns
-`yorp`, `pickup`, and `exit` through a switch in `cmd/gokeen`, so registry-driven
-spawning and full property validation remain planned.
+The legacy third-person runtime still spawns `yorp`, `pickup`, and `exit`
+through its existing switch in `cmd/gokeen`, while session levels and the
+editor decode the same entities through `levels.BuiltinRegistry()`.
 
 ## Platform Layer
 
@@ -388,6 +446,10 @@ The Practice Arena uses a separate headless module, `gameplay/session`:
 - Hit-scan rays test the static world first, then per-actor body capsules and
   head spheres. Damage, kill events, team score, and respawn timers are
   server-owned state.
+- Level triggers in the session handle per-player checkpoints (saving respawn
+  position/yaw/health/magazine), transport-door teleports with edge detection
+  and cooldown, level/sublevel exit transitions with optional entry spawn IDs,
+  and per-slot co-op spawn markers.
 - Yorp and Garg bots use collision-derived navigation grids built per profile.
   Grid nodes are sampled every metre, filtered by capsule clearance, linked by
   ramp-sized height steps, and searched with A*.
@@ -411,8 +473,10 @@ frame after the previous frame fence. UI vertices are supplied in pixel
 coordinates with a top-left origin and converted to NDC using the renderer
 extent.
 
-`cmd/gokeen/menu.go` runs a small screen state machine (main, host setup,
-join, lobby) and launches solo, host, or client game loops. `cmd/gokeen/arena.go`
+`cmd/gokeen/menu.go` runs a screen state machine (main, host setup, join,
+lobby, options, levels, level form) and launches solo, host, client, or editor
+loops. The levels screen manages filesystem level JSON; the host setup includes
+a validated level ID field. `cmd/gokeen/arena.go`
 and `arena_client.go` draw the HUD and pause overlay through the same batch.
 SDL text input is bridged through `EventText`, and menu fields edit the active
 value with Tab/click/typing/Backspace.
@@ -438,6 +502,9 @@ value with Tab/click/typing/Backspace.
   sequence, and recent gameplay events. The host sends one roughly every two
   120 Hz ticks (60 Hz) to learned endpoints; client tokens prevent stale or
   misdirected packets from being accepted.
+- On game start the host sends a `start_level` TCP control message carrying the
+  complete level JSON document; clients validate/load it so custom local level
+  files stay identical across peers.
 - Hosts run the authoritative session and render their own local Keen in
   first person; remote/host Keens are skinned world actors on the other peers.
 - Client input is sent once per 120 Hz prediction tick with a monotonically
@@ -486,20 +553,23 @@ pack-loaded WAV clips mixed by Go and queued through SDL.
 
 ### gokeen-assetconv
 
-Converts legacy content into editable glTF/PNG/JSON and then packs runtime data.
-It never edits existing level JSON without `--force`.
+Regenerates editable glTF/PNG/WAV/JSON sources and the deterministic runtime
+pack from the existing source pack plus procedural arena/audio content. It
+writes per-asset-set manifests and source files under `source/assets/common/`
+and `source/assets/arena/`. It never edits existing level JSON without
+`--force`.
 
 ### gokeen-assetcheck
 
 Verifies structural integrity:
 
-- glTF index bounds.
-- Vertex/triangle counts.
-- Bounds.
-- UV sets.
-- Material and texture references.
-- Animation tracks.
-- Pack round-trip.
+- Pack validation and round-trip.
+- Source manifest paths and asset ID references.
+- Per-asset glTF texture naming (`textures/<asset-name><N>.png`) and
+  unexpected texture files.
+- glTF index bounds, buffers, vertex/triangle counts, bounds, UV sets, and
+  material/texture references.
+- Level JSON validation against the pack and built-in entity registry.
 
 ### gokeen-levelcheck
 

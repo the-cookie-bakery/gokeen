@@ -6,6 +6,7 @@ import (
 )
 
 type AssetResolver interface {
+	HasStyle(id string) bool
 	HasMesh(id string) bool
 	HasMaterial(id string) bool
 	HasTexture(id string) bool
@@ -15,6 +16,13 @@ type AssetResolver interface {
 
 type StoreResolver struct {
 	Store *assets.Store
+}
+
+func (r StoreResolver) HasStyle(id string) bool {
+	if r.Store == nil || r.Store.Pack() == nil {
+		return false
+	}
+	return r.Store.Pack().HasStyle(id)
 }
 
 func (r StoreResolver) HasMesh(id string) bool {

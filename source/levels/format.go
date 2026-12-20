@@ -11,19 +11,28 @@ import (
 
 const FormatVersion = 3
 
+// Level runtime modes. New editor-authored levels use the first-person
+// session runtime; imported legacy levels keep their third-person controller.
+const (
+	RuntimeSession = "session"
+	RuntimeLegacy  = "legacy"
+)
+
 type LevelID string
 
 // Rules contains the per-level gameplay switches that the simulation must
 // honour. Every field is required in level JSON; there are no implicit
-// defaults. Custom unmarshalling rejects a missing pogo_allowed key instead of
-// silently treating it as false.
+// defaults. Custom unmarshalling rejects missing keys instead of silently
+// treating them as false or guessing a runtime.
 type Rules struct {
-	PogoAllowed bool `json:"pogo_allowed"`
+	PogoAllowed bool   `json:"pogo_allowed"`
+	Runtime     string `json:"runtime"`
 }
 
 func (r *Rules) UnmarshalJSON(data []byte) error {
 	var raw struct {
-		PogoAllowed *bool `json:"pogo_allowed"`
+		PogoAllowed *bool   `json:"pogo_allowed"`
+		Runtime     *string `json:"runtime"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
@@ -33,7 +42,11 @@ func (r *Rules) UnmarshalJSON(data []byte) error {
 	if raw.PogoAllowed == nil {
 		return fmt.Errorf("rules.pogo_allowed is required")
 	}
+	if raw.Runtime == nil || *raw.Runtime == "" {
+		return fmt.Errorf("rules.runtime is required")
+	}
 	r.PogoAllowed = *raw.PogoAllowed
+	r.Runtime = *raw.Runtime
 	return nil
 }
 
@@ -232,10 +245,12 @@ type Level struct {
 	FormatVersion int                `json:"format_version"`
 	ID            LevelID            `json:"id"`
 	Name          string             `json:"name"`
+	Style         string             `json:"style"`
 	Metadata      Metadata           `json:"metadata,omitempty"`
 	Environment   Environment        `json:"environment"`
 	Rules         *Rules             `json:"rules"`
 	Geometry      []GeometryInstance `json:"geometry"`
+	Tiles         []TileSpec         `json:"tiles,omitempty"`
 	Spawn         Spawn              `json:"spawn"`
 	Entities      []EntitySpec       `json:"entities"`
 	Lights        []LightSpec        `json:"lights"`

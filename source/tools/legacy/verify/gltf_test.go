@@ -28,7 +28,7 @@ func testPack() *assets.Pack {
 
 func TestVerifyExportedGLTF(t *testing.T) {
 	dir := t.TempDir()
-	path, err := gltf.ExportMesh(dir, testPack(), "mesh")
+	path, err := gltf.ExportMeshAt(testPack(), "mesh", dir, "mesh")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestVerifyExportedGLTF(t *testing.T) {
 
 func TestVerifyRejectsCorruptBuffer(t *testing.T) {
 	dir := t.TempDir()
-	path, err := gltf.ExportMesh(dir, testPack(), "mesh")
+	path, err := gltf.ExportMeshAt(testPack(), "mesh", dir, "mesh")
 	if err != nil {
 		t.Fatal(err)
 	}

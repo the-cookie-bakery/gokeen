@@ -129,6 +129,9 @@ func (p *Pack) Validate() error {
 			errs = append(errs, fmt.Errorf("texture %q RGBA data size mismatch", id))
 		}
 	}
+	if err := p.validateStyles(); err != nil {
+		errs = append(errs, err)
+	}
 	for id, s := range p.Skeletons {
 		if len(s.Bones) == 0 {
 			errs = append(errs, fmt.Errorf("skeleton %q has no bones", id))

@@ -191,10 +191,23 @@ and basenames that exist in multiple folders.
 
 ## 2. Asset Pipeline
 
-- Legacy formats are conversion-time only. The game must never require
-  `old_game` at runtime.
-- Editable source assets are glTF/PNG/JSON; the runtime uses the generated
+- All runtime and editable source assets live under `source/`; nothing
+  outside that tree is referenced by the game or source manifests.
+- Editable source assets are glTF/PNG/WAV/JSON; the runtime uses the generated
   `.gkp` pack embedded with `go:embed`.
+- See `assets.md` for the canonical layout. Source assets are grouped under
+  `source/assets/common/` (shared asset set, style id `shared`) and
+  `source/assets/arena/` (first style asset set, style id `arena`, falling
+  back to `shared`).
+- Every leaf asset uses
+  `<asset-set>/<category>/<asset-name>/<asset-name>.{gltf,bin}` with
+  `textures/<asset-name><N>.png` starting at `1`. Regenerate rather than
+  hand-renaming; the exporter clears and rewrites each asset's `textures/`
+  directory to avoid stale files.
+- Arena visuals are split by asset (`blocks/floor`, `blocks/wall`, ... and
+  `props/light-cool`, `props/skyline`, ...), not kept as one combined mesh.
+  Visual-only props are marked non-visible/non-collidable via geometry entries
+  and must never enter the collision mesh.
 - Generated packs are deterministic and content-hashed. Keep the writer sorted
   by asset ID.
 - The source manifest does not currently include the runtime-only skinned mesh
@@ -202,8 +215,8 @@ and basenames that exist in multiple folders.
   every pack mesh has a glTF source.
 - `make generate` runs both asset conversion and shader compilation. Without
   `glslc`, shader generation fails.
-- `go generate ./assets ./shaders` depends on the legacy `old_game` directory.
-  Tests that use real assets skip cleanly when it is missing.
+- `go generate ./assets ./shaders` regenerates pack/sources from the existing
+  source pack and procedurally authored content without external asset paths.
 - The `.dat` header/record layout is only partially decoded. Do not claim full
   legacy entity recovery yet; Level 1 exit and pickups are authored JSON.
 
@@ -471,6 +484,61 @@ Rule of thumb:
    walkable surfaces.
 7. Adding more Vulkan pipelines without depth, alpha, and pipeline-layout
    consistency checks.
+
+## 12. Level Editing and Gameplay Entities
+
+- `levels.GridSize` is the single fixed world grid dimension (1.0 m). Do not
+  reintroduce per-level grid sizes or editor grid cycling: level JSON spatial
+  fields, trigger volumes, tile cells, arena primitives, and imported B3D
+  geometry meshes must all conform. `gokeen-levelcheck` verifies mesh vertices
+  are on-grid.
+- Tile positions are the minimum grid corner of a 1x1x1 cell. `snapVec` floors
+  to the cell minimum so the hovered cell, placement ghost, and placed tile
+  occupy exactly the same block.
+- Light tiles are transparent by default (point light only, no mesh/collision);
+  the visible variant renders a visual-only emissive 1x1x1 cube using the arena
+  lamp material. Never add light tiles to the collision mesh. Solid and light
+  tiles share cells, so editor placement must only replace a tile of the same
+  category (solid replaces solid, light replaces light).
+- Asset sources are grouped under `source/assets/common/` (shared style
+  assets) and `source/assets/arena/` (first style asset set) by
+  `<category>/<asset-name>/`; canonical IDs are
+  `<style>/<kind>/<category>/<name>`. Do not add flat/legacy IDs, manifest v1
+  files, or paths outside `source/`; update generators/tests directly. Every
+  level must declare `style`, and tile/light materials are resolved through
+  the pack style chain (`TileMaterial`/`LightMaterial`), never hardcoded arena
+  material IDs.
+- Legacy imported level meshes are grid-snapped and compacted in
+  `gokeen-assetconv` (`SnapMeshToGrid`); degenerate triangles are dropped and
+  used vertices remapped. Regenerate the pack/sources with `go generate ./assets`
+  after changing the grid or importer.
+- `rules.runtime` (`session` or `legacy`) is required alongside
+  `rules.pogo_allowed`; update every generator/importer and test fixture when
+  adding required rule fields.
+- `levels.Library` is the single resolution path for runtime levels: disk
+  `levels/data/<id>.json` first, embedded fallback second. Keep the file name
+  and JSON `id` identical (`ValidLevelName` enforces lowercase/digits/`_`/`-`).
+- Editor placement intentionally uses camera + mouse-wheel distance + 3D grid
+  snapping instead of cursor raycasting; keep the hovered tile, ghost preview,
+  and actual spawn math on the same `snappedPlacement()` helper. Plain wheel is
+  place distance; `Shift+wheel` cycles the palette entity type. Palette order
+  and preview size/color metadata come from `editorPalette()`/`editorEntityMeta`
+  so the sidebar, hotkeys, and ghost preview stay consistent.
+- Session doors/checkpoints are trigger volumes centred on the entity position
+  plus optional `offset`; transport doors use edge detection plus arrival-door
+  cooldown to prevent ping-pong teleports. Checkpoint state is per actor.
+- Keen mechanics layering: `hazard` tiles are rendered full-cell but excluded
+  from static collision; `platform` is a collision/visual slab in the top
+  quarter of its cell; `pole` renders as a narrow visual-only shaft and is
+  climbed via `Command.Climb` (encoded as input flag bits 8/16 for up/down).
+  Keycard doors block the actor's capsule AABB and consume the matching key bit
+  on entry; switches are edge-triggered volumes linked to key doors or
+  elevators; elevators carry actors standing on their top surface before
+  movement and provide dynamic ground support afterward. Hazard tiles kill
+  actors outside spawn protection and schedule a respawn.
+- After any playtest or level transition, `UploadScene` resets renderer
+  instances; editor overlays are UI-projected so only the camera/input state
+  needs restoring.
 
 ## Shadow orthographic projection handedness
 

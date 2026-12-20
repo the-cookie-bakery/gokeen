@@ -2,17 +2,21 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"gokeen/assets"
 	"gokeen/engine/renderers/vulkan"
 	"gokeen/engine/ui"
 	"gokeen/gameplay/netplay"
+	"gokeen/levels"
 )
 
 type menuScreen int
@@ -23,6 +27,8 @@ const (
 	screenJoin
 	screenLobby
 	screenOptions
+	screenLevels
+	screenLevelForm
 )
 
 type menuAction int
@@ -40,6 +46,15 @@ const (
 	actLeaveLobby
 	actStartClientGame
 	actOpenOptions
+	actOpenLevels
+	actPlayLevel
+	actEditLevel
+	actOpenLevelNew
+	actOpenLevelDuplicate
+	actOpenLevelRename
+	actDeleteLevel
+	actLevelFormSubmit
+	actLevelFormCancel
 )
 
 type discoveryResult struct {
@@ -61,6 +76,16 @@ type menuState struct {
 	yorpText   string
 	gargText   string
 	scoreText  string
+	hostLevel  string
+
+	levels          []levels.Summary
+	levelSel        int
+	levelScroll     int
+	levelStatus     string
+	levelFormMode   int // 0 new, 1 duplicate, 2 rename
+	levelName       string
+	levelStyle      int
+	levelFormActive int
 
 	joinName string
 	joinAddr string
@@ -95,6 +120,7 @@ func newMenuState() *menuState {
 		yorpText:   "8",
 		gargText:   "2",
 		scoreText:  "30",
+		hostLevel:  "arena",
 		joinName:   name,
 	}
 }
@@ -205,34 +231,121 @@ func (g *gameRuntime) runMenu() error {
 		action := st.handleInput(in, w, h, g)
 		switch action {
 		case actQuit:
-			g.playUISound("sfx_ui_back", 0.45)
+			g.playUISound("shared/audio/audio/ui_back", 0.45)
 			st.cleanup()
 			return nil
 		case actOpenHostSetup:
-			g.playUISound("sfx_ui_click", 0.5)
+			g.playUISound("shared/audio/audio/ui_click", 0.5)
 			st.screen = screenHostSetup
 			st.hostActive = 0
 			st.status = ""
 		case actOpenJoin:
-			g.playUISound("sfx_ui_click", 0.5)
+			g.playUISound("shared/audio/audio/ui_click", 0.5)
 			st.screen = screenJoin
 			st.joinActive = 1
 			st.status = ""
 			st.startDiscovery()
 		case actOpenOptions:
-			g.playUISound("sfx_ui_click", 0.5)
+			g.playUISound("shared/audio/audio/ui_click", 0.5)
 			st.screen = screenOptions
 			st.optionsSel = 0
 			st.status = ""
+		case actOpenLevels:
+			g.playUISound("shared/audio/audio/ui_click", 0.5)
+			st.screen = screenLevels
+			st.levelStatus = ""
+			st.refreshLevels(g)
+		case actPlayLevel:
+			g.playUISound("shared/audio/audio/ui_click", 0.5)
+			quit, err := st.playSelectedLevel(g)
+			if err != nil {
+				st.levelStatus = err.Error()
+				break
+			}
+			if quit {
+				st.cleanup()
+				return nil
+			}
+			st.screen = screenLevels
+			st.refreshLevels(g)
+			if g.lastMenuMessage != "" {
+				st.levelStatus = g.lastMenuMessage
+				g.lastMenuMessage = ""
+			}
+			g.window.ReleaseMouse()
+			g.window.SetCursorVisible(true)
+		case actEditLevel:
+			g.playUISound("shared/audio/audio/ui_click", 0.5)
+			sel, ok := st.selectedLevel()
+			if !ok {
+				st.levelStatus = "NO LEVEL SELECTED"
+				break
+			}
+			_, quit, err := g.editLevel(sel.ID)
+			if err != nil {
+				st.levelStatus = err.Error()
+				g.playUISound("shared/audio/audio/ui_back", 0.4)
+				break
+			}
+			if quit {
+				st.cleanup()
+				return nil
+			}
+			st.screen = screenLevels
+			st.refreshLevels(g)
+			st.levelStatus = "EDITOR CLOSED"
+			g.window.ReleaseMouse()
+			g.window.SetCursorVisible(true)
+		case actOpenLevelNew:
+			st.openLevelForm(0, "", g)
+		case actOpenLevelDuplicate:
+			sel, ok := st.selectedLevel()
+			if !ok {
+				st.levelStatus = "NO LEVEL SELECTED"
+				break
+			}
+			st.openLevelForm(1, string(sel.ID)+"_copy", g)
+		case actOpenLevelRename:
+			sel, ok := st.selectedLevel()
+			if !ok {
+				st.levelStatus = "NO LEVEL SELECTED"
+				break
+			}
+			st.openLevelForm(2, string(sel.ID), g)
+		case actDeleteLevel:
+			sel, ok := st.selectedLevel()
+			if !ok {
+				st.levelStatus = "NO LEVEL SELECTED"
+				break
+			}
+			if err := g.library.Delete(sel.ID); err != nil {
+				st.levelStatus = err.Error()
+			} else {
+				st.levelStatus = "DELETED " + string(sel.ID)
+				st.refreshLevels(g)
+			}
+		case actLevelFormSubmit:
+			if err := st.submitLevelForm(g); err != nil {
+				st.levelStatus = err.Error()
+				g.playUISound("shared/audio/audio/ui_back", 0.35)
+			} else {
+				g.playUISound("shared/audio/audio/ui_lobby_join", 0.4)
+				st.screen = screenLevels
+				st.refreshLevels(g)
+			}
+		case actLevelFormCancel:
+			g.playUISound("shared/audio/audio/ui_back", 0.4)
+			st.screen = screenLevels
+			st.levelStatus = ""
 		case actRefreshLAN:
-			g.playUISound("sfx_ui_click", 0.45)
+			g.playUISound("shared/audio/audio/ui_click", 0.45)
 			st.startDiscovery()
 		case actHostBegin:
-			if err := st.beginHost(); err != nil {
-				g.playUISound("sfx_ui_back", 0.4)
+			if err := st.beginHost(g); err != nil {
+				g.playUISound("shared/audio/audio/ui_back", 0.4)
 				st.status = err.Error()
 			} else {
-				g.playUISound("sfx_lobby_join", 0.5)
+				g.playUISound("shared/audio/audio/ui_lobby_join", 0.5)
 				st.screen = screenLobby
 				st.lobbyHost = true
 				st.lobbySel = 0
@@ -240,30 +353,39 @@ func (g *gameRuntime) runMenu() error {
 			}
 		case actJoinConnect:
 			if err := st.beginJoin(); err != nil {
-				g.playUISound("sfx_ui_back", 0.4)
+				g.playUISound("shared/audio/audio/ui_back", 0.4)
 				st.status = err.Error()
 			} else {
-				g.playUISound("sfx_lobby_join", 0.5)
+				g.playUISound("shared/audio/audio/ui_lobby_join", 0.5)
 				st.screen = screenLobby
 				st.lobbyHost = false
 				st.lobbySel = 0
 				st.status = ""
 			}
 		case actLeaveLobby:
-			g.playUISound("sfx_lobby_leave", 0.5)
+			g.playUISound("shared/audio/audio/ui_lobby_leave", 0.5)
 			st.resetToMain("", g)
 		case actStartHostGame:
 			if st.host == nil {
 				break
 			}
-			g.playUISound("sfx_ui_click", 0.5)
-			players, err := st.host.StartGame("arena")
+			g.playUISound("shared/audio/audio/ui_click", 0.5)
+			levelID := strings.TrimSpace(st.hostLevel)
+			if levelID == "" {
+				levelID = "arena"
+			}
+			_, rawLevel, lerr := g.library.Load(levels.LevelID(levelID))
+			if lerr != nil {
+				st.status = lerr.Error()
+				break
+			}
+			players, err := st.host.StartGameLevel(levelID, rawLevel)
 			if err != nil {
 				st.status = err.Error()
 				break
 			}
 			host := st.host
-			next, quit, err := g.playArenaHost("arena", host, players)
+			next, quit, err := g.playArenaHost(levels.LevelID(levelID), host, players)
 			host.Close()
 			_ = next
 			if err != nil {
@@ -279,7 +401,7 @@ func (g *gameRuntime) runMenu() error {
 			st.resetToMain(msg, g)
 			continue
 		case actSolo:
-			g.playUISound("sfx_ui_click", 0.5)
+			g.playUISound("shared/audio/audio/ui_click", 0.5)
 			next, quit, err := g.playArena("arena")
 			_ = next
 			if err != nil {
@@ -310,6 +432,10 @@ func (g *gameRuntime) runMenu() error {
 			st.drawLobby(&batch, w, h, in)
 		case screenOptions:
 			st.drawOptions(&batch, w, h, in, g)
+		case screenLevels:
+			st.drawLevels(&batch, w, h, in)
+		case screenLevelForm:
+			st.drawLevelForm(&batch, w, h, in, g)
 		}
 		g.renderer.SetUI(batch.Vertices)
 		if err := g.renderer.Frame(); err != nil {
@@ -345,7 +471,7 @@ func (st *menuState) startDiscovery() {
 	}()
 }
 
-func (st *menuState) beginHost() error {
+func (st *menuState) beginHost(g *gameRuntime) error {
 	port, err := strconv.Atoi(strings.TrimSpace(st.portText))
 	if err != nil || port < 1 || port > 65535 {
 		return errors.New("port must be between 1 and 65535")
@@ -374,6 +500,16 @@ func (st *menuState) beginHost() error {
 	if serverName == "" {
 		serverName = name + "'s Arena"
 	}
+	levelID := strings.TrimSpace(st.hostLevel)
+	if levelID == "" {
+		levelID = "arena"
+	}
+	if g != nil && g.library != nil {
+		if _, _, lerr := g.library.Load(levels.LevelID(levelID)); lerr != nil {
+			return fmt.Errorf("level %q: %w", levelID, lerr)
+		}
+	}
+	st.hostLevel = levelID
 	host, err := netplay.StartHost(netplay.HostOptions{
 		ServerName: serverName, HostName: name, Port: port, MaxPlayers: maxPlayers,
 		YorpCount: yorps, GargCount: gargs, ScoreLimit: score,
@@ -421,10 +557,10 @@ func (st *menuState) handleInput(in uiInput, w, h float32, g *gameRuntime) menuA
 			}
 		}
 		if in.pressed(keyUp) {
-			st.mainSel = (st.mainSel + 4) % 5
+			st.mainSel = (st.mainSel + 5) % 6
 		}
 		if in.pressed(keyDown) {
-			st.mainSel = (st.mainSel + 1) % 5
+			st.mainSel = (st.mainSel + 1) % 6
 		}
 		if hover >= 0 && (in.MouseMoved || in.Clicked) {
 			st.mainSel = hover
@@ -445,12 +581,14 @@ func (st *menuState) handleInput(in uiInput, w, h float32, g *gameRuntime) menuA
 		case 0:
 			return actSolo
 		case 1:
-			return actOpenHostSetup
+			return actOpenLevels
 		case 2:
-			return actOpenJoin
+			return actOpenHostSetup
 		case 3:
-			return actOpenOptions
+			return actOpenJoin
 		case 4:
+			return actOpenOptions
+		case 5:
 			return actQuit
 		}
 	case screenHostSetup:
@@ -461,6 +599,10 @@ func (st *menuState) handleInput(in uiInput, w, h float32, g *gameRuntime) menuA
 		return st.handleLobby(in, w, h)
 	case screenOptions:
 		return st.handleOptions(in, w, h, g)
+	case screenLevels:
+		return st.handleLevels(in, w, h, g)
+	case screenLevelForm:
+		return st.handleLevelForm(in, w, h, g)
 	}
 	return actNone
 }
@@ -500,8 +642,10 @@ func (st *menuState) hostFieldValue(i int) *string {
 		return &st.yorpText
 	case 5:
 		return &st.gargText
-	default:
+	case 6:
 		return &st.scoreText
+	default:
+		return &st.hostLevel
 	}
 }
 
@@ -525,7 +669,7 @@ func (st *menuState) handleHostSetup(in uiInput, w, h float32) menuAction {
 	}
 	// Only feed typed text when not interacting with a button click.
 	if !(in.Clicked && (start.contains(in.ClickX, in.ClickY) || back.contains(in.ClickX, in.ClickY))) {
-		numeric := st.hostActive >= 2
+		numeric := st.hostActive >= 2 && st.hostActive <= 6
 		maxLen := 24
 		if numeric {
 			maxLen = 5
@@ -702,7 +846,7 @@ func (st *menuState) adjustOption(index, dir int, g *gameRuntime) {
 		}
 	}
 	g.applySettings(s)
-	g.playUISound("sfx_ui_click", 0.35)
+	g.playUISound("shared/audio/audio/ui_click", 0.35)
 }
 
 func clamp01f(v float32) float32 {
@@ -718,7 +862,7 @@ func clamp01f(v float32) float32 {
 func (st *menuState) handleOptions(in uiInput, w, h float32, g *gameRuntime) menuAction {
 	if in.pressed(keyEscape) {
 		st.screen = screenMain
-		g.playUISound("sfx_ui_back", 0.4)
+		g.playUISound("shared/audio/audio/ui_back", 0.4)
 		return actNone
 	}
 	if in.pressed(keyUp) {
@@ -748,7 +892,7 @@ func (st *menuState) handleOptions(in uiInput, w, h float32, g *gameRuntime) men
 		}
 		if back.contains(in.ClickX, in.ClickY) {
 			st.screen = screenMain
-			g.playUISound("sfx_ui_back", 0.4)
+			g.playUISound("shared/audio/audio/ui_back", 0.4)
 			return actNone
 		}
 	}
@@ -810,31 +954,623 @@ func (st *menuState) drawOptions(b *ui.Batch, w, h float32, in uiInput, g *gameR
 	b.TextCentered(cx, panel.Y+panel.H-30, 1.5, "UP/DOWN SELECT   LEFT/RIGHT OR A/D ADJUST   ESC BACK", ui.ColorDim)
 }
 
+// ---- level selection and editor entry -------------------------------------
+
+func (st *menuState) refreshLevels(g *gameRuntime) {
+	if g == nil || g.library == nil {
+		return
+	}
+	list, err := g.library.List()
+	if err != nil {
+		st.levelStatus = "LEVEL LIST FAILED: " + err.Error()
+		return
+	}
+	st.levels = list
+	if st.levelSel >= len(st.levels) {
+		st.levelSel = len(st.levels) - 1
+	}
+	if st.levelSel < 0 {
+		st.levelSel = 0
+	}
+}
+
+func (st *menuState) selectedLevel() (levels.Summary, bool) {
+	if st.levelSel < 0 || st.levelSel >= len(st.levels) {
+		return levels.Summary{}, false
+	}
+	return st.levels[st.levelSel], true
+}
+
+func levelPanelRect(w, h float32) uiRect {
+	pw := float32(940)
+	if pw > w-40 {
+		pw = w - 40
+	}
+	ph := float32(680)
+	if ph > h-30 {
+		ph = h - 30
+	}
+	return uiRect{X: w*0.5 - pw*0.5, Y: h*0.5 - ph*0.5, W: pw, H: ph}
+}
+
+func levelListRect(w, h float32) uiRect {
+	p := levelPanelRect(w, h)
+	return uiRect{X: p.X + 22, Y: p.Y + 80, W: p.W - 430, H: p.H - 142}
+}
+
+func levelVisibleRows(w, h float32) int {
+	list := levelListRect(w, h)
+	n := int((list.H - 12) / 40)
+	if n < 1 {
+		n = 1
+	}
+	return n
+}
+
+func levelRowRects(w, h float32, scroll, count int) []uiRect {
+	list := levelListRect(w, h)
+	visible := levelVisibleRows(w, h)
+	rects := make([]uiRect, 0, visible)
+	for i := 0; i < visible && scroll+i < count; i++ {
+		rects = append(rects, uiRect{X: list.X + 8, Y: list.Y + 8 + float32(i)*40, W: list.W - 16, H: 36})
+	}
+	return rects
+}
+
+func levelActionRects(w, h float32) [7]uiRect {
+	p := levelPanelRect(w, h)
+	x := p.X + p.W - 386
+	y0 := p.Y + 80
+	var out [7]uiRect
+	for i := range out {
+		out[i] = uiRect{X: x, Y: y0 + float32(i)*54, W: 362, H: 44}
+	}
+	return out
+}
+
+func (st *menuState) clampLevelScroll(w, h float32) {
+	visible := levelVisibleRows(w, h)
+	if len(st.levels) == 0 {
+		st.levelSel = 0
+		st.levelScroll = 0
+		return
+	}
+	if st.levelSel < 0 {
+		st.levelSel = 0
+	}
+	if st.levelSel >= len(st.levels) {
+		st.levelSel = len(st.levels) - 1
+	}
+	if st.levelSel < st.levelScroll {
+		st.levelScroll = st.levelSel
+	}
+	if st.levelSel >= st.levelScroll+visible {
+		st.levelScroll = st.levelSel - visible + 1
+	}
+	if st.levelScroll < 0 {
+		st.levelScroll = 0
+	}
+	if st.levelScroll > len(st.levels)-visible && len(st.levels) > visible {
+		st.levelScroll = len(st.levels) - visible
+	}
+}
+
+func (st *menuState) handleLevels(in uiInput, w, h float32, g *gameRuntime) menuAction {
+	if in.pressed(keyEscape) {
+		st.screen = screenMain
+		st.status = ""
+		return actNone
+	}
+	actions := levelActionRects(w, h)
+	if in.pressed(keyUp) {
+		st.levelSel--
+		st.clampLevelScroll(w, h)
+	}
+	if in.pressed(keyDown) {
+		st.levelSel++
+		st.clampLevelScroll(w, h)
+	}
+	if in.Clicked {
+		rows := levelRowRects(w, h, st.levelScroll, len(st.levels))
+		for i, r := range rows {
+			if r.contains(in.ClickX, in.ClickY) {
+				st.levelSel = st.levelScroll + i
+				st.clampLevelScroll(w, h)
+			}
+		}
+		for i, r := range actions {
+			if !r.contains(in.ClickX, in.ClickY) {
+				continue
+			}
+			switch i {
+			case 0:
+				return actPlayLevel
+			case 1:
+				return actEditLevel
+			case 2:
+				return actOpenLevelNew
+			case 3:
+				return actOpenLevelDuplicate
+			case 4:
+				return actOpenLevelRename
+			case 5:
+				return actDeleteLevel
+			case 6:
+				st.screen = screenMain
+				st.status = ""
+			}
+		}
+	}
+	if in.pressed(keyEnter) {
+		return actPlayLevel
+	}
+	return actNone
+}
+
+func (st *menuState) drawLevels(b *ui.Batch, w, h float32, in uiInput) {
+	p := levelPanelRect(w, h)
+	drawPanel(b, p.X, p.Y, p.W, p.H)
+	b.TextCentered(w*0.5, p.Y+18, 4, "LEVELS / EDITOR", ui.ColorWhite)
+	b.TextCentered(w*0.5, p.Y+54, 1.5, "SELECT A LEVEL TO PLAY OR EDIT. NEW LEVELS ARE STORED AS <NAME>.JSON", ui.ColorDim)
+	list := levelListRect(w, h)
+	b.Rect(list.X, list.Y, list.W, list.H, ui.RGBA(0.015, 0.025, 0.04, 0.9))
+	b.Outline(list.X, list.Y, list.W, list.H, 2, ui.RGB(0.20, 0.30, 0.38))
+	rows := levelRowRects(w, h, st.levelScroll, len(st.levels))
+	if len(st.levels) == 0 {
+		b.TextCentered(list.X+list.W*0.5, list.Y+list.H*0.5, 2, "NO LEVELS FOUND", ui.ColorDim)
+	} else {
+		for i, row := range rows {
+			idx := st.levelScroll + i
+			if idx >= len(st.levels) {
+				break
+			}
+			info := st.levels[idx]
+			hover := row.contains(in.MouseX, in.MouseY)
+			selected := idx == st.levelSel
+			fill := ui.RGBA(0.07, 0.10, 0.15, 0.92)
+			border := ui.RGB(0.22, 0.32, 0.40)
+			if selected {
+				fill = ui.RGBA(0.14, 0.32, 0.36, 0.96)
+				border = ui.ColorLine
+			} else if hover {
+				fill = ui.RGBA(0.10, 0.18, 0.24, 0.95)
+			}
+			b.Rect(row.X, row.Y, row.W, row.H, fill)
+			b.Outline(row.X, row.Y, row.W, row.H, 1, border)
+			styleTag := ""
+			if info.Style != "" {
+				styleTag = "  [" + info.Style + "]"
+			}
+			label := fmt.Sprintf("%s  -  %s%s", info.ID, info.Name, styleTag)
+			color := ui.ColorWhite
+			if info.Error != "" {
+				label = fmt.Sprintf("%s  -  %s  [ERROR]", info.ID, info.Name)
+				color = ui.ColorRed
+			}
+			if selected {
+				color = ui.ColorGold
+			}
+			b.Text(row.X+12, row.Y+9, 1.9, label, color)
+			tag := "disk"
+			if info.Embedded {
+				tag = "embedded"
+			}
+			b.TextRight(row.X+row.W-12, row.Y+11, 1.4, tag, ui.ColorDim)
+		}
+	}
+	actions := levelActionRects(w, h)
+	labels := []string{"PLAY", "EDIT", "NEW LEVEL", "DUPLICATE", "RENAME", "DELETE", "BACK"}
+	for i, label := range labels {
+		hover := actions[i].contains(in.MouseX, in.MouseY)
+		drawButton(b, actions[i], label, hover, 2.3)
+	}
+	if st.levelStatus != "" {
+		b.TextCentered(w*0.5, p.Y+p.H-28, 1.7, st.levelStatus, ui.ColorGold)
+	} else {
+		b.TextCentered(w*0.5, p.Y+p.H-28, 1.5, "UP/DOWN OR CLICK SELECT   ENTER PLAY   ESC BACK", ui.ColorDim)
+	}
+}
+
+func styleSortRank(s assets.Style) (group int, episode int, name string) {
+	switch {
+	case s.Series == "keen" && s.Episode >= 1 && s.Episode <= 6:
+		return 0, s.Episode, s.Name
+	case strings.HasPrefix(s.Series, "keen"):
+		return 1, s.Episode, s.Name
+	case string(s.ID) == "arena":
+		return 2, 0, s.Name
+	default:
+		return 3, s.Episode, s.Name
+	}
+}
+
+func availableLevelStyles(g *gameRuntime) []assets.Style {
+	if g == nil || g.store == nil || g.store.Pack() == nil {
+		return nil
+	}
+	var out []assets.Style
+	for _, style := range g.store.Pack().Styles {
+		if style.ID == "shared" {
+			continue
+		}
+		out = append(out, style)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		gi, ei, ni := styleSortRank(out[i])
+		gj, ej, nj := styleSortRank(out[j])
+		if gi != gj {
+			return gi < gj
+		}
+		if ei != ej {
+			return ei < ej
+		}
+		if ni != nj {
+			return ni < nj
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
+}
+
+func (st *menuState) openLevelForm(mode int, defaultName string, g *gameRuntime) {
+	st.levelFormMode = mode
+	st.levelFormActive = 0
+	st.levelStatus = ""
+	st.levelStyle = 0
+	if defaultName == "" {
+		used := make(map[string]bool)
+		for _, s := range st.levels {
+			used[string(s.ID)] = true
+		}
+		for n := 1; n < 10000; n++ {
+			candidate := fmt.Sprintf("level%d", n)
+			if !used[candidate] {
+				defaultName = candidate
+				break
+			}
+		}
+	}
+	st.levelName = defaultName
+	if mode == 1 {
+		if sel, ok := st.selectedLevel(); ok && sel.Style != "" {
+			styles := availableLevelStyles(g)
+			for i, style := range styles {
+				if string(style.ID) == sel.Style {
+					st.levelStyle = i
+					break
+				}
+			}
+		}
+	}
+	st.screen = screenLevelForm
+}
+
+func levelFormPanelRect(w, h float32) uiRect {
+	pw := float32(740)
+	if pw > w-40 {
+		pw = w - 40
+	}
+	return uiRect{X: w*0.5 - pw*0.5, Y: h*0.5 - 210, W: pw, H: 420}
+}
+
+func levelFormNameRect(w, h float32) uiRect {
+	p := levelFormPanelRect(w, h)
+	return uiRect{X: p.X + 80, Y: p.Y + 120, W: p.W - 160, H: 50}
+}
+
+func levelFormBaseRect(w, h float32) uiRect {
+	p := levelFormPanelRect(w, h)
+	return uiRect{X: p.X + 80, Y: p.Y + 236, W: p.W - 260, H: 46}
+}
+
+func levelFormBaseArrows(w, h float32) (uiRect, uiRect) {
+	p := levelFormPanelRect(w, h)
+	y := p.Y + 236
+	return uiRect{X: p.X + p.W - 170, Y: y, W: 48, H: 46},
+		uiRect{X: p.X + p.W - 114, Y: y, W: 48, H: 46}
+}
+
+func levelFormButtonRects(w, h float32) (uiRect, uiRect) {
+	p := levelFormPanelRect(w, h)
+	y := p.Y + p.H - 78
+	return uiRect{X: w*0.5 - 250, Y: y, W: 230, H: 48},
+		uiRect{X: w*0.5 + 20, Y: y, W: 230, H: 48}
+}
+
+func (st *menuState) handleLevelForm(in uiInput, w, h float32, g *gameRuntime) menuAction {
+	if in.pressed(keyEscape) {
+		return actLevelFormCancel
+	}
+	styles := availableLevelStyles(g)
+	fieldCount := 2
+	if st.levelFormMode == 2 {
+		fieldCount = 1
+	}
+	if in.pressed(keyTab) {
+		st.levelFormActive = (st.levelFormActive + 1) % fieldCount
+	}
+	nameR := levelFormNameRect(w, h)
+	styleR := levelFormBaseRect(w, h)
+	leftR, rightR := levelFormBaseArrows(w, h)
+	okR, cancelR := levelFormButtonRects(w, h)
+	if st.levelFormMode != 2 && in.pressed(keyUp) {
+		st.levelFormActive = (st.levelFormActive + fieldCount - 1) % fieldCount
+	}
+	if st.levelFormMode != 2 && in.pressed(keyDown) {
+		st.levelFormActive = (st.levelFormActive + 1) % fieldCount
+	}
+	if in.Clicked {
+		if nameR.contains(in.ClickX, in.ClickY) {
+			st.levelFormActive = 0
+		}
+		if st.levelFormMode != 2 {
+			if styleR.contains(in.ClickX, in.ClickY) || leftR.contains(in.ClickX, in.ClickY) || rightR.contains(in.ClickX, in.ClickY) {
+				st.levelFormActive = 1
+			}
+			if leftR.contains(in.ClickX, in.ClickY) && len(styles) > 0 {
+				st.levelStyle = (st.levelStyle + len(styles) - 1) % len(styles)
+			}
+			if rightR.contains(in.ClickX, in.ClickY) && len(styles) > 0 {
+				st.levelStyle = (st.levelStyle + 1) % len(styles)
+			}
+		}
+		if okR.contains(in.ClickX, in.ClickY) {
+			return actLevelFormSubmit
+		}
+		if cancelR.contains(in.ClickX, in.ClickY) {
+			return actLevelFormCancel
+		}
+	}
+	if st.levelFormActive == 0 {
+		editField(&st.levelName, in, 48, false)
+	} else if st.levelFormMode != 2 && len(styles) > 0 {
+		if in.pressed(keyLeft) || in.pressed(int('a')) {
+			st.levelStyle = (st.levelStyle + len(styles) - 1) % len(styles)
+		}
+		if in.pressed(keyRight) || in.pressed(int('d')) {
+			st.levelStyle = (st.levelStyle + 1) % len(styles)
+		}
+	}
+	if in.pressed(keyEnter) {
+		return actLevelFormSubmit
+	}
+	return actNone
+}
+
+func (st *menuState) drawLevelForm(b *ui.Batch, w, h float32, in uiInput, g *gameRuntime) {
+	p := levelFormPanelRect(w, h)
+	drawPanel(b, p.X, p.Y, p.W, p.H)
+	title := "NEW LEVEL"
+	switch st.levelFormMode {
+	case 1:
+		title = "DUPLICATE LEVEL"
+	case 2:
+		title = "RENAME LEVEL"
+	}
+	b.TextCentered(w*0.5, p.Y+20, 4, title, ui.ColorWhite)
+	hint := "CREATES A BLANK 1M-GRID LEVEL IN THE CHOSEN STYLE"
+	if st.levelFormMode == 1 {
+		hint = "COPIES THE LEVEL IN THE CHOSEN STYLE"
+	} else if st.levelFormMode == 2 {
+		hint = "RENAMING UPDATES THE FILE NAME AND LEVEL ID"
+	}
+	b.TextCentered(w*0.5, p.Y+60, 1.5, hint, ui.ColorDim)
+	nameR := levelFormNameRect(w, h)
+	drawTextField(b, nameR, "LEVEL NAME / FILE ID (LOWERCASE, DIGITS, _ OR -)", st.levelName, st.levelFormActive == 0, 2.2)
+	if st.levelFormMode != 2 {
+		styles := availableLevelStyles(g)
+		styleR := levelFormBaseRect(w, h)
+		styleLabel := "STYLE"
+		styleValue := "<no styles available>"
+		if len(styles) > 0 {
+			if st.levelStyle < 0 || st.levelStyle >= len(styles) {
+				st.levelStyle = 0
+			}
+			sel := styles[st.levelStyle]
+			styleValue = fmt.Sprintf("%s  -  %s", sel.ID, sel.Name)
+		}
+		styleColor := ui.ColorWhite
+		border := ui.RGB(0.30, 0.36, 0.44)
+		if st.levelFormActive == 1 {
+			border = ui.ColorLine
+			styleColor = ui.ColorGold
+		}
+		b.Text(styleR.X+12, styleR.Y-15, 1.5, styleLabel, ui.ColorDim)
+		b.Rect(styleR.X, styleR.Y, styleR.W, styleR.H, ui.RGBA(0.02, 0.035, 0.055, 0.96))
+		b.Outline(styleR.X, styleR.Y, styleR.W, styleR.H, 2, border)
+		b.Text(styleR.X+12, styleR.Y+12, 2.0, styleValue, styleColor)
+		leftR, rightR := levelFormBaseArrows(w, h)
+		drawButton(b, leftR, "<", leftR.contains(in.MouseX, in.MouseY), 2.4)
+		drawButton(b, rightR, ">", rightR.contains(in.MouseX, in.MouseY), 2.4)
+	}
+	okR, cancelR := levelFormButtonRects(w, h)
+	okLabel := "CREATE"
+	if st.levelFormMode == 1 {
+		okLabel = "DUPLICATE"
+	} else if st.levelFormMode == 2 {
+		okLabel = "RENAME"
+	}
+	drawButton(b, okR, okLabel, okR.contains(in.MouseX, in.MouseY), 2.4)
+	drawButton(b, cancelR, "CANCEL", cancelR.contains(in.MouseX, in.MouseY), 2.4)
+	if st.levelStatus != "" {
+		b.TextCentered(w*0.5, p.Y+p.H-108, 1.6, st.levelStatus, ui.ColorRed)
+	}
+	b.TextCentered(w*0.5, p.Y+p.H-34, 1.4, "TAB FIELD   TYPE TO EDIT   LEFT/RIGHT PICK STYLE   ENTER CONFIRM   ESC BACK", ui.ColorDim)
+}
+
+func blankLevelForStyle(id levels.LevelID, name, style string) *levels.Level {
+	props, _ := json.Marshal(levels.SpawnProps{Slot: 1})
+	return &levels.Level{
+		FormatVersion: levels.FormatVersion,
+		ID:            id,
+		Name:          name,
+		Style:         style,
+		Metadata: levels.Metadata{
+			Author: defaultPlayerName(),
+			Notes:  "Created in the GoKeen editor.",
+		},
+		Environment: levels.Environment{
+			Ambient: levels.RGB{0.20, 0.20, 0.24},
+			Sun: &levels.Sun{
+				Direction: levels.Vec3{-0.4, -1, 0.2},
+				Color:     levels.RGB{1, 1, 1},
+				Intensity: 1,
+			},
+		},
+		Rules:    &levels.Rules{PogoAllowed: true, Runtime: levels.RuntimeSession},
+		Geometry: []levels.GeometryInstance{},
+		Tiles:    []levels.TileSpec{},
+		Spawn:    levels.Spawn{Position: levels.Vec3{0, 0, 0}, Rotation: levels.Euler{}},
+		Entities: []levels.EntitySpec{{
+			ID: "keen_spawn_01", Type: "keen_spawn",
+			Transform:  levels.TransformSpec{Position: levels.Vec3{0, 0, 0}, Rotation: levels.Euler{}},
+			Properties: props,
+		}},
+		Lights:   []levels.LightSpec{},
+		Triggers: []levels.TriggerSpec{},
+	}
+}
+
+func (st *menuState) submitLevelForm(g *gameRuntime) error {
+	name := strings.TrimSpace(st.levelName)
+	if !levels.ValidLevelName(name) {
+		return errors.New("name must use lowercase letters, digits, underscore or hyphen")
+	}
+	newID := levels.LevelID(name)
+	if st.levelFormMode == 2 {
+		sel, ok := st.selectedLevel()
+		if !ok {
+			return errors.New("no level selected")
+		}
+		if string(sel.ID) == name {
+			return nil
+		}
+		for _, existing := range st.levels {
+			if existing.ID == newID {
+				return fmt.Errorf("level %q already exists", name)
+			}
+		}
+		if err := g.library.Rename(sel.ID, newID); err != nil {
+			return err
+		}
+		st.refreshLevels(g)
+		for i, s := range st.levels {
+			if s.ID == newID {
+				st.levelSel = i
+				break
+			}
+		}
+		st.levelStatus = "RENAMED TO " + name
+		return nil
+	}
+	for _, existing := range st.levels {
+		if existing.ID == newID {
+			return fmt.Errorf("level %q already exists", name)
+		}
+	}
+	styles := availableLevelStyles(g)
+	if len(styles) == 0 {
+		return errors.New("no styles available")
+	}
+	if st.levelStyle < 0 || st.levelStyle >= len(styles) {
+		st.levelStyle = 0
+	}
+	chosen := styles[st.levelStyle]
+	var out *levels.Level
+	if st.levelFormMode == 1 {
+		sel, ok := st.selectedLevel()
+		if !ok || sel.Error != "" {
+			return errors.New("pick a valid base level to duplicate")
+		}
+		base, _, err := g.library.Load(sel.ID)
+		if err != nil {
+			return fmt.Errorf("base level %q: %w", sel.ID, err)
+		}
+		data, err := levels.Marshal(base)
+		if err != nil {
+			return err
+		}
+		var copyLvl levels.Level
+		if err := json.Unmarshal(data, &copyLvl); err != nil {
+			return err
+		}
+		out = &copyLvl
+		out.ID = newID
+		out.Name = name
+		out.Style = string(chosen.ID)
+		if out.Rules == nil {
+			out.Rules = &levels.Rules{PogoAllowed: true, Runtime: levels.RuntimeSession}
+		}
+	} else {
+		out = blankLevelForStyle(newID, name, string(chosen.ID))
+	}
+	if err := g.library.Save(out); err != nil {
+		return err
+	}
+	st.refreshLevels(g)
+	for i, s := range st.levels {
+		if s.ID == newID {
+			st.levelSel = i
+			break
+		}
+	}
+	st.levelStatus = "CREATED " + name + " IN STYLE " + string(chosen.ID)
+	return nil
+}
+
+func (st *menuState) playSelectedLevel(g *gameRuntime) (quit bool, err error) {
+	sel, ok := st.selectedLevel()
+	if !ok {
+		st.levelStatus = "NO LEVEL SELECTED"
+		return false, nil
+	}
+	if sel.Error != "" {
+		st.levelStatus = sel.Error
+		return false, nil
+	}
+	lvl, _, err := g.library.Load(sel.ID)
+	if err != nil {
+		st.levelStatus = err.Error()
+		return false, nil
+	}
+	if lvl.Rules == nil || lvl.Rules.Runtime != levels.RuntimeSession {
+		st.levelStatus = "LEGACY LEVEL: EDIT IT OR RUN WITH -level " + string(sel.ID)
+		return false, nil
+	}
+	_, quit, err = g.playArena(sel.ID)
+	if err != nil {
+		return false, err
+	}
+	if quit {
+		return true, nil
+	}
+	return false, nil
+}
+
 // ---- layouts -------------------------------------------------------------
 
-func mainButtonRects(w, h float32) [5]uiRect {
-	bw, bh, gap := float32(340), float32(48), float32(10)
+func mainButtonRects(w, h float32) [6]uiRect {
+	bw, bh, gap := float32(340), float32(46), float32(9)
 	x := w*0.5 - bw*0.5
-	y0 := h*0.5 - 108
-	var out [5]uiRect
+	y0 := h*0.5 - 158
+	var out [6]uiRect
 	for i := range out {
 		out[i] = uiRect{X: x, Y: y0 + float32(i)*(bh+gap), W: bw, H: bh}
 	}
 	return out
 }
 
-func hostFieldRects(w, h float32) [7]uiRect {
+func hostFieldRects(w, h float32) [8]uiRect {
 	cx := w * 0.5
-	y0 := h*0.5 - 190
-	var out [7]uiRect
+	y0 := h*0.5 - 210
+	var out [8]uiRect
 	for i := range out {
 		row := i / 2
 		col := i % 2
 		x := cx - 300 + float32(col)*320
-		y := y0 + float32(row)*90
-		out[i] = uiRect{X: x, Y: y, W: 280, H: 50}
+		y := y0 + float32(row)*76
+		out[i] = uiRect{X: x, Y: y, W: 280, H: 46}
 	}
-	// Field 6 (score limit) sits alone on the last row in the left column.
 	return out
 }
 
@@ -897,7 +1633,7 @@ func (st *menuState) drawMain(b *ui.Batch, w, h float32, in uiInput) {
 	b.TextCentered(cx, h*0.13, 8, "GOKEEN", ui.ColorWhite)
 	b.TextCentered(cx, h*0.13+84, 2, "PRACTICE ARENA  /  KEENS VS ALIENS  /  LAN SKIRMISH", ui.ColorLine)
 	rects := mainButtonRects(w, h)
-	labels := []string{"SOLO PRACTICE", "HOST LAN GAME", "JOIN LAN GAME", "OPTIONS", "QUIT"}
+	labels := []string{"SOLO PRACTICE", "LEVELS / EDITOR", "HOST LAN GAME", "JOIN LAN GAME", "OPTIONS", "QUIT"}
 	for i, label := range labels {
 		hovered := i == st.mainSel || rects[i].contains(in.MouseX, in.MouseY)
 		scale := float32(3)
@@ -920,12 +1656,12 @@ func (st *menuState) drawMain(b *ui.Batch, w, h float32, in uiInput) {
 
 func (st *menuState) drawHostSetup(b *ui.Batch, w, h float32, in uiInput) {
 	cx, cy := w*0.5, h*0.5
-	pw, ph := float32(700), float32(580)
+	pw, ph := float32(760), float32(650)
 	drawPanel(b, cx-pw*0.5, cy-ph*0.5, pw, ph)
 	b.TextCentered(cx, cy-ph*0.5+24, 4, "HOST LAN GAME", ui.ColorWhite)
 	b.TextCentered(cx, cy-ph*0.5+70, 1.6, "PLAYERS ON YOUR LAN CAN FIND THIS GAME IN THE JOIN MENU", ui.ColorDim)
 	fields := hostFieldRects(w, h)
-	labels := []string{"PLAYER NAME", "SERVER NAME", "PORT", "MAX HUMANS (INCLUDING YOU)", "YORP BOTS", "GARG BOTS", "SCORE LIMIT (0 = ENDLESS)"}
+	labels := []string{"PLAYER NAME", "SERVER NAME", "PORT", "MAX HUMANS (INCLUDING YOU)", "YORP BOTS", "GARG BOTS", "SCORE LIMIT (0 = ENDLESS)", "LEVEL ID (E.G. ARENA)"}
 	for i, r := range fields {
 		drawTextField(b, r, labels[i], *st.hostFieldValue(i), i == st.hostActive, 2.2)
 	}

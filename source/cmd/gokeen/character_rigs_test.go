@@ -44,9 +44,9 @@ func TestActualCharacterRigsWalkAndSettle(t *testing.T) {
 		speed   float32
 		wantEye bool
 	}{
-		{"yorp", "yorp_skinned", yorpRigSpec(2.0 / (21.353485 + 14.923365)), 4.4, true},
-		{"garg", "garg", gargRigSpec(2.9 / (22.170038 + 16.751917)), 3.8, true},
-		{"keen", "player_keen_skinned", keenRigSpec(playerModelScale), 8.0, false},
+		{"yorp", "shared/mesh/enemy/yorp_skinned", yorpRigSpec(2.0 / (21.353485 + 14.923365)), 4.4, true},
+		{"garg", "shared/mesh/enemy/garg", gargRigSpec(2.9 / (22.170038 + 16.751917)), 3.8, true},
+		{"keen", "shared/mesh/character/keen_skinned", keenRigSpec(playerModelScale), 8.0, false},
 	}
 	const dt = float32(1 / 60.0)
 	for _, tc := range cases {

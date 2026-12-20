@@ -37,7 +37,7 @@ func testPack() *assets.Pack {
 
 func TestExportMesh(t *testing.T) {
 	dir := t.TempDir()
-	path, err := ExportMesh(dir, testPack(), "mesh_tri")
+	path, err := ExportMeshAt(testPack(), "mesh_tri", dir, "mesh_tri")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,8 +71,14 @@ func TestExportMesh(t *testing.T) {
 	if len(buf) != doc.Buffers[0].ByteLength {
 		t.Fatalf("buffer size: %d != %d", len(buf), doc.Buffers[0].ByteLength)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "textures", "tex_red.png")); err != nil {
+	if len(doc.Images) != 1 || doc.Images[0].URI != "textures/mesh_tri1.png" {
+		t.Fatalf("images: %+v", doc.Images)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "textures", "mesh_tri1.png")); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "textures", "tex_red.png")); !os.IsNotExist(err) {
+		t.Fatal("old texture filename should not be written")
 	}
 	// Verify every accessor stays inside its buffer view.
 	for i, acc := range doc.Accessors {
@@ -89,5 +95,44 @@ func TestExportMesh(t *testing.T) {
 	}
 	if !bytes.Contains(data, []byte(`"gokeen"`)) {
 		t.Fatal("expected gokeen material extras")
+	}
+}
+
+func TestExportMeshNumbersMultipleTextures(t *testing.T) {
+	p := testPack()
+	p.Textures["tex_blue"] = assets.Texture{
+		ID: "tex_blue", Name: "blue", Width: 1, Height: 1,
+		Format: assets.TextureFormatRGBA8, Data: []byte{0, 0, 255, 255},
+	}
+	p.Materials["mat_blue"] = assets.Material{
+		ID: "mat_blue", Name: "blue", BaseColor: [4]float32{0, 0, 1, 1},
+		Layers: []assets.MaterialLayer{{Texture: "tex_blue", UVSet: 0, Blend: assets.BlendReplace}},
+	}
+	mesh := p.Meshes["mesh_tri"]
+	mesh.Submeshes = append(mesh.Submeshes, assets.Submesh{Material: "mat_blue", IndexStart: 0, IndexCount: 3})
+	p.Meshes["mesh_tri"] = mesh
+	dir := t.TempDir()
+	path, err := ExportMeshAt(p, "mesh_tri", dir, "hero")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc Document
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Images) != 2 {
+		t.Fatalf("images: %+v", doc.Images)
+	}
+	for i, want := range []string{"textures/hero1.png", "textures/hero2.png"} {
+		if doc.Images[i].URI != want {
+			t.Fatalf("image %d uri = %q, want %q", i, doc.Images[i].URI, want)
+		}
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(want))); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

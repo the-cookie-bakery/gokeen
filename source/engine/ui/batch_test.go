@@ -38,6 +38,19 @@ func TestFontAtlasAndBatch(t *testing.T) {
 		t.Fatalf("rect corners: %+v", b.Vertices)
 	}
 	b.Reset(1280, 720)
+	b.Quad([2]float32{0, 0}, [2]float32{10, 0}, [2]float32{10, 10}, [2]float32{0, 10}, ColorWhite)
+	if len(b.Vertices) != 6 {
+		t.Fatalf("quad vertices: %d", len(b.Vertices))
+	}
+	if b.Vertices[0].UV != [2]float32{0.5, 0.75} {
+		t.Fatalf("quad UV: %+v", b.Vertices[0].UV)
+	}
+	b.Reset(1280, 720)
+	b.Tri([2]float32{0, 0}, [2]float32{10, 0}, [2]float32{5, 10}, ColorWhite)
+	if len(b.Vertices) != 3 {
+		t.Fatalf("tri vertices: %d", len(b.Vertices))
+	}
+	b.Reset(1280, 720)
 	w := b.Text(100, 50, 2, "GOKEEN", ColorWhite)
 	if w != 6*6*2 {
 		t.Fatalf("text advance = %v", w)

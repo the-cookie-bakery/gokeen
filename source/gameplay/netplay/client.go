@@ -34,6 +34,7 @@ type Client struct {
 	sessionIdx    int
 	token         uint32
 	lobby         LobbyState
+	levelJSON     []byte
 	started       bool
 	seq           uint32
 	ackSeq        uint32
@@ -144,6 +145,16 @@ func (c *Client) Started() bool {
 	return c.started
 }
 
+// LevelDocument returns the level JSON transferred by the host at game start.
+func (c *Client) LevelDocument() []byte {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.levelJSON) == 0 {
+		return nil
+	}
+	return append([]byte(nil), c.levelJSON...)
+}
+
 func (c *Client) recomputeSessionIndexLocked() {
 	roster := make([]RosterPlayer, 0, len(c.lobby.Players))
 	for _, p := range c.lobby.Players {
@@ -186,6 +197,18 @@ func (c *Client) readLoop(reader *bufio.Reader) {
 			c.mu.Lock()
 			c.lobby = *msg.Lobby
 			c.started = msg.Lobby.Started
+			c.recomputeSessionIndexLocked()
+			c.mu.Unlock()
+		case "start_level":
+			if msg.Lobby == nil {
+				continue
+			}
+			c.mu.Lock()
+			c.lobby = *msg.Lobby
+			c.started = true
+			if msg.LevelJSON != "" {
+				c.levelJSON = []byte(msg.LevelJSON)
+			}
 			c.recomputeSessionIndexLocked()
 			c.mu.Unlock()
 		case "error":

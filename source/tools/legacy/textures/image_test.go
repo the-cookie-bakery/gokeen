@@ -46,9 +46,13 @@ func TestDecodeSyntheticBMP(t *testing.T) {
 }
 
 func TestConvertRealBMPAndPNG(t *testing.T) {
+	root := os.Getenv("GOKEEN_LEGACY_SOURCE_ROOT")
+	if root == "" {
+		t.Skip("legacy source root not configured")
+	}
 	paths := []string{
-		"../../../../old_game/Levels/Level1/BlockBlue.bmp",
-		"../../../../old_game/Keen3f/HelmetUV.png",
+		root + "/Levels/Level1/BlockBlue.bmp",
+		root + "/Keen3f/HelmetUV.png",
 	}
 	for _, path := range paths {
 		if _, err := os.Stat(path); err != nil {

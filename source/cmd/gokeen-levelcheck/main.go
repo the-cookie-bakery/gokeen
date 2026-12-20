@@ -53,12 +53,15 @@ func run(packPath, levelDir, backportPath string) error {
 		if err != nil {
 			return fmt.Errorf("level %s: %w", entry.ID, err)
 		}
-		lvl, err := levels.Load(data, levels.StoreResolver{Store: store}, nil)
+		lvl, err := levels.Load(data, levels.StoreResolver{Store: store}, levels.BuiltinRegistry())
 		if err != nil {
 			return fmt.Errorf("level %s: %w", entry.ID, err)
 		}
 		if lvl.ID != entry.ID {
 			return fmt.Errorf("manifest id %q does not match JSON id %q", entry.ID, lvl.ID)
+		}
+		if err := levels.ValidateMeshesOnGrid(lvl, store); err != nil {
+			return fmt.Errorf("level %s: %w", entry.ID, err)
 		}
 		fmt.Printf("%s: %s (%d geometry, %d entities)\n", entry.ID, entry.Status, len(lvl.Geometry), len(lvl.Entities))
 		count++

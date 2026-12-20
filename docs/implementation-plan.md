@@ -46,26 +46,37 @@ is implemented right now.
 ## Asset Pipeline
 
 ```text
-old_game legacy files
+source/assets/pack/gokeen.gkp (existing source pack)
         |
         v
 gokeen-assetconv
         |
-        +--> source/assets/sources/meshes/*.gltf + *.bin
-        +--> source/assets/sources/textures/*.png
-        +--> source/assets/sources/manifest.json
+        +--> source/assets/common/style.json
+        +--> source/assets/common/assets.json
+        +--> source/assets/common/<category>/<asset-name>/
+        |      <asset-name>.gltf, <asset-name>.bin, textures/<asset-name><N>.png
+        +--> source/assets/arena/style.json
+        +--> source/assets/arena/assets.json
+        +--> source/assets/arena/<category>/<asset-name>/
+        |      <asset-name>.gltf, <asset-name>.bin, textures/<asset-name><N>.png
         +--> source/levels/data/*.json
         +--> build/asset-report.json
         |
         v
-packer
-        |
-        v
-source/assets/pack/gokeen.gkp
+source/assets/pack/gokeen.gkp (deterministic runtime pack)
         |
         v
 go:embed -> final binary
 ```
+
+Asset sets and conventions are documented in `assets.md`:
+
+- `common/` is the shared asset set backing style id `shared`.
+- `arena/` is the first complete style asset set (style id `arena`, falling
+  back to `shared`).
+- Asset folders are `<asset-set>/<category>/<asset-name>/` with matching glTF
+  and bin basenames, numbered textures in `textures/`, and per-asset-set
+  `style.json`/`assets.json`.
 
 ### Legacy Import Rules
 
@@ -300,6 +311,15 @@ Implemented:
   toggleable in Options.
 - Mouse capture no longer uses global cursor hiding; SIGINT/SIGTERM/SIGHUP/
   SIGQUIT release the cursor cleanly.
+- Filesystem level library (`source/levels/data/*.json` with embedded fallback)
+  and menu Level Selection/Editor dialog with create/duplicate/rename/delete.
+- Extended v3 gameplay entities (co-op slot spawns, checkpoints, exits,
+  sublevel doors, linked transport doors) with shared registry validation and
+  session runtime triggers/transitions.
+- First-person noclip grid editor: mouse-wheel placement distance, 3D grid
+  snapping, projected entity markers/trigger volumes, property modal, clone,
+  delete, undo/redo, canonical save, and `P` playtest.
+- LAN game start transfers the host's level JSON document to clients.
 
 Pending:
 
@@ -312,4 +332,5 @@ Pending:
 - Animation blending and exact hand-bone gun attachment.
 - Alpha-test and cubemap skybox pipelines; overlay/UI/fog/post already exist.
 - Level 2/5/map entity placement, exits, and full gameplay loop.
-- Editor foundation and automated renderer screenshot tests.
+- In-editor geometry/brush authoring, LAN transition replication, manual editor
+  UI QA pass, and automated renderer screenshot tests.

@@ -1,0 +1,191 @@
+package session
+
+import (
+	"math"
+	"testing"
+
+	maths "gokeen/engine/mathematics"
+	"gokeen/levels"
+)
+
+func keenTestLevel(entities []levels.EntitySpec, tiles []levels.TileSpec) *levels.Level {
+	lvl := testLevel(entities)
+	lvl.Tiles = tiles
+	return lvl
+}
+
+func TestSessionPickupKeyAndKeyDoor(t *testing.T) {
+	lvl := keenTestLevel([]levels.EntitySpec{
+		entity("keen_1", "keen_spawn", [3]float32{2.5, 0.05, 0.5}, 90, levels.SpawnProps{Slot: 1}),
+		entity("key", "pickup", [3]float32{2.5, 0.05, 0.5}, 0, levels.PickupProps{Item: "blue_key"}),
+		entity("door", "key_door", [3]float32{4, 0.05, 0.5}, 0, levels.KeyDoorProps{
+			VolumeProps: levels.VolumeProps{Size: &levels.Vec3{1, 3, 1}},
+			Key:         "blue",
+		}),
+	}, nil)
+	s, err := NewFromLevel(lvl, flatWorld(), Config{Players: []PlayerConfig{{Name: "P1"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	human := s.ActorByOwner(0)
+	human.Position = maths.V3(2.5, 0.05, 0.5)
+	sawPickup := false
+	for _, ev := range s.Step(1.0 / 120.0) {
+		if ev.Type == EventPickup {
+			sawPickup = true
+		}
+	}
+	if !sawPickup || human.Keys&KeyBlue == 0 || human.PickupScore != 100 {
+		t.Fatalf("pickup missing: event=%v keys=%d score=%d", sawPickup, human.Keys, human.PickupScore)
+	}
+	// Walk into the locked door; carrying the key consumes it and opens the door.
+	human.Position = maths.V3(2.9, 0.05, 0.5)
+	sawDoor := false
+	for i := 0; i < 180; i++ {
+		s.SetCommand(0, Command{Forward: 1, Yaw: float32(math.Pi / 2)})
+		for _, ev := range s.Step(1.0 / 120.0) {
+			if ev.Type == EventDoorOpen {
+				sawDoor = true
+			}
+		}
+	}
+	if !sawDoor || human.Keys != 0 || !s.keyDoors[0].Open {
+		t.Fatalf("door did not open with key: event=%v keys=%d open=%v x=%v", sawDoor, human.Keys, s.keyDoors[0].Open, human.Position.X)
+	}
+	if human.Position.X <= 4.2 {
+		t.Fatalf("player did not pass through opened door: x=%v", human.Position.X)
+	}
+}
+
+func TestSessionLockedDoorBlocksWithoutKey(t *testing.T) {
+	lvl := keenTestLevel([]levels.EntitySpec{
+		entity("keen_1", "keen_spawn", [3]float32{2.5, 0.05, 0.5}, 90, levels.SpawnProps{Slot: 1}),
+		entity("door", "key_door", [3]float32{4, 0.05, 0.5}, 0, levels.KeyDoorProps{
+			VolumeProps: levels.VolumeProps{Size: &levels.Vec3{1, 3, 1}},
+			Key:         "red",
+		}),
+	}, nil)
+	s, err := NewFromLevel(lvl, flatWorld(), Config{Players: []PlayerConfig{{Name: "P1"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	human := s.ActorByOwner(0)
+	for i := 0; i < 120; i++ {
+		s.SetCommand(0, Command{Forward: 1, Yaw: float32(math.Pi / 2)})
+		s.Step(1.0 / 120.0)
+	}
+	if human.Position.X > 3.2 {
+		t.Fatalf("player passed locked door without key: x=%v", human.Position.X)
+	}
+	if s.keyDoors[0].Open {
+		t.Fatal("locked door opened without key")
+	}
+}
+
+func TestSessionSwitchOpensDoorAndTogglesElevator(t *testing.T) {
+	lvl := keenTestLevel([]levels.EntitySpec{
+		entity("keen_1", "keen_spawn", [3]float32{0.5, 0.05, 0.5}, 0, levels.SpawnProps{Slot: 1}),
+		entity("door", "key_door", [3]float32{4, 0.05, 0.5}, 0, levels.KeyDoorProps{
+			VolumeProps: levels.VolumeProps{Size: &levels.Vec3{1, 3, 1}},
+			Key:         "green",
+		}),
+		entity("switch_door", "switch", [3]float32{0.5, 0.05, 0.5}, 0, levels.SwitchProps{
+			VolumeProps: levels.VolumeProps{Size: &levels.Vec3{1, 2, 1}},
+			Link:        "door",
+		}),
+		entity("elev", "elevator", [3]float32{8, 0.5, 0}, 0, levels.ElevatorProps{
+			VolumeProps:    levels.VolumeProps{Size: &levels.Vec3{2, 1, 2}},
+			TargetPosition: levels.Vec3{8, 3.5, 0}, Speed: 2, Wait: 0.5,
+		}),
+		entity("switch_elev", "switch", [3]float32{1.5, 0.05, 0.5}, 0, levels.SwitchProps{
+			VolumeProps: levels.VolumeProps{Size: &levels.Vec3{1, 2, 1}},
+			Link:        "elev",
+		}),
+	}, nil)
+	s, err := NewFromLevel(lvl, flatWorld(), Config{Players: []PlayerConfig{{Name: "P1"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	human := s.ActorByOwner(0)
+	sawSwitch, sawDoor := false, false
+	for _, ev := range s.Step(1.0 / 120.0) {
+		if ev.Type == EventSwitch {
+			sawSwitch = true
+		}
+		if ev.Type == EventDoorOpen {
+			sawDoor = true
+		}
+	}
+	if !sawSwitch || !sawDoor || !s.keyDoors[0].Open {
+		t.Fatalf("switch did not open door: switch=%v door=%v open=%v", sawSwitch, sawDoor, s.keyDoors[0].Open)
+	}
+	human.Position = maths.V3(1.5, 0.05, 0.5)
+	s.Step(1.0 / 120.0)
+	if s.elevators[0].Active {
+		t.Fatal("switch did not pause/disable elevator")
+	}
+}
+
+func TestSessionElevatorCarriesActor(t *testing.T) {
+	lvl := keenTestLevel([]levels.EntitySpec{
+		entity("keen_1", "keen_spawn", [3]float32{8, 1.05, 0}, 0, levels.SpawnProps{Slot: 1}),
+		entity("elev", "elevator", [3]float32{8, 0.5, 0}, 0, levels.ElevatorProps{
+			VolumeProps:    levels.VolumeProps{Size: &levels.Vec3{2, 1, 2}},
+			TargetPosition: levels.Vec3{8, 3.5, 0}, Speed: 2, Wait: 0,
+		}),
+	}, nil)
+	s, err := NewFromLevel(lvl, flatWorld(), Config{Players: []PlayerConfig{{Name: "P1"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	human := s.ActorByOwner(0)
+	for i := 0; i < 60; i++ {
+		s.SetCommand(0, Command{})
+		s.Step(1.0 / 120.0)
+	}
+	e := s.elevators[0]
+	top := e.Position.Y + e.Size.Y*0.5
+	if e.Position.Y < 1.4 {
+		t.Fatalf("elevator did not move: %+v", e.Position)
+	}
+	if math.Abs(float64(human.Position.Y-top)) > 0.06 {
+		t.Fatalf("actor not carried on elevator: actorY=%v elevatorTop=%v", human.Position.Y, top)
+	}
+	if !human.Grounded {
+		t.Fatal("actor standing on elevator is not grounded")
+	}
+}
+
+func TestSessionPoleClimbAndHazardTile(t *testing.T) {
+	lvl := keenTestLevel([]levels.EntitySpec{
+		entity("keen_1", "keen_spawn", [3]float32{0.5, 0.05, 0.5}, 0, levels.SpawnProps{Slot: 1}),
+	}, []levels.TileSpec{
+		{ID: "pole_1", Kind: levels.TilePole, Position: levels.Vec3{0, 0, 0}, Rotation: levels.Euler{}},
+		{ID: "pole_2", Kind: levels.TilePole, Position: levels.Vec3{0, 1, 0}, Rotation: levels.Euler{}},
+		{ID: "pole_3", Kind: levels.TilePole, Position: levels.Vec3{0, 2, 0}, Rotation: levels.Euler{}},
+		{ID: "hazard_1", Kind: levels.TileHazard, Position: levels.Vec3{3, 0, 0}, Rotation: levels.Euler{}},
+	})
+	s, err := NewFromLevel(lvl, flatWorld(), Config{Players: []PlayerConfig{{Name: "P1"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	human := s.ActorByOwner(0)
+	for i := 0; i < 60; i++ {
+		s.SetCommand(0, Command{Climb: 1})
+		s.Step(1.0 / 120.0)
+	}
+	if human.Position.Y < 1.5 {
+		t.Fatalf("pole climb failed: y=%v", human.Position.Y)
+	}
+	human.SpawnProtection = 0
+	human.Position = maths.V3(3.5, 0.05, 0.5)
+	sawHazard := false
+	for _, ev := range s.Step(1.0 / 120.0) {
+		if ev.Type == EventHazard && ev.Actor == human.ID {
+			sawHazard = true
+		}
+	}
+	if !sawHazard || human.Alive || human.RespawnTimer <= 0 {
+		t.Fatalf("hazard tile did not kill actor: event=%v alive=%v timer=%v", sawHazard, human.Alive, human.RespawnTimer)
+	}
+}

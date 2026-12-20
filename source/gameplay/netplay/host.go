@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"gokeen/gameplay/session"
+	"gokeen/levels"
 )
 
 type hostClient struct {
@@ -131,8 +132,16 @@ func (h *Host) SetSettings(settings LobbySettings) error {
 
 // StartGame freezes the roster, marks the lobby as started, and returns the
 // session player configuration in session-index order. Index 0 is always the
-// host; remote clients are ordered by their network slot.
+// host; remote clients are ordered by their network slot. It is kept for
+// callers that do not have a level document to transfer (e.g. arena tests).
 func (h *Host) StartGame(level string) ([]session.PlayerConfig, error) {
+	return h.StartGameLevel(level, nil)
+}
+
+// StartGameLevel starts the match and transfers the complete level JSON
+// document to every connected client so custom filesystem levels play
+// identically on every peer.
+func (h *Host) StartGameLevel(level string, levelData []byte) ([]session.PlayerConfig, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
@@ -165,7 +174,20 @@ func (h *Host) StartGame(level string) ([]session.PlayerConfig, error) {
 	h.started = true
 	h.lobby.Started = true
 	h.lobby.Level = level
-	h.broadcastLobbyLocked()
+	if levelData == nil {
+		// Backwards-compatible fallback for tests/callers without a document.
+		if data, err := levels.EmbeddedLevelData(levels.LevelID(level)); err == nil {
+			levelData = data
+		}
+	}
+	lobby := h.lobbyCopyLocked()
+	msg := controlMessage{Type: "start_level", Lobby: &lobby, LevelJSON: string(levelData)}
+	for _, client := range h.clients {
+		client.writeMu.Lock()
+		_ = client.conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
+		_ = writeControl(client.conn, msg)
+		client.writeMu.Unlock()
+	}
 	return players, nil
 }
 

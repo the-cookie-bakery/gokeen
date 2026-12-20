@@ -21,6 +21,9 @@ func WorldFromLevel(store *assets.Store, level *levels.Level) (*physics.Mesh, er
 	for _, g := range level.Geometry {
 		meshID := g.Collision
 		if meshID == "" {
+			if g.Visible != nil && *g.Visible {
+				continue
+			}
 			meshID = g.Mesh
 		}
 		if meshID == "" {
@@ -36,6 +39,16 @@ func WorldFromLevel(store *assets.Store, level *levels.Level) (*physics.Mesh, er
 			positions[i] = transform.TransformPoint(v.Position)
 		}
 		triangles = append(triangles, physics.TrianglesFromIndexed(positions, mesh.Indices)...)
+	}
+	if tileVisual, tileCollision, hasTiles, err := levels.BuildTileMeshes(level, store.Pack()); err != nil {
+		return nil, fmt.Errorf("build tile geometry: %w", err)
+	} else if hasTiles {
+		_ = tileVisual
+		positions := make([]maths.Vec3, len(tileCollision.Vertices))
+		for i, v := range tileCollision.Vertices {
+			positions[i] = v.Position
+		}
+		triangles = append(triangles, physics.TrianglesFromIndexed(positions, tileCollision.Indices)...)
 	}
 	if len(triangles) == 0 {
 		return physics.NewMesh(nil), nil

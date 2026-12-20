@@ -1,0 +1,114 @@
+{
+  "format_version": 2,
+  "style": "arena",
+  "assets": [
+    {
+      "id": "arena/mesh/block/border",
+      "kind": "mesh",
+      "style": "arena",
+      "category": "block",
+      "group": "border",
+      "path": "blocks/border/border.gltf",
+      "mesh_id": "arena/mesh/block/border"
+    },
+    {
+      "id": "arena/mesh/block/cover",
+      "kind": "mesh",
+      "style": "arena",
+      "category": "block",
+      "group": "cover",
+      "path": "blocks/cover/cover.gltf",
+      "mesh_id": "arena/mesh/block/cover"
+    },
+    {
+      "id": "arena/mesh/block/floor",
+      "kind": "mesh",
+      "style": "arena",
+      "category": "block",
+      "group": "floor",
+      "path": "blocks/floor/floor.gltf",
+      "mesh_id": "arena/mesh/block/floor"
+    },
+    {
+      "id": "arena/mesh/block/high",
+      "kind": "mesh",
+      "style": "arena",
+      "category": "block",
+      "group": "high",
+      "path": "blocks/high/high.gltf",
+      "mesh_id": "arena/mesh/block/high"
+    },
+    {
+      "id": "arena/mesh/block/overlook",
+      "kind": "mesh",
+      "style": "arena",
+      "category": "block",
+      "group": "overlook",
+      "path": "blocks/overlook/overlook.gltf",
+      "mesh_id": "arena/mesh/block/overlook"
+    },
+    {
+      "id": "arena/mesh/block/ramp",
+      "kind": "mesh",
+      "style": "arena",
+      "category": "block",
+      "group": "ramp",
+      "path": "blocks/ramp/ramp.gltf",
+      "mesh_id": "arena/mesh/block/ramp"
+    },
+    {
+      "id": "arena/mesh/block/spawn",
+      "kind": "mesh",
+      "style": "arena",
+      "category": "block",
+      "group": "spawn",
+      "path": "blocks/spawn/spawn.gltf",
+      "mesh_id": "arena/mesh/block/spawn"
+    },
+    {
+      "id": "arena/mesh/block/tunnel",
+      "kind": "mesh",
+      "style": "arena",
+      "category": "block",
+      "group": "tunnel",
+      "path": "blocks/tunnel/tunnel.gltf",
+      "mesh_id": "arena/mesh/block/tunnel"
+    },
+    {
+      "id": "arena/mesh/block/wall",
+      "kind": "mesh",
+      "style": "arena",
+      "category": "block",
+      "group": "wall",
+      "path": "blocks/wall/wall.gltf",
+      "mesh_id": "arena/mesh/block/wall"
+    },
+    {
+      "id": "arena/mesh/prop/light_alien",
+      "kind": "mesh",
+      "style": "arena",
+      "category": "prop",
+      "group": "light-alien",
+      "path": "props/light-alien/light-alien.gltf",
+      "mesh_id": "arena/mesh/prop/light_alien"
+    },
+    {
+      "id": "arena/mesh/prop/light_cool",
+      "kind": "mesh",
+      "style": "arena",
+      "category": "prop",
+      "group": "light-cool",
+      "path": "props/light-cool/light-cool.gltf",
+      "mesh_id": "arena/mesh/prop/light_cool"
+    },
+    {
+      "id": "arena/mesh/prop/skyline",
+      "kind": "mesh",
+      "style": "arena",
+      "category": "prop",
+      "group": "skyline",
+      "path": "props/skyline/skyline.gltf",
+      "mesh_id": "arena/mesh/prop/skyline"
+    }
+  ]
+}

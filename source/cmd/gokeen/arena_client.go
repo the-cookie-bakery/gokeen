@@ -33,9 +33,19 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 	if levelID == "" {
 		levelID = "arena"
 	}
-	level, err := levels.LoadEmbedded(levelID, levels.StoreResolver{Store: g.store}, nil)
-	if err != nil {
-		return "", false, fmt.Errorf("load embedded level: %w", err)
+	var level *levels.Level
+	if data := client.LevelDocument(); len(data) > 0 {
+		lvl, lerr := g.library.LoadBytes(data)
+		if lerr != nil {
+			return "", false, fmt.Errorf("load host level: %w", lerr)
+		}
+		level = lvl
+	} else {
+		lvl, _, lerr := g.library.Load(levelID)
+		if lerr != nil {
+			return "", false, fmt.Errorf("load level %q: %w", levelID, lerr)
+		}
+		level = lvl
 	}
 	world, err := session.WorldFromLevel(g.store, level)
 	if err != nil {
@@ -49,14 +59,14 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 	g.window.SetTitle("GoKeen Arena (LAN)")
 	g.window.ReleaseMouse()
 	g.window.CaptureMouse()
-	gunInst, err := g.renderer.AddMeshInstance(g.store, "item_gun")
+	gunInst, err := g.renderer.AddMeshInstance(g.store, "shared/mesh/item/gun")
 	if err != nil {
 		return "", false, fmt.Errorf("add viewmodel: %w", err)
 	}
 	gunInst.SetOverlay(true)
 	tracers := make([]tracerEffect, 24)
 	for i := range tracers {
-		inst, err := g.renderer.AddMeshInstance(g.store, "laser_bolt")
+		inst, err := g.renderer.AddMeshInstance(g.store, "shared/mesh/effect/laser_bolt")
 		if err != nil {
 			return "", false, fmt.Errorf("add tracer visual: %w", err)
 		}
@@ -65,13 +75,13 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 	}
 
 	localIndex := client.SessionIndex()
-	yorpMesh, _ := g.store.Mesh("yorp_skinned")
+	yorpMesh, _ := g.store.Mesh("shared/mesh/enemy/yorp_skinned")
 	yorpScale := float32(2.0) / (yorpMesh.Bounds.Max.Y - yorpMesh.Bounds.Min.Y)
 	yorpOffsetY := -yorpMesh.Bounds.Min.Y * yorpScale
-	gargMesh, _ := g.store.Mesh("garg")
+	gargMesh, _ := g.store.Mesh("shared/mesh/enemy/garg")
 	gargScale := float32(2.9) / (gargMesh.Bounds.Max.Y - gargMesh.Bounds.Min.Y)
 	gargOffsetY := -gargMesh.Bounds.Min.Y * gargScale
-	keenMesh, _ := g.store.Mesh("player_keen_skinned")
+	keenMesh, _ := g.store.Mesh("shared/mesh/character/keen_skinned")
 	keenScale := playerModelScale
 	keenOffsetY := -keenMesh.Bounds.Min.Y * keenScale
 
@@ -87,9 +97,9 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 			switch a.Kind {
 			case session.KindKeen:
 				if a.Owner != localIndex {
-					inst, err := g.renderer.AddSkinnedInstance(g.store, "player_keen_skinned", map[string]animations.ClipID{
-						"walk": "clip_keen_walk", "shoot": "clip_keen_shoot",
-						"jump": "clip_keen_jump", "die": "clip_keen_die",
+					inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/character/keen_skinned", map[string]animations.ClipID{
+						"walk": "shared/clip/character/keen_walk", "shoot": "shared/clip/character/keen_shoot",
+						"jump": "shared/clip/character/keen_jump", "die": "shared/clip/character/keen_die",
 					})
 					if err != nil {
 						return err
@@ -97,8 +107,8 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 					inst.SetClip("walk")
 					inst.SetPaused(true)
 					v.keen = inst
-					attachArenaRig(g.store, v, "player_keen_skinned", keenRigSpec(keenScale), "")
-					gunInst, err := g.renderer.AddMeshInstance(g.store, "item_gun")
+					attachArenaRig(g.store, v, "shared/mesh/character/keen_skinned", keenRigSpec(keenScale), "")
+					gunInst, err := g.renderer.AddMeshInstance(g.store, "shared/mesh/item/gun")
 					if err != nil {
 						return err
 					}
@@ -106,9 +116,9 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 					v.gun = gunInst
 				}
 			case session.KindYorp:
-				inst, err := g.renderer.AddSkinnedInstance(g.store, "yorp_skinned", map[string]animations.ClipID{
-					"walk": "clip_yorp_walk", "think": "clip_yorp_think",
-					"think2": "clip_yorp_think2", "conk": "clip_yorp_conk", "die": "clip_yorp_die",
+				inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/enemy/yorp_skinned", map[string]animations.ClipID{
+					"walk": "shared/clip/enemy/yorp_walk", "think": "shared/clip/enemy/yorp_think",
+					"think2": "shared/clip/enemy/yorp_think2", "conk": "shared/clip/enemy/yorp_conk", "die": "shared/clip/enemy/yorp_die",
 				})
 				if err != nil {
 					return err
@@ -117,11 +127,11 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 				inst.SetPaused(true)
 				v.yorp = inst
 				v.dieDuration = alienDeathDuration(g.store, session.KindYorp)
-				attachArenaRig(g.store, v, "yorp_skinned", yorpRigSpec(yorpScale), "clip_yorp_think")
+				attachArenaRig(g.store, v, "shared/mesh/enemy/yorp_skinned", yorpRigSpec(yorpScale), "shared/clip/enemy/yorp_think")
 			case session.KindGarg:
-				inst, err := g.renderer.AddSkinnedInstance(g.store, "garg", map[string]animations.ClipID{
-					"think": "clip_garg_think", "walk": "clip_garg_walk", "run": "clip_garg_run",
-					"die": "clip_garg_die", "dead": "clip_garg_dead",
+				inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/enemy/garg", map[string]animations.ClipID{
+					"think": "shared/clip/enemy/garg_think", "walk": "shared/clip/enemy/garg_walk", "run": "shared/clip/enemy/garg_run",
+					"die": "shared/clip/enemy/garg_die", "dead": "shared/clip/enemy/garg_dead",
 				})
 				if err != nil {
 					return err
@@ -129,7 +139,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 				inst.SetClip("think")
 				v.garg = inst
 				v.dieDuration = alienDeathDuration(g.store, session.KindGarg)
-				attachArenaRig(g.store, v, "garg", gargRigSpec(gargScale), "clip_garg_think")
+				attachArenaRig(g.store, v, "shared/mesh/enemy/garg", gargRigSpec(gargScale), "shared/clip/enemy/garg_think")
 			}
 			visuals[id] = v
 			order = append(order, id)
