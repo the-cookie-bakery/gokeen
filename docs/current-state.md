@@ -258,10 +258,63 @@ Not implemented in the renderer yet:
   and respawn, linked transport teleports with cooldown/edge detection,
   sublevel/exit transitions, entry-spawn overrides, pickup collection (keys,
   pogo, gun, health/ammo/treasure), colored keycard doors, edge-triggered
-  switches linked to key doors or elevators, periodic elevators that carry
-  standing actors, climbable pole tiles with vertical climb input, and lethal
-  hazard tile volumes. New pickup/door/switch/hazard events and climb input
-  flags are encoded in LAN snapshots/input packets.
+  switches linked to key doors or elevators, climbable pole tiles with vertical
+  climb input, and lethal hazard tile volumes. New pickup/door/switch/hazard
+  events and climb input flags are encoded in LAN snapshots/input packets.
+
+### Elevator momentum and portal doors
+
+- Elevators now support multi-waypoint `path` routes, `activation`
+  (`rider`/`switch`/`auto`) and `mode` (`ping_pong`/`loop`). Landing on the
+  platform top activates rider-triggered lifts. Platforms act as moving solid
+  boxes, carry standing riders horizontally and vertically, and stop instead of
+  clipping/crushing riders blocked by static geometry.
+- Moving platforms contribute a support velocity. Jumping or walking off
+  converts that vector into inherited momentum: air drag and ground friction
+  gradually return the player to normal movement speed, while input still
+  steers normally. This supports elevator-launch jump puzzles.
+- Transport doors are real paired portals with per-door `exit_position` and
+  `exit_rotation` gateways. Entering a door crosses its aperture plane and
+  emerges at the linked door's exit gateway. Facing is rotated through the
+  portal frame: walking straight in faces away from the destination door, and
+  diagonal entry preserves its angle relative to the doorway. `link` and
+  one-way `target_position` are mutually exclusive.
+- Pulse-rifle hitscan shots also cross portal apertures: when a doorway
+  opening is the nearest hit along the ray, the beam continues from the
+  destination gateway with its direction and entry offset rotated through the
+  portal pair. Continuation beams use `EventShotBeam` (LAN-replicated) so muzzle
+  flash/fire audio still happen once. A shot only crosses when the portal is
+  closer than world geometry or an actor.
+- The first-person runtime renders portal doors with a generated frame and a
+  portal surface. A recursive portal view graph renders destination cameras
+  into HDR targets in the same frame (child views first), supports up to 12
+  nested door views per frame (the shared view budget), and falls back to an
+  animated bright white/cyan shimmer plane when the view budget is exhausted
+  (`engine/renderers/vulkan/portal.go`, `shaders/portal.*`,
+  `shaders/shimmer.*`). Portal surfaces are also drawn inside portal views, so
+  looking through one door shows other doorways recursively. Portal views keep
+  a normal near plane and clip geometry with a world-space plane at the
+  destination gateway (mesh, skinned, blood, FX, portal and shimmer shaders),
+  avoiding oblique/nested near-plane slicing artifacts on nearby walls and
+  door frames.
+- Portal views build their own view-dependent FX streams: beams, particles,
+  muzzle flashes, gunfire scorch decals and blood decals are sorted, oriented
+  and depth-tested for that view's camera and target depth buffer. This keeps
+  gunfire decals and laser beams correct when viewed through portals or nested
+  portal views.
+- Elevators and portal doors have procedural solid visuals. LAN snapshots carry
+  elevator position/velocity/size/state, and client prediction advances
+  replicated elevators and carries/jumps with their support velocity. Teleport
+  events carry arrival position and facing so the client view reorients.
+- Editor property modals edit portal exit fields and elevator waypoint
+  lists/activation/mode, and world-projected guides draw elevator routes and
+  door exit/target markers.
+- Isolated playtest levels: `portal_test` (two sealed rooms with the main paired
+  portal doors plus a second paired doorway in the spawn room whose exit is at
+  the right wall, letting the player see their own portal-only Keen model and
+  laser beams in the portal view), `elevator_test` (rider-activated
+  horizontal+vertical platform with an upper ledge), plus the existing `arena`. `gokeen-levelcheck` now validates
+  every JSON level in the level directory.
 
 ### Practice Arena and session simulation
 
@@ -669,6 +722,17 @@ local X11 display. There is no automated pixel test yet.
   existing base level; arbitrary mesh/brush replacement is not implemented.
   Legacy imported meshes were grid-snapped to 1 m at import, which simplifies
   fine detail (tens of thousands of degenerate triangles were dropped).
+- Portal views are bounded by the 12 frame targets and a matching maximum
+  recursion depth of 12. The view graph is expanded breadth-first so shallower
+  visible portals are allocated real views before deeper cyclic branches can
+  consume the budget; only portals beyond the remaining budget use the shimmer
+  fallback. Portal views currently
+  disable sun shadow cascades (lighting, fog, sky, lights, FX and blood decals
+  are rendered), and portal views are submitted before the main scene with a
+  short CPU wait to guarantee same-frame synchronization.
+- LAN client prediction reconciles elevator support from snapshot velocity
+  rather than replaying historical platform trajectories; small correction
+  smoothing still applies around platform starts and teleports.
 - Session level transitions are followed in solo/playtest; LAN hosts ignore
   door transitions during a live match (LAN clients receive the start level
   only). Editor UI interaction has build/smoke verification but still needs a

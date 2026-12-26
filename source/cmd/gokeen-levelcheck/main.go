@@ -44,6 +44,7 @@ func run(packPath, levelDir, backportPath string) error {
 		return err
 	}
 	count := 0
+	checked := make(map[string]bool)
 	for _, entry := range manifest.Levels {
 		if entry.Status == levels.BackportMissingSource {
 			continue
@@ -64,7 +65,34 @@ func run(packPath, levelDir, backportPath string) error {
 			return fmt.Errorf("level %s: %w", entry.ID, err)
 		}
 		fmt.Printf("%s: %s (%d geometry, %d entities)\n", entry.ID, entry.Status, len(lvl.Geometry), len(lvl.Entities))
+		checked[string(entry.ID)] = true
 		count++
+	}
+	// Also validate every editable level in the level directory (arena and
+	// feature test levels are not necessarily listed in the backport manifest).
+	if entries, err := os.ReadDir(levelDir); err == nil {
+		for _, de := range entries {
+			if de.IsDir() || filepath.Ext(de.Name()) != ".json" {
+				continue
+			}
+			data, err := os.ReadFile(filepath.Join(levelDir, de.Name()))
+			if err != nil {
+				return err
+			}
+			lvl, err := levels.Load(data, levels.StoreResolver{Store: store}, levels.BuiltinRegistry())
+			if err != nil {
+				return fmt.Errorf("level %s: %w", de.Name(), err)
+			}
+			if checked[string(lvl.ID)] {
+				continue
+			}
+			if err := levels.ValidateMeshesOnGrid(lvl, store); err != nil {
+				return fmt.Errorf("level %s: %w", lvl.ID, err)
+			}
+			fmt.Printf("%s: playable (%d geometry, %d entities, %d tiles)\n", lvl.ID, len(lvl.Geometry), len(lvl.Entities), len(lvl.Tiles))
+			checked[string(lvl.ID)] = true
+			count++
+		}
 	}
 	if count == 0 {
 		return fmt.Errorf("no levels checked")

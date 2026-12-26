@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"math"
 
 	maths "gokeen/engine/mathematics"
 	"gokeen/levels"
@@ -47,6 +48,10 @@ type doorDef struct {
 	DestYaw     float32
 	DestIndex   int
 	Cooldown    float32
+	// ExitPos/ExitYaw are this door's arrival gateway. Entering a linked door
+	// teleports the actor here, outside this door's trigger.
+	ExitPos *maths.Vec3
+	ExitYaw float32
 }
 
 // configureLevelEntities parses checkpoint and door entities from the level
@@ -104,6 +109,7 @@ func (s *Session) configureLevelEntities(level *levels.Level, entrySpawn string)
 				Position: e.Transform.Position.Vector().Add(props.OffsetVector().Vector()),
 				Yaw:      e.Transform.Rotation[1] * maths.DegToRad, Volume: size.Vector(), Radius: radius,
 				Link: props.Link, Cooldown: props.Cooldown, DestIndex: -1,
+				ExitYaw: e.Transform.Rotation[1] * maths.DegToRad,
 			}
 			if props.TargetRotation != nil {
 				d.DestYaw = props.TargetRotation[1] * maths.DegToRad
@@ -111,6 +117,13 @@ func (s *Session) configureLevelEntities(level *levels.Level, entrySpawn string)
 			if props.TargetPosition != nil {
 				v := props.TargetPosition.Vector()
 				d.DestPos = &v
+			}
+			if props.ExitPosition != nil {
+				v := props.ExitPosition.Vector()
+				d.ExitPos = &v
+			}
+			if props.ExitRotation != nil {
+				d.ExitYaw = props.ExitRotation[1] * maths.DegToRad
 			}
 			s.doors = append(s.doors, d)
 			doorIndex[e.ID] = len(s.doors) - 1
@@ -129,9 +142,15 @@ func (s *Session) configureLevelEntities(level *levels.Level, entrySpawn string)
 			}
 			d.DestIndex = target
 			if d.DestPos == nil {
-				tp := s.doors[target].Position
-				d.DestPos = &tp
-				if d.DestYaw == 0 {
+				if s.doors[target].ExitPos != nil {
+					tp := *s.doors[target].ExitPos
+					d.DestPos = &tp
+					d.DestYaw = s.doors[target].ExitYaw
+				} else {
+					// Compatibility fallback for old levels without explicit
+					// exit_position. New levels are validated to require it.
+					tp := s.doors[target].Position
+					d.DestPos = &tp
 					d.DestYaw = s.doors[target].Yaw
 				}
 			}
@@ -159,6 +178,36 @@ func (s *Session) configureLevelEntities(level *levels.Level, entrySpawn string)
 		}
 	}
 	return nil
+}
+
+// DoorView is read-only door data used by rendering and LAN clients.
+type DoorView struct {
+	ID       string
+	Position maths.Vec3
+	Yaw      float32
+	Volume   maths.Vec3
+	Radius   float32
+	Link     string
+	DestPos  *maths.Vec3
+	DestYaw  float32
+}
+
+// Doors returns read-only transport/exit door state.
+func (s *Session) Doors() []DoorView {
+	out := make([]DoorView, len(s.doors))
+	for i, d := range s.doors {
+		var dest *maths.Vec3
+		if d.DestPos != nil {
+			v := *d.DestPos
+			dest = &v
+		}
+		out[i] = DoorView{
+			ID: d.ID, Position: d.Position, Yaw: d.Yaw,
+			Volume: d.Volume, Radius: d.Radius, Link: d.Link,
+			DestPos: dest, DestYaw: d.DestYaw,
+		}
+	}
+	return out
 }
 
 // TakeTransition returns and clears any pending level transition.
@@ -228,7 +277,7 @@ func (s *Session) updateLevelTriggers(dt float32) {
 		}
 		for di := range s.doors {
 			d := &s.doors[di]
-			inside := insideVolume(a.Position, d.Position, d.Volume, d.Radius)
+			inside := insideDoorTrigger(a.Position, d)
 			if s.doorInside[di] == nil {
 				s.doorInside[di] = make(map[ActorID]bool)
 			}
@@ -260,37 +309,34 @@ func (s *Session) updateLevelTriggers(dt float32) {
 				}
 				a.Position = *d.DestPos
 				a.Velocity = maths.Vec3{}
-				a.Yaw = d.DestYaw
-				a.Grounded = false
-				// Mark the arrival door as already occupied so the actor does not
-				// immediately teleport back on the next tick.
-				if d.DestIndex >= 0 {
-					if s.doorInside[d.DestIndex] == nil {
-						s.doorInside[d.DestIndex] = make(map[ActorID]bool)
-					}
-					s.doorInside[d.DestIndex][a.ID] = true
-					if s.doorCooldown[d.DestIndex] == nil {
-						s.doorCooldown[d.DestIndex] = make(map[ActorID]float32)
-					}
-					cd := d.Cooldown
-					if cd <= 0 {
-						cd = 0.75
-					}
-					s.doorCooldown[d.DestIndex][a.ID] = cd
-				} else {
-					// Explicit destination: remember the source door as cooldown.
-					if s.doorCooldown[di] == nil {
-						s.doorCooldown[di] = make(map[ActorID]float32)
-					}
-					cd := d.Cooldown
-					if cd <= 0 {
-						cd = 0.75
-					}
-					s.doorCooldown[di][a.ID] = cd
-					s.doorInside[di][a.ID] = false
+				a.Momentum = maths.Vec3{}
+				a.SupportVelocity = maths.Vec3{}
+				// Rotate the player's facing through the portal pair instead of
+				// snapping to the exit yaw. Walking straight in emerges facing
+				// away from the destination door; diagonal entry preserves its
+				// angle relative to the doorway.
+				outDir := TransformPortalDirection(AimDirection(a.Yaw, 0), d.Yaw, d.DestYaw)
+				if outDir.LengthSquared() < 1e-8 {
+					outDir = AimDirection(d.DestYaw, 0)
 				}
+				a.Yaw = YawFromDirection(outDir)
+				a.Pitch = 0
+				a.Grounded = false
+				// The exit gateway is outside the door trigger, so the actor is
+				// no longer "inside" any door. Source cooldown is only a safety
+				// net for malformed legacy levels whose targets overlap a door.
+				s.clearDoorInsideFor(a.ID)
+				if s.doorCooldown[di] == nil {
+					s.doorCooldown[di] = make(map[ActorID]float32)
+				}
+				cd := d.Cooldown
+				if cd <= 0 {
+					cd = 0.5
+				}
+				s.doorCooldown[di][a.ID] = cd
 				s.events = append(s.events, Event{
-					Tick: s.tick, Type: EventTeleport, Actor: a.ID, Slot: a.Owner, Point: a.Position,
+					Tick: s.tick, Type: EventTeleport, Actor: a.ID, Slot: a.Owner,
+					Point: a.Position, Direction: AimDirection(a.Yaw, 0),
 				})
 			}
 		}
@@ -313,6 +359,43 @@ func (s *Session) updateLevelTriggers(dt float32) {
 			})
 		}
 	}
+}
+
+// TransformPortalDirection maps a direction in source-portal space into the
+// destination exit-gateway frame. The source and exit right/forward axes
+// invert while up stays up, which maps a straight entry (-sourceNormal) to a
+// straight exit (+exitForward) and preserves diagonal angles.
+func TransformPortalDirection(v maths.Vec3, srcYaw, dstYaw float32) maths.Vec3 {
+	sr := maths.V3(float32(math.Cos(float64(srcYaw))), 0, float32(math.Sin(float64(srcYaw))))
+	sf := maths.V3(float32(math.Sin(float64(srcYaw))), 0, -float32(math.Cos(float64(srcYaw))))
+	dr := maths.V3(float32(math.Cos(float64(dstYaw))), 0, float32(math.Sin(float64(dstYaw))))
+	df := maths.V3(float32(math.Sin(float64(dstYaw))), 0, -float32(math.Cos(float64(dstYaw))))
+	x := v.Dot(sr)
+	z := v.Dot(sf)
+	return dr.Scale(-x).Add(maths.V3(0, v.Y, 0)).Add(df.Scale(-z))
+}
+
+// insideDoorTrigger treats portal doors as aperture planes rather than solid
+// trigger boxes: an actor teleports when crossing the door plane inside the
+// opening, not when first touching the trigger's outer boundary.
+func insideDoorTrigger(pos maths.Vec3, d *doorDef) bool {
+	if d.Kind != doorTransport || d.Radius > 0 || d.Volume.X <= 0 || d.Volume.Y <= 0 {
+		return insideVolume(pos, d.Position, d.Volume, d.Radius)
+	}
+	forward := maths.V3(float32(math.Sin(float64(d.Yaw))), 0, -float32(math.Cos(float64(d.Yaw))))
+	right := maths.V3(float32(math.Cos(float64(d.Yaw))), 0, float32(math.Sin(float64(d.Yaw))))
+	rel := pos.Sub(d.Position)
+	along := rel.Dot(forward)
+	lateral := rel.Dot(right)
+	if math.Abs(float64(along)) > 0.4 {
+		return false
+	}
+	if math.Abs(float64(lateral)) > float64(d.Volume.X*0.5) {
+		return false
+	}
+	bottom := d.Position.Y - d.Volume.Y*0.5
+	top := d.Position.Y + d.Volume.Y*0.5
+	return pos.Y >= bottom-0.2 && pos.Y <= top
 }
 
 func insideVolume(pos, center, size maths.Vec3, radius float32) bool {

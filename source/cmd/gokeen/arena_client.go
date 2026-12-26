@@ -54,6 +54,16 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 	if err := g.renderer.UploadScene(g.store, level); err != nil {
 		return "", false, fmt.Errorf("upload scene: %w", err)
 	}
+	mechSim, err := session.NewFromLevel(level, world, session.Config{})
+	if err != nil {
+		return "", false, fmt.Errorf("build client mechanics: %w", err)
+	}
+	mechDoors := mechSim.Doors()
+	mechVisuals, err := setupMechanicsVisuals(g, mechSim.Elevators(), mechDoors)
+	if err != nil {
+		return "", false, err
+	}
+	latestElevators := mechSim.Elevators()
 	g.keys = make(map[int]bool)
 	g.mouse = make(map[int]bool)
 	g.window.SetTitle("GoKeen Arena (LAN)")
@@ -96,25 +106,27 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 			v = &arenaVisual{actor: a}
 			switch a.Kind {
 			case session.KindKeen:
-				if a.Owner != localIndex {
-					inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/character/keen_skinned", map[string]animations.ClipID{
-						"walk": "shared/clip/character/keen_walk", "shoot": "shared/clip/character/keen_shoot",
-						"jump": "shared/clip/character/keen_jump", "die": "shared/clip/character/keen_die",
-					})
-					if err != nil {
-						return err
-					}
-					inst.SetClip("walk")
-					inst.SetPaused(true)
-					v.keen = inst
-					attachArenaRig(g.store, v, "shared/mesh/character/keen_skinned", keenRigSpec(keenScale), "")
-					gunInst, err := g.renderer.AddMeshInstance(g.store, "shared/mesh/item/gun")
-					if err != nil {
-						return err
-					}
-					gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
-					v.gun = gunInst
+				localPortal := a.Owner == localIndex
+				inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/character/keen_skinned", map[string]animations.ClipID{
+					"walk": "shared/clip/character/keen_walk", "shoot": "shared/clip/character/keen_shoot",
+					"jump": "shared/clip/character/keen_jump", "die": "shared/clip/character/keen_die",
+				})
+				if err != nil {
+					return err
 				}
+				inst.SetClip("walk")
+				inst.SetPaused(true)
+				inst.SetPortalOnly(localPortal)
+				v.keen = inst
+				v.portalOnly = localPortal
+				attachArenaRig(g.store, v, "shared/mesh/character/keen_skinned", keenRigSpec(keenScale), "")
+				gunInst, err := g.renderer.AddMeshInstance(g.store, "shared/mesh/item/gun")
+				if err != nil {
+					return err
+				}
+				gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
+				gunInst.SetPortalOnly(localPortal)
+				v.gun = gunInst
 			case session.KindYorp:
 				inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/enemy/yorp_skinned", map[string]animations.ClipID{
 					"walk": "shared/clip/enemy/yorp_walk", "think": "shared/clip/enemy/yorp_think",
@@ -207,6 +219,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 		}
 		if predictor == nil {
 			predictor = session.NewPredictor(world, *auth)
+			predictor.SetElevators(latest.Elevators)
 			localID = auth.ID
 			pending = nil
 			correctionOffset = maths.Vec3{}
@@ -224,6 +237,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 		}
 		pending = kept
 		predictor.Reconcile(*auth)
+		predictor.SetElevators(latest.Elevators)
 		if auth.Alive {
 			for _, p := range pending {
 				predictor.Step(p.cmd, p.dt)
@@ -275,6 +289,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 		fxSys.BuildBlood(eye, right, camUp)
 		g.renderer.SetFX(fxSys.Additive, fxSys.Alpha)
 		g.renderer.SetBlood(fxSys.Blood)
+		updateMechanicsVisuals(g, latestElevators, mechDoors, eye, aim, camUp, w, h, mechVisuals, fxSys)
 		if human != nil && human.Alive {
 			gunInst.SetTransform(vm.Transform(eye, aim, right, camUp))
 		} else {
@@ -357,6 +372,9 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 		hadSnapshot = true
 		if !ok {
 			snap = latest
+		}
+		if latestOK {
+			latestElevators = latest.Elevators
 		}
 		for i := range snap.Actors {
 			a := snap.Actors[i]
@@ -445,7 +463,9 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 				v.explodePending = false
 				g.spawnAlienExplosion(fxSys, world, v.actor)
 			}
-			g.addActorBlobShadow(fxSys, world, v.actor)
+			if !v.portalOnly {
+				g.addActorBlobShadow(fxSys, world, v.actor)
+			}
 		}
 
 		// Replicated gameplay events drive tracers, hit markers, and alerts.

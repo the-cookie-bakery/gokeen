@@ -70,7 +70,15 @@ func TestInputAndSnapshotRoundTrip(t *testing.T) {
 			{ID: 2, Kind: session.KindGarg, Team: session.TeamAlien, Owner: -1, Alive: false, Health: 0, MaxHealth: 150,
 				Position: maths.V3(-4, 0, 5), Charge: session.ChargeRecover, ChargeTimer: 0.5, RespawnTimer: 2.2},
 		},
+		Elevators: []session.ElevatorView{{
+			ID: "lift", Point: maths.V3(3, 2, 1), Size: maths.V3(2, 1, 2),
+			Velocity: maths.V3(0, 1.5, 0), State: 1,
+		}},
 	}
+	snap.Events = append(snap.Events, session.Event{
+		Type: session.EventTeleport, Actor: 1, Slot: 0, Team: session.TeamKeen,
+		Point: maths.V3(8, 0, 2), Direction: maths.V3(1, 0, 0),
+	})
 	encoded, err := EncodeSnapshot(99, 77, snap)
 	if err != nil {
 		t.Fatal(err)
@@ -82,8 +90,14 @@ func TestInputAndSnapshotRoundTrip(t *testing.T) {
 	if token != 99 || ack != 77 || decoded.Tick != snap.Tick || decoded.Score != snap.Score || decoded.Winner != snap.Winner || len(decoded.Actors) != 2 {
 		t.Fatalf("snapshot header mismatch: token=%d ack=%d %+v", token, ack, decoded)
 	}
-	if len(decoded.Events) != 5 {
+	if len(decoded.Events) != 6 {
 		t.Fatalf("events: %+v", decoded.Events)
+	}
+	if len(decoded.Elevators) != 1 || decoded.Elevators[0].Point != maths.V3(3, 2, 1) || decoded.Elevators[0].Velocity != maths.V3(0, 1.5, 0) || decoded.Elevators[0].State != 1 {
+		t.Fatalf("elevator snapshot mismatch: %+v", decoded.Elevators)
+	}
+	if tp := decoded.Events[5]; tp.Type != session.EventTeleport || tp.Point != maths.V3(8, 0, 2) || tp.Direction != maths.V3(1, 0, 0) {
+		t.Fatalf("teleport event mismatch: %+v", tp)
 	}
 	ev0 := decoded.Events[0]
 	if ev0.Type != session.EventShot || ev0.Origin != maths.V3(1, 2, 3) || ev0.Direction != maths.V3(0, 0, -1) || ev0.Point != maths.V3(1, 2, -5) || ev0.Normal != maths.V3(0, 0, 1) {

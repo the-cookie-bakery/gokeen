@@ -38,6 +38,7 @@ type Renderer struct {
 	framebuffers          []C.VkFramebuffer
 	commandPool           C.VkCommandPool
 	commandBuffers        []C.VkCommandBuffer
+	portalCmd             C.VkCommandBuffer
 	imageAvailable        C.VkSemaphore
 	renderFinished        C.VkSemaphore
 	inFlight              C.VkFence
@@ -85,6 +86,7 @@ type Renderer struct {
 	blood                 *bloodState
 	sky                   *skyState
 	post                  *postState
+	portal                *portalState
 	shadow                *shadowState
 	shadowVPs             [shadowCascadeCount]maths.Mat4
 	shadowSplits          [4]float32
@@ -204,6 +206,10 @@ func New(window *sdl2.Window, width, height int) (*Renderer, error) {
 		return nil, err
 	}
 	if err := r.createSky(); err != nil {
+		r.Destroy()
+		return nil, err
+	}
+	if err := r.createPortalPipeline(); err != nil {
 		r.Destroy()
 		return nil, err
 	}
@@ -432,6 +438,7 @@ func (r *Renderer) Resize(width, height int) error {
 		return nil
 	}
 	C.vkDeviceWaitIdle(r.device)
+	r.destroyPortalTargets()
 	r.destroyFX()
 	r.destroyPost()
 	r.destroyFramebuffers()
@@ -463,6 +470,11 @@ func (r *Renderer) Resize(width, height int) error {
 	if res := C.gk_vk_allocate_command_buffers(r.device, r.commandPool, C.uint32_t(len(r.commandBuffers)), &r.commandBuffers[0]); res != 0 {
 		return fmt.Errorf("reallocate command buffers: %d", int(res))
 	}
+	if r.portal != nil {
+		if res := C.gk_vk_allocate_command_buffers(r.device, r.commandPool, 1, &r.portalCmd); res != 0 {
+			return fmt.Errorf("reallocate portal command buffer: %d", int(res))
+		}
+	}
 	return nil
 }
 
@@ -480,6 +492,7 @@ func (r *Renderer) Destroy() {
 		r.destroyFX()
 		r.destroyBlood()
 		r.destroySky()
+		r.destroyPortal()
 		r.destroyPost()
 		r.destroyShadow()
 		if r.pipeline != nil {

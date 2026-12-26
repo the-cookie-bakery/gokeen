@@ -42,6 +42,7 @@ type SkinnedInstance struct {
 	submeshes  []skinnedSubmesh
 	model      maths.Mat4
 	flash      float32
+	portalOnly bool
 	pose       animations.Pose
 	localPose  []maths.Transform
 	useLocal   bool
@@ -53,6 +54,14 @@ type SkinnedInstance struct {
 	hasCurrent   bool
 	fadeTimer    float32
 	fadeDur      float32
+}
+
+// SetPortalOnly hides this skinned actor in the main view while keeping it
+// visible in portal destination renders.
+func (s *SkinnedInstance) SetPortalOnly(portalOnly bool) {
+	if s != nil {
+		s.portalOnly = portalOnly
+	}
 }
 
 const defaultPoseFade = 0.14

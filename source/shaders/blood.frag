@@ -22,6 +22,7 @@ layout(set = 0, binding = 0) uniform SceneUniforms {
     vec4 shadowTexels;
     vec4 cameraForward;
     Light lights[MAX_LIGHTS];
+    vec4 clipPlane;
 } scene;
 
 layout(set = 0, binding = 1) uniform sampler2D bloodTexture;
@@ -93,6 +94,9 @@ float shadowFactor(vec3 worldPos, vec3 normal, vec3 lightDir) {
 }
 
 void main() {
+    if (dot(scene.clipPlane.xyz, vWorldPosition) + scene.clipPlane.w < 0.0) {
+        discard;
+    }
     vec4 tex = texture(bloodTexture, vUV);
     float coverage = tex.r * vColor.a;
     if (coverage < 0.006) {

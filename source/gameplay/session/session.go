@@ -326,7 +326,7 @@ func (s *Session) Score(team Team) int {
 }
 
 func (s *Session) Snapshot() Snapshot {
-	snap := Snapshot{Tick: s.tick, Time: s.time, Score: s.score, Winner: s.winner}
+	snap := Snapshot{Tick: s.tick, Time: s.time, Score: s.score, Winner: s.winner, Elevators: s.Elevators()}
 	snap.Actors = make([]Actor, len(s.actors))
 	for i, a := range s.actors {
 		snap.Actors[i] = *a
@@ -392,6 +392,8 @@ func (s *Session) Step(dt float32) []Event {
 				}
 				a.Position = pos
 				a.Velocity = maths.Vec3{}
+				a.Momentum = maths.Vec3{}
+				a.SupportVelocity = maths.Vec3{}
 				a.Yaw = yaw
 				a.Alive = true
 				a.Health = health
@@ -558,6 +560,7 @@ func (s *Session) moveActor(a *Actor, cmd Command, dt float32, poleActive bool) 
 	charging := a.Kind == KindGarg && a.Charge == ChargeDashing
 	prevY := a.Position.Y
 	blocked := stepActorMovementMode(s.World, a, wish, cmd.Jump, charging, dt, cmd.Climb, poleActive)
+	s.resolveElevatorBoxes(a, prevY)
 	s.applyElevatorSupport(a, prevY)
 	return blocked
 }
@@ -610,16 +613,64 @@ func stepActorMovementMode(world *physics.Mesh, a *Actor, wish maths.Vec3, jump,
 	} else {
 		a.Velocity.Y -= p.Gravity * dt
 		if a.Grounded && jump && p.JumpSpeed > 0 && !charging {
+			// Leaving a moving platform inherits its full velocity vector.
+			if a.SupportVelocity.LengthSquared() > 0 {
+				a.Momentum = a.Momentum.Add(a.SupportVelocity)
+				a.SupportVelocity = maths.Vec3{}
+				a.momentumClamp()
+			}
 			a.Velocity.Y = p.JumpSpeed
 			a.Grounded = false
 		}
 	}
+	// Inherited momentum decays gradually instead of being overwritten by
+	// movement control, so elevator launches stay physical but controllable.
+	if p.AirDrag > 0 || p.GroundFriction > 0 {
+		if a.Grounded {
+			speed := a.Momentum.Length()
+			if speed > 0 {
+				next := speed - p.GroundFriction*dt
+				if next <= 0 {
+					a.Momentum = maths.Vec3{}
+				} else {
+					a.Momentum = a.Momentum.Scale(next / speed)
+				}
+			}
+			// Preserve previously accumulated horizontal speed while grounded
+			// so the friction above is the single throttle.
+		} else if p.AirDrag > 0 && a.Momentum.LengthSquared() > 0 {
+			a.Momentum = a.Momentum.Scale(float32(math.Exp(-float64(p.AirDrag * dt))))
+		}
+	}
+	totalMove := a.Velocity.Add(a.Momentum).Scale(dt)
 	capsule := profileCapsule(p, a.Position)
 	collided := false
 	if world != nil {
-		capsule, collided = world.MoveCapsule(capsule, a.Velocity.Scale(dt))
+		before := capsule.A
+		capsule, collided = world.MoveCapsule(capsule, totalMove)
+		if collided {
+			// Cancel momentum into a blocked direction using the actual
+			// displacement so wall impacts do not keep stale velocity.
+			actual := capsule.A.Sub(before)
+			if dt > 0 {
+				actual = actual.Scale(1 / dt)
+			}
+			ex := actual.X - a.Velocity.X
+			ez := actual.Z - a.Velocity.Z
+			if (totalMove.X > 0 && actual.X < totalMove.X-0.001) || (totalMove.X < 0 && actual.X > totalMove.X+0.001) {
+				a.Velocity.X, a.Momentum.X = 0, 0
+				_ = ex
+			}
+			if (totalMove.Z > 0 && actual.Z < totalMove.Z-0.001) || (totalMove.Z < 0 && actual.Z > totalMove.Z+0.001) {
+				a.Velocity.Z, a.Momentum.Z = 0, 0
+				_ = ez
+			}
+			if totalMove.Y > 0 && actual.Y < totalMove.Y-0.001 {
+				a.Velocity.Y, a.Momentum.Y = 0, 0
+			}
+		}
 	} else {
-		capsule = capsule.Translated(a.Velocity.Scale(dt))
+		capsule = capsule.Translated(totalMove)
 	}
 	a.Position = capsule.A.Sub(maths.V3(0, p.Radius, 0))
 	a.Grounded = groundCheckWorld(world, a, capsule, p)
@@ -628,6 +679,9 @@ func stepActorMovementMode(world *physics.Mesh, a *Actor, wish maths.Vec3, jump,
 	}
 	if a.Grounded && a.Velocity.Y <= 0 {
 		a.Velocity.Y = 0
+		if a.Momentum.Y < 0 {
+			a.Momentum.Y = 0
+		}
 	}
 	return collided && charging && chargeBlockedByStaticWorld(world, a, p, dt)
 }
@@ -661,12 +715,28 @@ func groundCheckWorld(world *physics.Mesh, a *Actor, capsule physics.Capsule, p 
 // input feels immediate between server snapshots. It intentionally ignores
 // remote actors and weapon simulation; those remain host-authoritative.
 type Predictor struct {
-	World *physics.Mesh
-	Actor Actor
+	World     *physics.Mesh
+	Actor     Actor
+	Elevators []ElevatorView
 }
 
 func NewPredictor(world *physics.Mesh, initial Actor) *Predictor {
 	return &Predictor{World: world, Actor: initial}
+}
+
+// SetElevators refreshes the replicated moving-platform state used by local
+// prediction. The predictor advances them with their authoritative velocity
+// between snapshots.
+func (p *Predictor) SetElevators(elevators []ElevatorView) {
+	if p == nil {
+		return
+	}
+	p.Elevators = append(p.Elevators[:0], elevators...)
+	for i := range p.Elevators {
+		if p.Elevators[i].ID == "" && i < len(elevators) {
+			p.Elevators[i].ID = elevators[i].ID
+		}
+	}
 }
 
 func (p *Predictor) Step(cmd Command, dt float32) {
@@ -681,7 +751,52 @@ func (p *Predictor) Step(cmd Command, dt float32) {
 	if wish.LengthSquared() > 1 {
 		wish = wish.Normalize()
 	}
+	profile := p.Actor.Profile()
+	oldSupport := p.Actor.SupportVelocity
+	p.Actor.SupportVelocity = maths.Vec3{}
+	var supported *ElevatorView
+	for i := range p.Elevators {
+		e := &p.Elevators[i]
+		old := e.Point
+		if e.State != 0 {
+			e.Point = e.Point.Add(e.Velocity.Scale(dt))
+		}
+		oldTop := old.Y + e.Size.Y*0.5
+		footInside := math.Abs(float64(p.Actor.Position.X-e.Point.X)) <= float64(e.Size.X*0.5+0.25) &&
+			math.Abs(float64(p.Actor.Position.Z-e.Point.Z)) <= float64(e.Size.Z*0.5+0.25)
+		if footInside && p.Actor.Grounded && math.Abs(float64(p.Actor.Position.Y-oldTop)) <= 0.25 {
+			p.Actor.Position = p.Actor.Position.Add(e.Point.Sub(old))
+			supported = e
+		}
+	}
+	if supported != nil {
+		p.Actor.SupportVelocity = supported.Velocity
+	} else if p.Actor.Grounded && oldSupport.LengthSquared() > 0 {
+		p.Actor.Momentum = p.Actor.Momentum.Add(oldSupport)
+		p.Actor.momentumClamp()
+	}
 	stepActorMovement(p.World, &p.Actor, wish, cmd.Jump, false, dt)
+	if p.Actor.Velocity.Y > 0 {
+		p.Actor.SupportVelocity = maths.Vec3{}
+		return
+	}
+	for i := range p.Elevators {
+		e := &p.Elevators[i]
+		top := e.Point.Y + e.Size.Y*0.5
+		if math.Abs(float64(p.Actor.Position.X-e.Point.X)) > float64(e.Size.X*0.5+0.25) ||
+			math.Abs(float64(p.Actor.Position.Z-e.Point.Z)) > float64(e.Size.Z*0.5+0.25) {
+			continue
+		}
+		if p.Actor.Position.Y <= top+0.16 && p.Actor.Position.Y >= top-0.55 && p.Actor.Velocity.Y+p.Actor.Momentum.Y <= 0.5 {
+			p.Actor.Position.Y = top
+			p.Actor.Velocity.Y = 0
+			p.Actor.Momentum.Y = 0
+			p.Actor.Grounded = true
+			p.Actor.SupportVelocity = e.Velocity
+			_ = profile
+			break
+		}
+	}
 }
 
 // Reconcile replaces the predicted state with an authoritative snapshot

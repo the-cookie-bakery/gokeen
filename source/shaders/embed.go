@@ -67,3 +67,15 @@ var BloodVertex []byte
 
 //go:embed generated/blood.frag.spv
 var BloodFragment []byte
+
+//go:embed generated/portal.vert.spv
+var PortalVertex []byte
+
+//go:embed generated/portal.frag.spv
+var PortalFragment []byte
+
+//go:embed generated/shimmer.vert.spv
+var ShimmerVertex []byte
+
+//go:embed generated/shimmer.frag.spv
+var ShimmerFragment []byte

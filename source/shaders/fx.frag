@@ -6,12 +6,14 @@ layout(set = 0, binding = 1) uniform sampler2D sceneDepth;
 layout(push_constant) uniform FXPush {
     mat4 viewProjection;
     vec4 depthParams; // x=near, y=far, z=time, w=unused
+    vec4 clipPlane;
 } fx;
 
 layout(location = 0) in vec2 vUV;
 layout(location = 1) in vec4 vColor;
 layout(location = 2) in vec2 vParams;
 layout(location = 3) in float vViewDepth;
+layout(location = 4) in vec3 vWorldPosition;
 
 layout(location = 0) out vec4 outColor;
 
@@ -20,6 +22,9 @@ float linearDepth(float d, float near, float far) {
 }
 
 void main() {
+    if (dot(fx.clipPlane.xyz, vWorldPosition) + fx.clipPlane.w < 0.0) {
+        discard;
+    }
     vec4 texel = texture(fxTexture, vUV);
     vec4 color = texel * vColor;
     vec2 depthUV = gl_FragCoord.xy / vec2(textureSize(sceneDepth, 0));

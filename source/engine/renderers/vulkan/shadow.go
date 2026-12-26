@@ -412,7 +412,7 @@ func (r *Renderer) drawShadowPass(cmd C.VkCommandBuffer) {
 			drawStatic(d)
 		}
 		for _, inst := range r.instances {
-			if inst == nil || inst.overlay {
+			if inst == nil || inst.overlay || inst.portalOnly {
 				continue
 			}
 			for _, d := range inst.draws {
@@ -422,7 +422,7 @@ func (r *Renderer) drawShadowPass(cmd C.VkCommandBuffer) {
 
 		C.vkCmdBindPipeline(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, s.pipeSkinned)
 		for _, inst := range r.skinnedInstances {
-			if inst == nil {
+			if inst == nil || inst.portalOnly {
 				continue
 			}
 			for _, sub := range inst.submeshes {

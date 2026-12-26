@@ -221,6 +221,7 @@ var eventTypeCodes = map[session.EventType]uint8{
 	session.EventDoorOpen:     22,
 	session.EventSwitch:       23,
 	session.EventHazard:       24,
+	session.EventShotBeam:     25,
 }
 
 var codeEventTypes = func() map[uint8]session.EventType {
@@ -233,11 +234,11 @@ var codeEventTypes = func() map[uint8]session.EventType {
 
 func eventVectorCount(t session.EventType) int {
 	switch t {
-	case session.EventShot:
+	case session.EventShot, session.EventShotBeam:
 		return 12
 	case session.EventYorpAttack:
 		return 9
-	case session.EventChargeStart, session.EventChargeDash, session.EventChargeImpact, session.EventGargBite:
+	case session.EventChargeStart, session.EventChargeDash, session.EventChargeImpact, session.EventGargBite, session.EventTeleport:
 		return 6
 	case session.EventPickup, session.EventDoorOpen, session.EventSwitch, session.EventHazard:
 		return 3
@@ -331,6 +332,24 @@ func EncodeSnapshot(token, ackSeq uint32, snap session.Snapshot) ([]byte, error)
 			return nil, err
 		}
 	}
+	if len(snap.Elevators) > 255 {
+		return nil, fmt.Errorf("too many elevators: %d", len(snap.Elevators))
+	}
+	if err := write(uint16(len(snap.Elevators))); err != nil {
+		return nil, err
+	}
+	for _, e := range snap.Elevators {
+		for _, v := range []float32{
+			e.Point.X, e.Point.Y, e.Point.Z,
+			e.Velocity.X, e.Velocity.Y, e.Velocity.Z,
+			e.Size.X, e.Size.Y, e.Size.Z,
+		} {
+			if err := write(v); err != nil {
+				return nil, err
+			}
+		}
+		buf.WriteByte(e.State)
+	}
 	events := snap.Events
 	if len(events) > 12 {
 		events = events[len(events)-12:]
@@ -376,7 +395,7 @@ func EncodeSnapshot(token, ackSeq uint32, snap session.Snapshot) ([]byte, error)
 			// Origins only exist for the first three slots; pack compactly per event type.
 			var vals []float32
 			switch ev.Type {
-			case session.EventShot:
+			case session.EventShot, session.EventShotBeam:
 				vals = all[:12]
 			case session.EventYorpAttack:
 				vals = append(vals, all[0:6]...)
@@ -506,6 +525,32 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 		}
 		snap.Actors = append(snap.Actors, a)
 	}
+	var elevCount uint16
+	if err := read(&elevCount); err != nil {
+		return 0, 0, snap, err
+	}
+	if elevCount > 255 {
+		return 0, 0, snap, errors.New("invalid elevator count")
+	}
+	snap.Elevators = make([]session.ElevatorView, 0, elevCount)
+	for i := 0; i < int(elevCount); i++ {
+		var vals [9]float32
+		for j := range vals {
+			if err := read(&vals[j]); err != nil {
+				return 0, 0, snap, err
+			}
+		}
+		var state uint8
+		if err := read(&state); err != nil {
+			return 0, 0, snap, err
+		}
+		snap.Elevators = append(snap.Elevators, session.ElevatorView{
+			Point:    maths.V3(vals[0], vals[1], vals[2]),
+			Velocity: maths.V3(vals[3], vals[4], vals[5]),
+			Size:     maths.V3(vals[6], vals[7], vals[8]),
+			State:    state,
+		})
+	}
 	var evCount uint16
 	if err := read(&evCount); err != nil {
 		return 0, 0, snap, err
@@ -560,7 +605,7 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 				}
 			}
 			switch ev.Type {
-			case session.EventShot:
+			case session.EventShot, session.EventShotBeam:
 				ev.Origin = maths.V3(vals[0], vals[1], vals[2])
 				ev.Direction = maths.V3(vals[3], vals[4], vals[5])
 				ev.Point = maths.V3(vals[6], vals[7], vals[8])

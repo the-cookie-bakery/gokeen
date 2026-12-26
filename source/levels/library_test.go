@@ -103,11 +103,50 @@ func TestTransportDoorValidation(t *testing.T) {
 		t.Fatal("expected missing linked door to fail validation")
 	}
 	valid := base([]EntitySpec{
-		door("a", `{"link":"b"}`),
-		door("b", `{"link":"a"}`),
+		door("a", `{"link":"b","exit_position":[0,0,2]}`),
+		door("b", `{"link":"a","exit_position":[0,0,-2]}`),
 	})
 	if err := valid.Validate(resolver, BuiltinRegistry()); err != nil {
 		t.Fatalf("valid linked doors rejected: %v", err)
+	}
+}
+
+func TestElevatorPathAndPortalExitValidation(t *testing.T) {
+	resolver := fakeResolver{}
+	base := func(entities []EntitySpec) *Level {
+		return &Level{
+			FormatVersion: FormatVersion, ID: "x", Name: "X", Style: "arena",
+			Environment: Environment{Ambient: RGB{}},
+			Rules:       &Rules{PogoAllowed: false, Runtime: RuntimeSession},
+			Entities:    entities,
+		}
+	}
+	elev := func(props string) EntitySpec {
+		return EntitySpec{ID: "lift", Type: "elevator", Transform: TransformSpec{}, Properties: json.RawMessage(props)}
+	}
+	if err := base([]EntitySpec{elev(`{"path":[{"position":[2,2,0],"wait":1}],"activation":"rider","mode":"ping_pong"}`)}).Validate(resolver, BuiltinRegistry()); err != nil {
+		t.Fatalf("valid path elevator rejected: %v", err)
+	}
+	if err := base([]EntitySpec{elev(`{"path":[{"position":[2.5,2,0]}],"activation":"rider"}`)}).Validate(resolver, BuiltinRegistry()); err == nil {
+		t.Fatal("off-grid elevator waypoint accepted")
+	}
+	if err := base([]EntitySpec{elev(`{"path":[{"position":[2,2,0]}],"activation":"magic"}`)}).Validate(resolver, BuiltinRegistry()); err == nil {
+		t.Fatal("unknown elevator activation accepted")
+	}
+	door := func(id, props string) EntitySpec {
+		return EntitySpec{ID: id, Type: "transport_door", Transform: TransformSpec{}, Properties: json.RawMessage(props)}
+	}
+	if err := base([]EntitySpec{
+		door("a", `{"link":"b","target_position":[1,0,0],"exit_position":[0,0,2]}`),
+		door("b", `{"link":"a","exit_position":[0,0,-2]}`),
+	}).Validate(resolver, BuiltinRegistry()); err == nil {
+		t.Fatal("door with both link and one-way target accepted")
+	}
+	if err := base([]EntitySpec{
+		door("a", `{"link":"b","exit_position":[0,0,2]}`),
+		door("b", `{"link":"a"}`),
+	}).Validate(resolver, BuiltinRegistry()); err == nil {
+		t.Fatal("linked target without exit_position accepted")
 	}
 }
 

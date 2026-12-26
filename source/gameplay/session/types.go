@@ -110,11 +110,16 @@ type Profile struct {
 	AirControl   float32
 	JumpSpeed    float32
 	Gravity      float32
-	Mass         float32
-	MaxHealth    int
-	HeadHeight   float32
-	HeadRadius   float32
-	RespawnTime  float32
+	// AirDrag is the exponential decay rate of inherited momentum in air.
+	// GroundFriction is the linear deceleration of inherited momentum on ground.
+	AirDrag        float32
+	GroundFriction float32
+	MaxMomentum    float32
+	Mass           float32
+	MaxHealth      int
+	HeadHeight     float32
+	HeadRadius     float32
+	RespawnTime    float32
 	// ModelScale, ModelOffsetY, and ModelOffsetZ are presentation hints for
 	// runtimes that render the legacy meshes. They are deliberately kept out of
 	// collision and weapon logic.
@@ -127,18 +132,21 @@ var profiles = map[ActorKind]Profile{
 	KindKeen: {
 		Kind: KindKeen, Radius: 0.55, Height: 3.2, EyeHeight: 2.75,
 		MoveSpeed: 8, Acceleration: 55, AirControl: 0.35, JumpSpeed: 9.5, Gravity: 26,
+		AirDrag: 0.18, GroundFriction: 14, MaxMomentum: 26,
 		Mass: 1, MaxHealth: 100, HeadHeight: 2.8, HeadRadius: 0.5, RespawnTime: 2.5,
 		ModelScale: 0.036, ModelOffsetY: 0, ModelOffsetZ: 0,
 	},
 	KindYorp: {
 		Kind: KindYorp, Radius: 0.45, Height: 1.8, EyeHeight: 1.3,
 		MoveSpeed: 4.4, Acceleration: 32, AirControl: 0.25, JumpSpeed: 6.2, Gravity: 26,
+		AirDrag: 0.18, GroundFriction: 14, MaxMomentum: 20,
 		Mass: 0.6, MaxHealth: 40, HeadHeight: 1.45, HeadRadius: 0.42, RespawnTime: 2.0,
 		ModelScale: 0.7, ModelOffsetY: 0.331, ModelOffsetZ: 0,
 	},
 	KindGarg: {
 		Kind: KindGarg, Radius: 0.95, Height: 3.0, EyeHeight: 2.35,
 		MoveSpeed: 3.8, Acceleration: 28, AirControl: 0.2, JumpSpeed: 0, Gravity: 26,
+		AirDrag: 0.18, GroundFriction: 16, MaxMomentum: 24,
 		Mass: 4, MaxHealth: 150, HeadHeight: 2.35, HeadRadius: 0.68, RespawnTime: 4.0,
 		ModelScale: 1.0, ModelOffsetY: 0, ModelOffsetZ: 0,
 	},
@@ -197,19 +205,26 @@ const (
 
 // Actor is one simulated character. Position is the feet position.
 type Actor struct {
-	ID        ActorID
-	Kind      ActorKind
-	Team      Team
-	Owner     int // human slot, or -1 for a bot
-	Name      string
-	Position  maths.Vec3
-	Velocity  maths.Vec3
-	Yaw       float32
-	Pitch     float32
-	Grounded  bool
-	Alive     bool
-	Health    int
-	MaxHealth int
+	ID       ActorID
+	Kind     ActorKind
+	Team     Team
+	Owner    int // human slot, or -1 for a bot
+	Name     string
+	Position maths.Vec3
+	Velocity maths.Vec3
+	// Momentum is inherited world velocity (moving platforms, launches). It
+	// decays through air drag and ground friction instead of being erased by
+	// normal movement control.
+	Momentum maths.Vec3
+	// SupportVelocity is the velocity of the moving platform supporting the
+	// actor this tick. Jumping or walking off converts it into Momentum.
+	SupportVelocity maths.Vec3
+	Yaw             float32
+	Pitch           float32
+	Grounded        bool
+	Alive           bool
+	Health          int
+	MaxHealth       int
 
 	// Human weapon state.
 	Weapon       WeaponSpec
@@ -329,6 +344,9 @@ const (
 	EventDoorOpen     EventType = "door_open"
 	EventSwitch       EventType = "switch"
 	EventHazard       EventType = "hazard"
+	// EventShotBeam is a continuation beam segment after a shot crosses a
+	// portal. It carries no muzzle flash or fire-audio semantics.
+	EventShotBeam EventType = "shot_beam"
 )
 
 // Key bit masks stored in Actor.Keys.
@@ -376,11 +394,12 @@ type Event struct {
 // Snapshot is a plain copy of the session state. It is not yet the wire
 // format, but it gives rendering and tests a stable read-only view.
 type Snapshot struct {
-	Tick   uint64
-	Time   float32
-	Score  [3]int
-	Winner Team
-	Actors []Actor
+	Tick      uint64
+	Time      float32
+	Score     [3]int
+	Winner    Team
+	Actors    []Actor
+	Elevators []ElevatorView
 	// Events is populated only by network snapshot encoding; local Snapshot()
 	// callers receive events directly from Step instead.
 	Events []Event

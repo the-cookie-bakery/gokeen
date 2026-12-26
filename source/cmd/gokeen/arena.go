@@ -24,6 +24,7 @@ type arenaVisual struct {
 	garg           *vulkan.SkinnedInstance
 	keen           *vulkan.SkinnedInstance
 	gun            *vulkan.MeshInstance
+	portalOnly     bool
 	rig            *animations.LocomotionRig
 	rigSkeleton    *animations.Skeleton
 	rigClip        *animations.Clip
@@ -140,6 +141,10 @@ func (g *gameRuntime) playArenaLevel(level *levels.Level, players []session.Play
 	// Fresh input state per level so stale keys do not leak in from a prior level.
 	g.keys = make(map[int]bool)
 	g.mouse = make(map[int]bool)
+	mechVisuals, err := setupMechanicsVisuals(g, sim.Elevators(), sim.Doors())
+	if err != nil {
+		return "", false, err
+	}
 
 	visuals := make([]*arenaVisual, 0, len(sim.Actors()))
 	yorpMesh, _ := g.store.Mesh("shared/mesh/enemy/yorp_skinned")
@@ -159,23 +164,23 @@ func (g *gameRuntime) playArenaLevel(level *levels.Level, players []session.Play
 		v := &arenaVisual{actor: a}
 		switch a.Kind {
 		case session.KindKeen:
-			if a.Owner == 0 {
-				// The local first-person Keen is never drawn as a world model.
-				break
-			}
+			localPortal := a.Owner == 0
 			inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/character/keen_skinned", keenClips)
 			if err != nil {
 				return "", false, fmt.Errorf("add keen visual: %w", err)
 			}
 			inst.SetClip("walk")
 			inst.SetPaused(true)
+			inst.SetPortalOnly(localPortal)
 			v.keen = inst
+			v.portalOnly = localPortal
 			attachArenaRig(g.store, v, "shared/mesh/character/keen_skinned", keenRigSpec(keenScale), "")
 			gunInst, err := g.renderer.AddMeshInstance(g.store, "shared/mesh/item/gun")
 			if err != nil {
 				return "", false, fmt.Errorf("add keen gun visual: %w", err)
 			}
 			gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
+			gunInst.SetPortalOnly(localPortal)
 			v.gun = gunInst
 		case session.KindYorp:
 			inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/enemy/yorp_skinned", map[string]animations.ClipID{
@@ -519,7 +524,9 @@ func (g *gameRuntime) playArenaLevel(level *levels.Level, players []session.Play
 				v.explodePending = false
 				g.spawnAlienExplosion(fxSys, world, v.actor)
 			}
-			g.addActorBlobShadow(fxSys, world, v.actor)
+			if !v.portalOnly {
+				g.addActorBlobShadow(fxSys, world, v.actor)
+			}
 		}
 
 		// Update short-lived weapon feedback timers and tracer visuals.
@@ -594,6 +601,7 @@ func (g *gameRuntime) playArenaLevel(level *levels.Level, players []session.Play
 			fxSys.BuildBlood(eye, right, camUp)
 			g.renderer.SetFX(fxSys.Additive, fxSys.Alpha)
 			g.renderer.SetBlood(fxSys.Blood)
+			updateMechanicsVisuals(g, sim.Elevators(), sim.Doors(), eye, aim, camUp, w, h, mechVisuals, fxSys)
 
 			if human.Alive {
 				gunInst.SetTransform(vm.Transform(eye, aim, right, camUp))
@@ -604,6 +612,7 @@ func (g *gameRuntime) playArenaLevel(level *levels.Level, players []session.Play
 			gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
 			g.renderer.SetFX(nil, nil)
 			g.renderer.SetBlood(nil)
+			g.renderer.SetPortalFrame(vulkan.PortalFrame{}, nil)
 		}
 
 		drawArenaHUD(&batch, float32(w), float32(h), sim.Score(session.TeamKeen), sim.Score(session.TeamAlien), sim.Winner(), human, hud)
@@ -708,6 +717,16 @@ func handleArenaEvents(events []session.Event, hud *arenaHudState, tracers []tra
 			if human != nil && ev.Actor == human.ID {
 				hud.lastMessage = "RELOADING"
 				hud.lastMessageTTL = 0.8
+			}
+		case session.EventTeleport:
+			if human != nil && ev.Actor == human.ID {
+				if ev.Direction.LengthSquared() > 1e-6 {
+					hud.viewYaw = session.YawFromDirection(ev.Direction)
+				}
+				hud.viewPitch = 0
+				hud.lastMessage = "TRANSPORTED"
+				hud.lastMessageTTL = 0.8
+				hud.flash = 0.35
 			}
 		case session.EventRespawn:
 			if human != nil && ev.Actor == human.ID {

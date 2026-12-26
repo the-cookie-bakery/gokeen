@@ -22,3 +22,7 @@ package shaders
 //go:generate glslc -fshader-stage=fragment ssao_blur.frag -o generated/ssao_blur.frag.spv
 //go:generate glslc -fshader-stage=fragment bloom_down.frag -o generated/bloom_down.frag.spv
 //go:generate glslc -fshader-stage=fragment bloom_up.frag -o generated/bloom_up.frag.spv
+//go:generate glslc -fshader-stage=vertex portal.vert -o generated/portal.vert.spv
+//go:generate glslc -fshader-stage=fragment portal.frag -o generated/portal.frag.spv
+//go:generate glslc -fshader-stage=vertex shimmer.vert -o generated/shimmer.vert.spv
+//go:generate glslc -fshader-stage=fragment shimmer.frag -o generated/shimmer.frag.spv

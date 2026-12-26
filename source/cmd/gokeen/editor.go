@@ -806,12 +806,14 @@ func defaultPropsForType(typeName string, level *levels.Level, pos maths.Vec3) (
 	case "sublevel_door":
 		props = levels.SublevelDoorProps{VolumeProps: levels.VolumeProps{Size: box}}
 	case "transport_door":
-		// A freshly placed transport door is valid on save (it targets its own
-		// position until linked or given a destination in the property editor).
-		target := levels.Vec3{pos.X, pos.Y, pos.Z}
+		// A freshly placed door is a one-way portal whose default exit sits one
+		// grid cell in front of it. Link it to another door in the property
+		// editor for a paired portal.
+		start := levels.Vec3{pos.X, pos.Y, pos.Z}
 		props = levels.TransportDoorProps{
 			VolumeProps:    levels.VolumeProps{Size: box},
-			TargetPosition: &target,
+			TargetPosition: &start,
+			ExitPosition:   &start,
 			Cooldown:       1,
 		}
 	case "key_door":
@@ -832,10 +834,12 @@ func defaultPropsForType(typeName string, level *levels.Level, pos maths.Vec3) (
 		props = levels.SwitchProps{VolumeProps: levels.VolumeProps{Size: size}, Link: link, Cooldown: 0.5}
 	case "elevator":
 		size := &levels.Vec3{2, 1, 2}
-		target := levels.Vec3{pos.X, pos.Y + 3, pos.Z}
 		props = levels.ElevatorProps{
-			VolumeProps:    levels.VolumeProps{Size: size},
-			TargetPosition: target, Speed: 3, Wait: 0.5,
+			VolumeProps: levels.VolumeProps{Size: size},
+			Path:        []levels.ElevatorWaypoint{{Position: levels.Vec3{pos.X, pos.Y + 3, pos.Z}, Wait: 0.5}},
+			Activation:  levels.ElevatorActivationRider,
+			Mode:        levels.ElevatorModePingPong,
+			Speed:       3, Wait: 0.5,
 		}
 	default:
 		return nil, fmt.Errorf("unsupported editor entity type %q", typeName)
@@ -1164,12 +1168,23 @@ func entityPropFields(e levels.EntitySpec) ([]editorField, error) {
 		if props.TargetRotation != nil {
 			try = fmtFloat(props.TargetRotation[1])
 		}
+		ex, ey, ez, ery := "", "", "", ""
+		if props.ExitPosition != nil {
+			ex, ey, ez = fmtFloat(props.ExitPosition[0]), fmtFloat(props.ExitPosition[1]), fmtFloat(props.ExitPosition[2])
+		}
+		if props.ExitRotation != nil {
+			ery = fmtFloat(props.ExitRotation[1])
+		}
 		fields = append(fields,
-			editorField{Key: "link", Label: "LINKED DOOR ID", Value: props.Link, Kind: edFieldText},
-			editorField{Key: "target_x", Label: "TARGET X (OPTIONAL)", Value: tx, Kind: edFieldOptionalFloat},
-			editorField{Key: "target_y", Label: "TARGET Y (OPTIONAL)", Value: ty, Kind: edFieldOptionalFloat},
-			editorField{Key: "target_z", Label: "TARGET Z (OPTIONAL)", Value: tz, Kind: edFieldOptionalFloat},
-			editorField{Key: "target_ry", Label: "TARGET ROT Y (OPTIONAL)", Value: try, Kind: edFieldOptionalFloat},
+			editorField{Key: "link", Label: "LINKED DOOR ID (PAIRED PORTAL)", Value: props.Link, Kind: edFieldText},
+			editorField{Key: "exit_x", Label: "OWN EXIT X (OR ARRIVAL HERE)", Value: ex, Kind: edFieldOptionalFloat},
+			editorField{Key: "exit_y", Label: "EXIT Y (FEET)", Value: ey, Kind: edFieldOptionalFloat},
+			editorField{Key: "exit_z", Label: "EXIT Z", Value: ez, Kind: edFieldOptionalFloat},
+			editorField{Key: "exit_ry", Label: "EXIT FACING YAW", Value: ery, Kind: edFieldOptionalFloat},
+			editorField{Key: "target_x", Label: "ONE-WAY TARGET X (NO LINK)", Value: tx, Kind: edFieldOptionalFloat},
+			editorField{Key: "target_y", Label: "TARGET Y", Value: ty, Kind: edFieldOptionalFloat},
+			editorField{Key: "target_z", Label: "TARGET Z", Value: tz, Kind: edFieldOptionalFloat},
+			editorField{Key: "target_ry", Label: "TARGET FACING YAW", Value: try, Kind: edFieldOptionalFloat},
 			editorField{Key: "cooldown", Label: "COOLDOWN SECONDS", Value: fmtFloat(props.Cooldown), Kind: edFieldFloat},
 		)
 		fields = appendVolumeFields(fields, props.VolumeProps)
@@ -1200,10 +1215,31 @@ func entityPropFields(e levels.EntitySpec) ([]editorField, error) {
 		if err != nil {
 			return nil, err
 		}
+		first := props.TargetPosition
+		extra := ""
+		if len(props.Path) > 0 {
+			first = props.Path[0].Position
+			parts := make([]string, 0, len(props.Path)-1)
+			for _, wp := range props.Path[1:] {
+				parts = append(parts, fmt.Sprintf("%s,%s,%s", fmtFloat(wp.Position[0]), fmtFloat(wp.Position[1]), fmtFloat(wp.Position[2])))
+			}
+			extra = strings.Join(parts, ";")
+		}
+		activation := props.Activation
+		if activation == "" {
+			activation = levels.ElevatorActivationRider
+		}
+		mode := props.Mode
+		if mode == "" {
+			mode = levels.ElevatorModePingPong
+		}
 		fields = append(fields,
-			editorField{Key: "target_x", Label: "TARGET X", Value: fmtFloat(props.TargetPosition[0]), Kind: edFieldFloat},
-			editorField{Key: "target_y", Label: "TARGET Y", Value: fmtFloat(props.TargetPosition[1]), Kind: edFieldFloat},
-			editorField{Key: "target_z", Label: "TARGET Z", Value: fmtFloat(props.TargetPosition[2]), Kind: edFieldFloat},
+			editorField{Key: "target_x", Label: "WAYPOINT 1 X", Value: fmtFloat(first[0]), Kind: edFieldFloat},
+			editorField{Key: "target_y", Label: "WAYPOINT 1 Y", Value: fmtFloat(first[1]), Kind: edFieldFloat},
+			editorField{Key: "target_z", Label: "WAYPOINT 1 Z", Value: fmtFloat(first[2]), Kind: edFieldFloat},
+			editorField{Key: "extra_path", Label: "MORE WAYPOINTS X,Y,Z;X,Y,Z", Value: extra, Kind: edFieldText},
+			editorField{Key: "activation", Label: "ACTIVATION RIDER/SWITCH/AUTO", Value: activation, Kind: edFieldText},
+			editorField{Key: "mode", Label: "MODE PING_PONG/LOOP", Value: mode, Kind: edFieldText},
 			editorField{Key: "speed", Label: "SPEED METRES/SEC", Value: fmtFloat(props.Speed), Kind: edFieldFloat},
 			editorField{Key: "wait", Label: "END WAIT SECONDS", Value: fmtFloat(props.Wait), Kind: edFieldFloat},
 		)
@@ -1362,6 +1398,22 @@ func (ed *editorState) applyProperties() error {
 		if err != nil {
 			return err
 		}
+		ex, err := optFloat("exit_x")
+		if err != nil {
+			return err
+		}
+		ey, err := optFloat("exit_y")
+		if err != nil {
+			return err
+		}
+		ez, err := optFloat("exit_z")
+		if err != nil {
+			return err
+		}
+		ery, err := optFloat("exit_ry")
+		if err != nil {
+			return err
+		}
 		count := 0
 		for _, p := range []*float32{tx, ty, tz} {
 			if p != nil {
@@ -1371,21 +1423,41 @@ func (ed *editorState) applyProperties() error {
 		if count != 0 && count != 3 {
 			return errors.New("target position needs X, Y and Z (or leave all blank)")
 		}
+		ecount := 0
+		for _, p := range []*float32{ex, ey, ez} {
+			if p != nil {
+				ecount++
+			}
+		}
+		if ecount != 0 && ecount != 3 {
+			return errors.New("exit position needs X, Y and Z (or leave all blank)")
+		}
 		cooldown, err := floatVal("cooldown")
 		if err != nil || cooldown < 0 {
 			return errors.New("cooldown must be zero or positive")
 		}
 		props := levels.TransportDoorProps{VolumeProps: vp, Link: vals["link"], Cooldown: cooldown}
-		if count == 3 {
-			pos := levels.Vec3{*tx, *ty, *tz}
-			props.TargetPosition = &pos
+		if ecount == 3 {
+			pos := levels.Vec3{*ex, *ey, *ez}
+			props.ExitPosition = &pos
 		}
-		if try != nil {
-			rot := levels.Euler{0, *try, 0}
-			props.TargetRotation = &rot
+		if ery != nil {
+			rot := levels.Euler{0, *ery, 0}
+			props.ExitRotation = &rot
+		}
+		// Link takes precedence; stale one-way fields left in the form are ignored.
+		if props.Link == "" {
+			if count == 3 {
+				pos := levels.Vec3{*tx, *ty, *tz}
+				props.TargetPosition = &pos
+			}
+			if try != nil {
+				rot := levels.Euler{0, *try, 0}
+				props.TargetRotation = &rot
+			}
 		}
 		if props.Link == "" && props.TargetPosition == nil {
-			return errors.New("transport door needs a link or target position")
+			return errors.New("door needs a link or a one-way target position")
 		}
 		e.Properties, _ = json.Marshal(props)
 	case "key_door":
@@ -1450,8 +1522,44 @@ func (ed *editorState) applyProperties() error {
 		if err != nil || wait < 0 {
 			return errors.New("wait must be zero or positive")
 		}
+		path := []levels.ElevatorWaypoint{{Position: levels.Vec3{tx, ty, tz}, Wait: wait}}
+		if raw := strings.TrimSpace(vals["extra_path"]); raw != "" {
+			for _, entry := range strings.Split(raw, ";") {
+				parts := strings.Split(strings.TrimSpace(entry), ",")
+				if len(parts) != 3 {
+					return errors.New("extra waypoints use X,Y,Z;X,Y,Z")
+				}
+				var xyz [3]float32
+				for i := range parts {
+					v, perr := strconv.ParseFloat(strings.TrimSpace(parts[i]), 32)
+					if perr != nil {
+						return errors.New("extra waypoint has a non-numeric coordinate")
+					}
+					xyz[i] = float32(v)
+				}
+				path = append(path, levels.ElevatorWaypoint{Position: levels.Vec3{xyz[0], xyz[1], xyz[2]}, Wait: wait})
+			}
+		}
+		activation := strings.ToLower(strings.TrimSpace(vals["activation"]))
+		if activation == "" {
+			activation = levels.ElevatorActivationRider
+		}
+		switch activation {
+		case levels.ElevatorActivationRider, levels.ElevatorActivationSwitch, levels.ElevatorActivationAuto:
+		default:
+			return errors.New("activation must be rider, switch, or auto")
+		}
+		mode := strings.ToLower(strings.TrimSpace(vals["mode"]))
+		if mode == "" {
+			mode = levels.ElevatorModePingPong
+		}
+		switch mode {
+		case levels.ElevatorModePingPong, levels.ElevatorModeLoop:
+		default:
+			return errors.New("mode must be ping_pong or loop")
+		}
 		e.Properties, _ = json.Marshal(levels.ElevatorProps{
-			VolumeProps: vp, TargetPosition: levels.Vec3{tx, ty, tz}, Speed: speed, Wait: wait,
+			VolumeProps: vp, Path: path, Activation: activation, Mode: mode, Speed: speed, Wait: wait,
 		})
 	default:
 		return fmt.Errorf("entity type %q has no editable properties", e.Type)
@@ -1555,6 +1663,52 @@ func (ed *editorState) drawOverlay(b *ui.Batch, w, h float32, vp maths.Mat4, pal
 			label = "> " + label + " [" + e.Type + "]"
 		}
 		b.Text(sx+size*0.5+6, sy-7, 1.6, label, color)
+	}
+
+	// Elevator routes and portal exit gateways as world-projected guides.
+	drawGuide := func(from, to maths.Vec3, color ui.Color, labelA, labelB string) {
+		ax, ay, aok := projectWorld(vp, ed.cam.position, forward, from, w, h)
+		bx, by, bok := projectWorld(vp, ed.cam.position, forward, to, w, h)
+		if !aok || !bok {
+			return
+		}
+		b.Line(ax, ay, bx, by, 2, color)
+		b.Outline(bx-4, by-4, 8, 8, 1.5, color)
+		if labelB != "" {
+			b.Text(bx+7, by-6, 1.25, labelB, color)
+		}
+		_ = labelA
+	}
+	for _, e := range ed.level.Entities {
+		switch e.Type {
+		case "elevator":
+			props, err := levels.DecodeEntityProps[levels.ElevatorProps](e)
+			if err != nil {
+				continue
+			}
+			prev := e.Transform.Position.Vector().Add(props.OffsetVector().Vector())
+			if len(props.Path) > 0 {
+				for i, wp := range props.Path {
+					next := wp.Position.Vector()
+					drawGuide(prev, next, ui.RGBA(0.45, 0.86, 1.0, 0.9), "", fmt.Sprintf("%s WP%d", e.ID, i+1))
+					prev = next
+				}
+			} else {
+				drawGuide(prev, props.TargetPosition.Vector(), ui.RGBA(0.45, 0.86, 1.0, 0.9), "", e.ID+" WP1")
+			}
+		case "transport_door":
+			props, err := levels.DecodeEntityProps[levels.TransportDoorProps](e)
+			if err != nil {
+				continue
+			}
+			doorPos := e.Transform.Position.Vector()
+			if props.ExitPosition != nil {
+				drawGuide(doorPos, props.ExitPosition.Vector(), ui.RGBA(0.80, 0.56, 1.0, 0.9), "", e.ID+" EXIT")
+			}
+			if props.TargetPosition != nil {
+				drawGuide(doorPos, props.TargetPosition.Vector(), ui.RGBA(0.98, 0.64, 0.32, 0.9), "", e.ID+" TARGET")
+			}
+		}
 	}
 
 	// Ghost preview of the selected palette item at the hovered tile.

@@ -31,18 +31,46 @@ type keyDoorDef struct {
 	Open     bool
 }
 
+type elevatorWaypoint struct {
+	Position maths.Vec3
+	Wait     float32
+}
+
+type elevatorState uint8
+
+const (
+	elevatorIdle elevatorState = iota
+	elevatorMoving
+	elevatorWaiting
+)
+
+// ElevatorView is the read-only state presentation/netplay needs for a moving
+// platform. Point is the platform volume centre.
+type ElevatorView struct {
+	ID       string
+	Point    maths.Vec3
+	Size     maths.Vec3
+	Velocity maths.Vec3
+	State    uint8
+}
+
 type elevatorDef struct {
 	ID         string
 	Position   maths.Vec3
-	Start      maths.Vec3
-	Target     maths.Vec3
+	Points     []elevatorWaypoint // index 0 is the resting position
+	Index      int                // current target/occupied waypoint
+	Dir        int
 	Size       maths.Vec3
 	Radius     float32
 	Speed      float32
 	Wait       float32
-	PauseTimer float32
-	Dir        int
+	Activation string
+	Mode       string
+	State      elevatorState
+	WaitTimer  float32
+	Velocity   maths.Vec3
 	Active     bool
+	Riders     map[ActorID]bool
 }
 
 type switchDef struct {
@@ -106,18 +134,33 @@ func (s *Session) configureKeenMechanics(level *levels.Level) error {
 				wait = 0
 			}
 			start := e.Transform.Position.Vector().Add(props.OffsetVector().Vector())
-			s.elevators = append(s.elevators, elevatorDef{
-				ID:       e.ID,
-				Position: start,
-				Start:    start,
-				Target:   props.TargetPosition.Vector(),
-				Size:     size.Vector(),
-				Radius:   radius,
-				Speed:    speed,
-				Wait:     wait,
-				Dir:      1,
-				Active:   true,
-			})
+			points := []elevatorWaypoint{{Position: start, Wait: wait}}
+			if len(props.Path) > 0 {
+				for _, wp := range props.Path {
+					points = append(points, elevatorWaypoint{Position: wp.Position.Vector(), Wait: wp.Wait})
+				}
+			} else {
+				points = append(points, elevatorWaypoint{Position: props.TargetPosition.Vector(), Wait: wait})
+			}
+			activation := props.Activation
+			if activation == "" {
+				activation = levels.ElevatorActivationRider
+			}
+			mode := props.Mode
+			if mode == "" {
+				mode = levels.ElevatorModePingPong
+			}
+			elev := elevatorDef{
+				ID: e.ID, Position: start, Points: points,
+				Index: 0, Dir: 1,
+				Size: size.Vector(), Radius: radius, Speed: speed, Wait: wait,
+				Activation: activation, Mode: mode,
+				Riders: make(map[ActorID]bool),
+			}
+			if activation == levels.ElevatorActivationAuto {
+				elev.startTrip()
+			}
+			s.elevators = append(s.elevators, elev)
 			elevatorIndex[e.ID] = len(s.elevators) - 1
 		case "pickup":
 			props, err := levels.DecodeEntityProps[levels.PickupProps](e)
@@ -168,47 +211,142 @@ func (s *Session) configureKeenMechanics(level *levels.Level) error {
 	return nil
 }
 
+func (e *elevatorDef) startTrip() {
+	if e.State != elevatorIdle || len(e.Points) < 2 {
+		return
+	}
+	e.State = elevatorMoving
+	e.Active = true
+	e.Dir = 1
+	e.Index = 1
+	e.WaitTimer = 0
+}
+
+func (e *elevatorDef) onArrival() {
+	wait := e.Points[e.Index].Wait
+	if wait > 0 {
+		e.State = elevatorWaiting
+		e.WaitTimer = wait
+		return
+	}
+	e.continueRoute()
+}
+
+func (e *elevatorDef) continueRoute() {
+	n := len(e.Points)
+	if n < 2 {
+		e.State = elevatorIdle
+		e.Active = false
+		return
+	}
+	if e.Mode == levels.ElevatorModeLoop {
+		if e.Index >= n-1 {
+			e.Index = 0
+		} else {
+			e.Index++
+		}
+		e.Dir = 1
+		e.State = elevatorMoving
+		return
+	}
+	if e.Dir > 0 {
+		if e.Index >= n-1 {
+			e.Dir = -1
+			e.Index = n - 2
+		} else {
+			e.Index++
+		}
+		e.State = elevatorMoving
+		return
+	}
+	if e.Index <= 0 {
+		e.Index = 0
+		e.State = elevatorIdle
+		e.Active = false
+		e.WaitTimer = 0
+		return
+	}
+	e.Index--
+	e.State = elevatorMoving
+}
+
+// Elevators returns read-only presentation/netplay state for every elevator.
+func (s *Session) Elevators() []ElevatorView {
+	out := make([]ElevatorView, len(s.elevators))
+	for i, e := range s.elevators {
+		out[i] = ElevatorView{
+			ID: e.ID, Point: e.Position, Size: e.Size, Velocity: e.Velocity, State: uint8(e.State),
+		}
+	}
+	return out
+}
+
 func (s *Session) updateElevators(dt float32) {
 	for i := range s.elevators {
 		e := &s.elevators[i]
 		old := e.Position
-		if e.Active {
-			if e.PauseTimer > 0 {
-				e.PauseTimer -= dt
+		if e.State == elevatorWaiting {
+			e.WaitTimer -= dt
+			if e.WaitTimer <= 0 {
+				e.WaitTimer = 0
+				e.continueRoute()
+			}
+		}
+		if e.State == elevatorMoving {
+			goal := e.Points[e.Index].Position
+			delta := goal.Sub(e.Position)
+			dist := delta.Length()
+			step := e.Speed * dt
+			if dist <= step || dist < 1e-5 {
+				e.Position = goal
 			} else {
-				goal := e.Target
-				if e.Dir < 0 {
-					goal = e.Start
-				}
-				delta := goal.Sub(e.Position)
-				dist := delta.Length()
-				step := e.Speed * dt
-				if dist <= step || dist < 1e-5 {
-					e.Position = goal
-					e.Dir = -e.Dir
-					e.PauseTimer = e.Wait
-				} else {
-					e.Position = e.Position.Add(delta.Scale(step / dist))
-				}
+				e.Position = e.Position.Add(delta.Scale(step / dist))
 			}
 		}
 		move := e.Position.Sub(old)
-		if move.LengthSquared() == 0 {
-			continue
+		if move.LengthSquared() > 0 {
+			// Validate the carry against static geometry before committing it.
+			// If a rider would be pushed into a wall/ceiling, the platform holds
+			// position this tick instead of clipping or crushing them.
+			blocked := false
+			type movedRider struct {
+				actor *Actor
+				pos   maths.Vec3
+			}
+			moved := make([]movedRider, 0, len(e.Riders))
+			for _, a := range s.actors {
+				if !a.Alive || !e.Riders[a.ID] {
+					continue
+				}
+				oldPos := a.Position
+				want := oldPos.Add(move)
+				if s.World != nil {
+					p := a.Profile()
+					capsule := profileCapsule(p, want)
+					pushed, hit := s.World.ResolveCapsule(capsule)
+					if hit && pushed.A.Distance(capsule.A) > 0.03 {
+						blocked = true
+						break
+					}
+				}
+				moved = append(moved, movedRider{actor: a, pos: want})
+			}
+			if blocked {
+				e.Position = old
+				e.Velocity = maths.Vec3{}
+			} else {
+				for _, m := range moved {
+					m.actor.Position = m.pos
+				}
+				if dt > 0 {
+					e.Velocity = move.Scale(1 / dt)
+				}
+			}
+		} else {
+			e.Velocity = maths.Vec3{}
 		}
-		oldTop := old.Y + e.Size.Y*0.5
-		for _, a := range s.actors {
-			if !a.Alive {
-				continue
-			}
-			if !elevatorFootprintContains(a.Position, old, e.Size, 0.25) {
-				continue
-			}
-			if math.Abs(float64(a.Position.Y-oldTop)) <= 0.25 {
-				a.Position = a.Position.Add(move)
-				a.Velocity.Y = 0
-				a.Grounded = true
-			}
+		if e.State == elevatorMoving && e.Position.Distance(e.Points[e.Index].Position) < 1e-4 {
+			e.onArrival()
 		}
 	}
 }
@@ -219,19 +357,131 @@ func elevatorFootprintContains(pos, center, size maths.Vec3, margin float32) boo
 }
 
 func (s *Session) applyElevatorSupport(a *Actor, prevY float32) {
+	// Support velocity from the previous tick becomes inherited momentum if
+	// the actor jumped or walked off. Jumps already moved it in the kernel.
+	oldSupport := a.SupportVelocity
+	a.SupportVelocity = maths.Vec3{}
+	supported := false
+	verticalVel := a.Velocity.Y + a.Momentum.Y
 	for i := range s.elevators {
 		e := &s.elevators[i]
 		top := e.Position.Y + e.Size.Y*0.5
 		if !elevatorFootprintContains(a.Position, e.Position, e.Size, 0.25) {
 			continue
 		}
-		if a.Position.Y <= top+0.12 && a.Position.Y >= top-0.5 &&
-			prevY >= top-0.35 && a.Velocity.Y <= 0.5 {
+		if a.Position.Y <= top+0.16 && a.Position.Y >= top-0.5 &&
+			prevY >= top-0.35 && verticalVel <= 0.5 {
 			a.Position.Y = top
 			a.Velocity.Y = 0
+			a.Momentum.Y = 0
 			a.Grounded = true
+			a.SupportVelocity = e.Velocity
+			supported = true
+			if !e.Riders[a.ID] {
+				e.Riders[a.ID] = true
+				if e.Activation == levels.ElevatorActivationRider {
+					e.startTrip()
+				}
+			}
+			break
 		}
 	}
+	if supported {
+		return
+	}
+	for i := range s.elevators {
+		e := &s.elevators[i]
+		if e.Riders[a.ID] {
+			delete(e.Riders, a.ID)
+		}
+	}
+	if oldSupport.LengthSquared() > 0 {
+		a.Momentum = a.Momentum.Add(oldSupport)
+		a.momentumClamp()
+	}
+}
+
+func (a *Actor) momentumClamp() {
+	limit := a.Profile().MaxMomentum
+	if limit <= 0 {
+		return
+	}
+	if a.Momentum.LengthSquared() > limit*limit {
+		a.Momentum = a.Momentum.Normalize().Scale(limit)
+	}
+}
+
+// resolveElevatorBoxes keeps actors solid against moving platforms from the
+// side and below. Top-surface support is handled by applyElevatorSupport.
+func (s *Session) resolveElevatorBoxes(a *Actor, prevY float32) {
+	if len(s.elevators) == 0 || !a.Alive {
+		return
+	}
+	p := a.Profile()
+	for i := range s.elevators {
+		e := &s.elevators[i]
+		half := e.Size.Scale(0.5)
+		minX, maxX := e.Position.X-half.X, e.Position.X+half.X
+		minY, maxY := e.Position.Y-half.Y, e.Position.Y+half.Y
+		minZ, maxZ := e.Position.Z-half.Z, e.Position.Z+half.Z
+		aMinX, aMaxX := a.Position.X-p.Radius, a.Position.X+p.Radius
+		aMinY, aMaxY := a.Position.Y, a.Position.Y+p.Height
+		aMinZ, aMaxZ := a.Position.Z-p.Radius, a.Position.Z+p.Radius
+		if aMaxX <= minX || aMinX >= maxX || aMaxY <= minY || aMinY >= maxY || aMaxZ <= minZ || aMinZ >= maxZ {
+			continue
+		}
+		// Standing on or landing on the top is left to support resolution.
+		if prevY >= maxY-0.25 && a.Velocity.Y+a.Momentum.Y <= 0.5 {
+			continue
+		}
+		// Head hit from below.
+		if a.Velocity.Y+a.Momentum.Y > 0 && aMaxY-p.Radius <= maxY && prevY+p.Height <= minY+0.3 {
+			a.Position.Y = minY - p.Height
+			a.Velocity.Y = 0
+			if a.Momentum.Y > 0 {
+				a.Momentum.Y = 0
+			}
+			continue
+		}
+		// Side push-out along the smaller horizontal penetration.
+		overlapX := minf(aMaxX, maxX) - maxf(aMinX, minX)
+		overlapZ := minf(aMaxZ, maxZ) - maxf(aMinZ, minZ)
+		if overlapX < overlapZ {
+			if a.Position.X < e.Position.X {
+				a.Position.X -= overlapX
+			} else {
+				a.Position.X += overlapX
+			}
+			a.Velocity.X = 0
+			if (a.Position.X < e.Position.X && a.Momentum.X > 0) || (a.Position.X >= e.Position.X && a.Momentum.X < 0) {
+				a.Momentum.X = 0
+			}
+		} else {
+			if a.Position.Z < e.Position.Z {
+				a.Position.Z -= overlapZ
+			} else {
+				a.Position.Z += overlapZ
+			}
+			a.Velocity.Z = 0
+			if (a.Position.Z < e.Position.Z && a.Momentum.Z > 0) || (a.Position.Z >= e.Position.Z && a.Momentum.Z < 0) {
+				a.Momentum.Z = 0
+			}
+		}
+	}
+}
+
+func minf(a, b float32) float32 {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+func maxf(a, b float32) float32 {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 func (s *Session) actorOnPole(a *Actor) bool {
@@ -332,6 +582,8 @@ func (s *Session) applyHazardTiles() {
 			a.Alive = false
 			a.RespawnTimer = 0.75
 			a.Velocity = maths.Vec3{}
+			a.Momentum = maths.Vec3{}
+			a.SupportVelocity = maths.Vec3{}
 			a.Charge = ChargeNone
 			a.ChargeTimer = 0
 			a.ChargeHit = false
@@ -462,6 +714,6 @@ func (s *Session) activateSwitch(sw *switchDef, actor *Actor) {
 		}
 	}
 	if sw.LinkElevator >= 0 && sw.LinkElevator < len(s.elevators) {
-		s.elevators[sw.LinkElevator].Active = !s.elevators[sw.LinkElevator].Active
+		s.elevators[sw.LinkElevator].startTrip()
 	}
 }

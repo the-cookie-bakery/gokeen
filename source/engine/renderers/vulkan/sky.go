@@ -60,10 +60,14 @@ func (r *Renderer) destroySky() {
 }
 
 func (r *Renderer) drawSky(cmd C.VkCommandBuffer) {
+	r.drawSkyView(cmd, r.viewProjection, r.cameraPosition)
+}
+
+func (r *Renderer) drawSkyView(cmd C.VkCommandBuffer, viewProjection maths.Mat4, cameraPosition maths.Vec3) {
 	if r.sky == nil {
 		return
 	}
-	inv, ok := r.viewProjection.Inverse()
+	inv, ok := viewProjection.Inverse()
 	if !ok {
 		return
 	}
@@ -81,7 +85,7 @@ func (r *Renderer) drawSky(cmd C.VkCommandBuffer) {
 	}
 	push := skyPush{
 		InvViewProjection: inv,
-		CameraPos:         [4]float32{r.cameraPosition.X, r.cameraPosition.Y, r.cameraPosition.Z, 1},
+		CameraPos:         [4]float32{cameraPosition.X, cameraPosition.Y, cameraPosition.Z, 1},
 		Zenith:            r.skyZenith,
 		Horizon:           r.skyHorizon,
 		SunDirIntensity:   [4]float32{sun.X, sun.Y, sun.Z, intensity},

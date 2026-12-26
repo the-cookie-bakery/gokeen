@@ -384,7 +384,7 @@ func (r *Renderer) drawScenePass(cmd C.VkCommandBuffer) {
 			r.draw(cmd, draw)
 		}
 		for _, inst := range r.instances {
-			if inst == nil || inst.overlay {
+			if inst == nil || inst.overlay || inst.portalOnly {
 				continue
 			}
 			for _, draw := range inst.draws {
@@ -395,12 +395,13 @@ func (r *Renderer) drawScenePass(cmd C.VkCommandBuffer) {
 	if r.skinnedPipeline != nil {
 		C.vkCmdBindPipeline(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, r.skinnedPipeline)
 		for _, inst := range r.skinnedInstances {
-			if inst == nil {
+			if inst == nil || inst.portalOnly {
 				continue
 			}
 			r.drawSkinned(cmd, inst)
 		}
 	}
+	r.drawPortalSurfaces(cmd)
 	r.drawBlood(cmd)
 	if r.overlayPipeline != nil {
 		C.vkCmdBindPipeline(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, r.overlayPipeline)

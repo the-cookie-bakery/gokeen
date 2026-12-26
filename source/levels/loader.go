@@ -113,6 +113,7 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 	for _, e := range l.Entities {
 		entityTypes[e.ID] = e.Type
 	}
+	transportProps := make(map[string]TransportDoorProps)
 	for _, e := range l.Entities {
 		addID("entity", e.ID)
 		if e.Type == "" {
@@ -122,14 +123,28 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 				errs = append(errs, fmt.Errorf("entity %q has unknown type %q", e.ID, e.Type))
 			} else if props, err := registry.Decode(e.Type, e.Properties); err != nil {
 				errs = append(errs, fmt.Errorf("entity %q properties: %w", e.ID, err))
-			} else if err := validateEntity(e, props, entityTypes); err != nil {
-				errs = append(errs, err)
+			} else {
+				if td, ok := props.(TransportDoorProps); ok {
+					transportProps[e.ID] = td
+				}
+				if err := validateEntity(e, props, entityTypes); err != nil {
+					errs = append(errs, err)
+				}
 			}
 		}
 		if !e.Transform.IsFinite() {
 			errs = append(errs, fmt.Errorf("entity %q transform is not finite", e.ID))
 		} else if !GridVec3World(e.Transform.Position) {
 			errs = append(errs, fmt.Errorf("entity %q position %v is not on the %.2fm grid", e.ID, e.Transform.Position, GridSize))
+		}
+	}
+	for id, props := range transportProps {
+		if props.Link == "" || props.Link == id {
+			continue
+		}
+		target, ok := transportProps[props.Link]
+		if ok && target.ExitPosition == nil {
+			errs = append(errs, fmt.Errorf("transport door %q links to %q, which has no exit_position", id, props.Link))
 		}
 	}
 
@@ -239,8 +254,17 @@ func validateEntity(e EntitySpec, props any, entityTypes map[string]string) erro
 		}
 		hasLink := p.Link != ""
 		hasTarget := p.TargetPosition != nil
+		if hasLink && hasTarget {
+			errs = append(errs, fmt.Errorf("transport door %q cannot set both link and target_position", e.ID))
+		}
 		if !hasLink && !hasTarget {
 			errs = append(errs, fmt.Errorf("transport door %q needs a link or target_position", e.ID))
+		}
+		if p.ExitPosition != nil && (!p.ExitPosition.IsFinite() || !GridVec3World(*p.ExitPosition)) {
+			errs = append(errs, fmt.Errorf("transport door %q exit_position %v is not on the %.2fm grid", e.ID, *p.ExitPosition, GridSize))
+		}
+		if p.ExitRotation != nil && !p.ExitRotation.IsFinite() {
+			errs = append(errs, fmt.Errorf("transport door %q exit_rotation is not finite", e.ID))
 		}
 		if hasLink {
 			if p.Link == e.ID {
@@ -278,8 +302,28 @@ func validateEntity(e EntitySpec, props any, entityTypes map[string]string) erro
 		}
 	case ElevatorProps:
 		validateVolume(p.VolumeProps, e.ID, &errs)
-		if !p.TargetPosition.IsFinite() || !GridVec3World(p.TargetPosition) {
-			errs = append(errs, fmt.Errorf("elevator %q target_position %v is not on the %.2fm grid", e.ID, p.TargetPosition, GridSize))
+		if len(p.Path) == 0 {
+			if !p.TargetPosition.IsFinite() || !GridVec3World(p.TargetPosition) {
+				errs = append(errs, fmt.Errorf("elevator %q target_position %v is not on the %.2fm grid", e.ID, p.TargetPosition, GridSize))
+			}
+		}
+		for i, wp := range p.Path {
+			if !wp.Position.IsFinite() || !GridVec3World(wp.Position) {
+				errs = append(errs, fmt.Errorf("elevator %q path[%d] position %v is not on the %.2fm grid", e.ID, i, wp.Position, GridSize))
+			}
+			if wp.Wait < 0 || math.IsNaN(float64(wp.Wait)) || math.IsInf(float64(wp.Wait), 0) {
+				errs = append(errs, fmt.Errorf("elevator %q path[%d] has invalid wait %v", e.ID, i, wp.Wait))
+			}
+		}
+		switch p.Activation {
+		case "", ElevatorActivationRider, ElevatorActivationSwitch, ElevatorActivationAuto:
+		default:
+			errs = append(errs, fmt.Errorf("elevator %q has unknown activation %q", e.ID, p.Activation))
+		}
+		switch p.Mode {
+		case "", ElevatorModePingPong, ElevatorModeLoop:
+		default:
+			errs = append(errs, fmt.Errorf("elevator %q has unknown mode %q", e.ID, p.Mode))
 		}
 		if p.Speed < 0 || math.IsNaN(float64(p.Speed)) || math.IsInf(float64(p.Speed), 0) {
 			errs = append(errs, fmt.Errorf("elevator %q has invalid speed %v", e.ID, p.Speed))

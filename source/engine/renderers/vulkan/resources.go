@@ -41,6 +41,13 @@ type gpuMaterial struct {
 	baseColor     [4]float32
 	parameters    [4]float32
 	emissive      [4]float32
+	// Texture handles are retained so portal view passes can build descriptor
+	// variants that differ only in the scene uniform buffer.
+	baseView        C.VkImageView
+	baseSampler     C.VkSampler
+	lightmapView    C.VkImageView
+	lightmapSampler C.VkSampler
+	portalSets      []C.VkDescriptorSet
 }
 
 type drawItem struct {
@@ -53,8 +60,17 @@ type drawItem struct {
 }
 
 type MeshInstance struct {
-	draws   []drawItem
-	overlay bool
+	draws      []drawItem
+	overlay    bool
+	portalOnly bool
+}
+
+// SetPortalOnly hides the instance in the main view while still rendering it
+// inside portal views (used for the local first-person body/gun reflection).
+func (m *MeshInstance) SetPortalOnly(portalOnly bool) {
+	if m != nil {
+		m.portalOnly = portalOnly
+	}
 }
 
 // SetOverlay draws this instance after opaque geometry with depth testing
@@ -120,6 +136,9 @@ type sceneUniforms struct {
 	ShadowTexels   [4]float32 // per-cascade 1/size
 	CameraForward  [4]float32
 	Lights         [maxSceneLights]gpuLight
+	// ClipPlane keeps world-space fragments in front of a portal's destination
+	// gateway: dot(plane.xyz, pos) + plane.w >= 0. Main view uses (0,0,0,1).
+	ClipPlane [4]float32
 }
 
 type pushConstants struct {
@@ -225,6 +244,10 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 	r.draws = nil
 	r.instances = nil
 	r.skinnedInstances = nil
+	if r.portal != nil {
+		r.portal.materialsSet = false
+		r.portal.materialsOK = false
+	}
 	if err := r.createWhiteTexture(); err != nil {
 		return err
 	}
@@ -316,6 +339,8 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 			if err != nil {
 				return err
 			}
+			gm.baseView, gm.baseSampler = base.view, base.sampler
+			gm.lightmapView, gm.lightmapSampler = lightmap.view, lightmap.sampler
 			if hasLightmap {
 				gm.parameters[0] = 1
 			}
@@ -332,6 +357,8 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 	// material if present; otherwise keep a default material with white textures.
 	if len(pending) == 0 {
 		fallback := &gpuMaterial{baseColor: [4]float32{1, 1, 1, 1}, parameters: [4]float32{0, 16, 0, 1}}
+		fallback.baseView, fallback.baseSampler = r.whiteTexture.view, r.whiteTexture.sampler
+		fallback.lightmapView, fallback.lightmapSampler = r.whiteTexture.view, r.whiteTexture.sampler
 		sets := make([]C.VkDescriptorSet, 1)
 		if res := C.gk_vk_allocate_descriptor_sets(r.device, pool, r.descriptorLayout, 1, &sets[0]); res != 0 {
 			return fmt.Errorf("allocate fallback descriptor set: %d", res)
@@ -474,11 +501,82 @@ func (r *Renderer) AddMeshInstance(store *assets.Store, meshID assets.MeshID) (*
 	return inst, nil
 }
 
+// AddSolidBoxInstance creates a runtime unit-cube mesh instance with a flat
+// colored PBR-ish material. Scale the returned instance to the desired block or
+// door-frame dimensions. Used for dynamic elevators and portal doors that do
+// not depend on a style-specific model asset.
+func (r *Renderer) AddSolidBoxInstance(color [4]float32, emissive [3]float32) (*MeshInstance, error) {
+	if r.descriptorPool == nil {
+		return nil, fmt.Errorf("scene must be uploaded before adding solid instances")
+	}
+	const meshID assets.MeshID = "runtime/solid_box"
+	mesh, err := r.uploadMesh(unitBoxMesh(meshID))
+	if err != nil {
+		return nil, err
+	}
+	gm := &gpuMaterial{
+		baseColor:  color,
+		parameters: [4]float32{0, 24, 0, 1},
+		emissive:   [4]float32{emissive[0], emissive[1], emissive[2], 1},
+		baseView:   r.whiteTexture.view, baseSampler: r.whiteTexture.sampler,
+		lightmapView: r.whiteTexture.view, lightmapSampler: r.whiteTexture.sampler,
+	}
+	sets := make([]C.VkDescriptorSet, 1)
+	if res := C.gk_vk_allocate_descriptor_sets(r.device, r.descriptorPool, r.descriptorLayout, 1, &sets[0]); res != 0 {
+		return nil, fmt.Errorf("solid box descriptor: %d", int(res))
+	}
+	gm.descriptorSet = sets[0]
+	sv, ss := r.shadowDescriptorViews()
+	C.gk_vk_update_descriptors_shadow(r.device, gm.descriptorSet, r.uniformBuffer,
+		r.whiteTexture.view, r.whiteTexture.sampler, r.whiteTexture.view, r.whiteTexture.sampler,
+		sv[0], ss[0], sv[1], ss[1], sv[2], ss[2])
+	inst := &MeshInstance{draws: []drawItem{{
+		mesh: mesh, material: gm, model: maths.M4Identity(),
+		indexStart: 0, indexCount: mesh.indexCount,
+	}}}
+	r.instances = append(r.instances, inst)
+	if r.portal != nil {
+		r.portal.materialsSet = false
+		r.portal.materialsOK = false
+	}
+	return inst, nil
+}
+
+func unitBoxMesh(id assets.MeshID) assets.Mesh {
+	faces := []struct {
+		normal  maths.Vec3
+		corners [4]maths.Vec3
+	}{
+		{maths.V3(0, 0, 1), [4]maths.Vec3{maths.V3(-.5, -.5, .5), maths.V3(.5, -.5, .5), maths.V3(.5, .5, .5), maths.V3(-.5, .5, .5)}},
+		{maths.V3(0, 0, -1), [4]maths.Vec3{maths.V3(.5, -.5, -.5), maths.V3(-.5, -.5, -.5), maths.V3(-.5, .5, -.5), maths.V3(.5, .5, -.5)}},
+		{maths.V3(1, 0, 0), [4]maths.Vec3{maths.V3(.5, -.5, .5), maths.V3(.5, -.5, -.5), maths.V3(.5, .5, -.5), maths.V3(.5, .5, .5)}},
+		{maths.V3(-1, 0, 0), [4]maths.Vec3{maths.V3(-.5, -.5, -.5), maths.V3(-.5, -.5, .5), maths.V3(-.5, .5, .5), maths.V3(-.5, .5, -.5)}},
+		{maths.V3(0, 1, 0), [4]maths.Vec3{maths.V3(-.5, .5, .5), maths.V3(.5, .5, .5), maths.V3(.5, .5, -.5), maths.V3(-.5, .5, -.5)}},
+		{maths.V3(0, -1, 0), [4]maths.Vec3{maths.V3(-.5, -.5, -.5), maths.V3(.5, -.5, -.5), maths.V3(.5, -.5, .5), maths.V3(-.5, -.5, .5)}},
+	}
+	mesh := assets.Mesh{ID: id, Name: "Runtime Solid Box"}
+	uvs := [4]maths.Vec2{maths.V2(0, 1), maths.V2(1, 1), maths.V2(1, 0), maths.V2(0, 0)}
+	for _, f := range faces {
+		base := uint32(len(mesh.Vertices))
+		for i, c := range f.corners {
+			mesh.Vertices = append(mesh.Vertices, assets.Vertex{
+				Position: c, Normal: f.normal, UV0: uvs[i], UV1: uvs[i],
+				Color: [4]uint8{255, 255, 255, 255},
+			})
+		}
+		mesh.Indices = append(mesh.Indices, base, base+1, base+2, base, base+2, base+3)
+	}
+	mesh.Submeshes = []assets.Submesh{{IndexStart: 0, IndexCount: uint32(len(mesh.Indices))}}
+	return mesh
+}
+
 func (r *Renderer) ensureDefaultMaterial(store *assets.Store) (*gpuMaterial, error) {
 	if mat, ok := r.materials[""]; ok && mat.descriptorSet != nil {
 		return mat, nil
 	}
 	fallback := &gpuMaterial{baseColor: [4]float32{1, 1, 1, 1}, parameters: [4]float32{0, 16, 0, 1}}
+	fallback.baseView, fallback.baseSampler = r.whiteTexture.view, r.whiteTexture.sampler
+	fallback.lightmapView, fallback.lightmapSampler = r.whiteTexture.view, r.whiteTexture.sampler
 	sets := make([]C.VkDescriptorSet, 1)
 	if res := C.gk_vk_allocate_descriptor_sets(r.device, r.descriptorPool, r.descriptorLayout, 1, &sets[0]); res != 0 {
 		return nil, fmt.Errorf("allocate fallback descriptor set: %d", int(res))
@@ -489,6 +587,10 @@ func (r *Renderer) ensureDefaultMaterial(store *assets.Store) (*gpuMaterial, err
 		r.whiteTexture.view, r.whiteTexture.sampler, r.whiteTexture.view, r.whiteTexture.sampler,
 		sv[0], ss[0], sv[1], ss[1], sv[2], ss[2])
 	r.materials[""] = fallback
+	if r.portal != nil {
+		r.portal.materialsSet = false
+		r.portal.materialsOK = false
+	}
 	return fallback, nil
 }
 
@@ -508,6 +610,8 @@ func (r *Renderer) ensureMaterial(store *assets.Store, id assets.MaterialID) (*g
 	if err != nil {
 		return nil, err
 	}
+	gm.baseView, gm.baseSampler = base.view, base.sampler
+	gm.lightmapView, gm.lightmapSampler = lightmap.view, lightmap.sampler
 	if hasLightmap {
 		gm.parameters[0] = 1
 	}

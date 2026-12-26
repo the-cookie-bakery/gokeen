@@ -121,8 +121,8 @@ func TestSessionSwitchOpensDoorAndTogglesElevator(t *testing.T) {
 	}
 	human.Position = maths.V3(1.5, 0.05, 0.5)
 	s.Step(1.0 / 120.0)
-	if s.elevators[0].Active {
-		t.Fatal("switch did not pause/disable elevator")
+	if s.elevators[0].State != elevatorMoving {
+		t.Fatalf("switch did not start elevator trip: state=%v", s.elevators[0].State)
 	}
 }
 
@@ -153,6 +153,71 @@ func TestSessionElevatorCarriesActor(t *testing.T) {
 	}
 	if !human.Grounded {
 		t.Fatal("actor standing on elevator is not grounded")
+	}
+}
+
+func TestElevatorLandingActivatesAndJumpPreservesMomentum(t *testing.T) {
+	lvl := keenTestLevel([]levels.EntitySpec{
+		entity("keen_1", "keen_spawn", [3]float32{0, 0.05, 0}, 0, levels.SpawnProps{Slot: 1}),
+		entity("elev", "elevator", [3]float32{10, 0.5, 0}, 0, levels.ElevatorProps{
+			VolumeProps: levels.VolumeProps{Size: &levels.Vec3{2, 1, 2}},
+			Path: []levels.ElevatorWaypoint{
+				{Position: levels.Vec3{10, 0.5, -8}, Wait: 0},
+				{Position: levels.Vec3{10, 0.5, -16}, Wait: 0},
+			},
+			Activation: levels.ElevatorActivationRider, Mode: levels.ElevatorModePingPong,
+			Speed: 4, Wait: 0,
+		}),
+	}, nil)
+	s, err := NewFromLevel(lvl, flatWorld(), Config{Players: []PlayerConfig{{Name: "P1"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	human := s.ActorByOwner(0)
+	human.SpawnProtection = 0
+	e := &s.elevators[0]
+	if e.State != elevatorIdle {
+		t.Fatal("rider elevator should begin idle")
+	}
+	// Put the player on the platform top. First tick detects support and starts
+	// the trip; subsequent ticks carry the rider.
+	human.Position = maths.V3(10, 1.05, 0)
+	s.SetCommand(0, Command{})
+	s.Step(1.0 / 120.0)
+	if e.State != elevatorMoving {
+		t.Fatalf("landing did not activate elevator: state=%v", e.State)
+	}
+	for i := 0; i < 60; i++ {
+		s.SetCommand(0, Command{})
+		s.Step(1.0 / 120.0)
+	}
+	if e.Velocity.Z > -3.5 {
+		t.Fatalf("elevator did not reach travel speed: vel=%v", e.Velocity)
+	}
+	if math.Abs(float64(human.Position.Y-(e.Position.Y+0.5))) > 0.08 {
+		t.Fatalf("rider not carried: actor=%v elevator=%v", human.Position, e.Position)
+	}
+	// Jump off while moving. The platform's horizontal velocity becomes
+	// inherited momentum and is not erased by releasing input.
+	human.Position.Y = e.Position.Y + 0.5
+	beforeZ := human.Position.Z
+	s.SetCommand(0, Command{Jump: true, Yaw: 0})
+	s.Step(1.0 / 120.0)
+	if human.Momentum.Z > -2.5 {
+		t.Fatalf("jump did not inherit platform momentum: %v", human.Momentum)
+	}
+	s.SetCommand(0, Command{Yaw: 0})
+	for i := 0; i < 24; i++ {
+		s.Step(1.0 / 120.0)
+	}
+	if human.Momentum.Z > -2.0 {
+		t.Fatalf("air momentum decayed too aggressively: %v", human.Momentum)
+	}
+	if human.Position.Z > beforeZ-0.7 {
+		t.Fatalf("jump did not carry actor along platform direction: z %v -> %v", beforeZ, human.Position.Z)
+	}
+	if e.State == elevatorIdle {
+		t.Fatal("platform stopped when rider jumped off")
 	}
 }
 

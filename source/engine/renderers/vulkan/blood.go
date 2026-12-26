@@ -18,6 +18,7 @@ type bloodState struct {
 	descriptorLayout C.VkDescriptorSetLayout
 	pool             C.VkDescriptorPool
 	set              C.VkDescriptorSet
+	portalSets       []C.VkDescriptorSet
 	texture          *gpuTexture
 	pipeline         C.VkPipeline
 	layout           C.VkPipelineLayout
@@ -41,18 +42,20 @@ func (r *Renderer) createBlood() error {
 		r.destroyBloodState(b)
 		return fmt.Errorf("blood descriptor pool: %d", int(res))
 	}
+	// The blood descriptor pool allocates maxPortalViews+1 sets.
 	tex, err := r.uploadTexturePixels(fx.BloodAtlasSize, fx.BloodAtlasSize, fx.BloodAtlas())
 	if err != nil {
 		r.destroyBloodState(b)
 		return fmt.Errorf("blood atlas: %w", err)
 	}
 	b.texture = tex
-	sets := make([]C.VkDescriptorSet, 1)
-	if res := C.gk_vk_allocate_descriptor_sets(r.device, b.pool, b.descriptorLayout, 1, &sets[0]); res != 0 {
+	sets := make([]C.VkDescriptorSet, maxPortalViews+1)
+	if res := C.gk_vk_allocate_descriptor_sets(r.device, b.pool, b.descriptorLayout, C.uint32_t(len(sets)), &sets[0]); res != 0 {
 		r.destroyBloodState(b)
 		return fmt.Errorf("blood descriptor set: %d", int(res))
 	}
 	b.set = sets[0]
+	b.portalSets = sets[1:]
 
 	vert := C.CBytes(shaders.BloodVertex)
 	defer C.free(vert)
@@ -174,4 +177,17 @@ func (r *Renderer) drawBlood(cmd C.VkCommandBuffer) {
 	C.vkCmdBindDescriptorSets(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, b.layout, 0, 1, &b.set, 0, nil)
 	C.vkCmdBindVertexBuffers(cmd, 0, 1, &b.buffer, &offset)
 	C.vkCmdDraw(cmd, C.uint32_t(b.count), 1, 0, 0)
+}
+
+func (r *Renderer) drawBloodPortal(cmd C.VkCommandBuffer, slot int, vb *portalViewBuffer) {
+	b := r.blood
+	if b == nil || vb == nil || vb.bloodBuf == nil || vb.bloodCount == 0 || slot >= len(b.portalSets) {
+		return
+	}
+	offset := C.VkDeviceSize(0)
+	C.vkCmdBindPipeline(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, b.pipeline)
+	set := b.portalSets[slot]
+	C.vkCmdBindDescriptorSets(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, b.layout, 0, 1, &set, 0, nil)
+	C.vkCmdBindVertexBuffers(cmd, 0, 1, &vb.bloodBuf, &offset)
+	C.vkCmdDraw(cmd, C.uint32_t(vb.bloodCount), 1, 0, 0)
 }

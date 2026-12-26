@@ -18,6 +18,7 @@ import (
 type fxPushConstants struct {
 	ViewProjection maths.Mat4
 	DepthParams    [4]float32 // x=near, y=far, z=time, w=unused
+	ClipPlane      [4]float32
 }
 
 type fxState struct {
@@ -40,6 +41,7 @@ type fxState struct {
 	additive         []fx.Vertex
 	alpha            []fx.Vertex
 	framebuffer      C.VkFramebuffer
+	portalSets       []C.VkDescriptorSet
 }
 
 func (r *Renderer) createFX() error {
@@ -53,7 +55,7 @@ func (r *Renderer) createFX() error {
 	if res := C.gk_vk_create_fx_descriptor_layout(r.device, &f.descriptorLayout); res != 0 {
 		return fmt.Errorf("fx descriptor layout: %d", int(res))
 	}
-	if res := C.gk_vk_create_descriptor_pool(r.device, 1, &f.pool); res != 0 {
+	if res := C.gk_vk_create_descriptor_pool(r.device, maxPortalViews+1, &f.pool); res != 0 {
 		r.destroyFXState(f)
 		return fmt.Errorf("fx descriptor pool: %d", int(res))
 	}
@@ -63,12 +65,13 @@ func (r *Renderer) createFX() error {
 		return fmt.Errorf("fx atlas: %w", err)
 	}
 	f.texture = tex
-	sets := make([]C.VkDescriptorSet, 1)
-	if res := C.gk_vk_allocate_descriptor_sets(r.device, f.pool, f.descriptorLayout, 1, &sets[0]); res != 0 {
+	sets := make([]C.VkDescriptorSet, maxPortalViews+1)
+	if res := C.gk_vk_allocate_descriptor_sets(r.device, f.pool, f.descriptorLayout, C.uint32_t(len(sets)), &sets[0]); res != 0 {
 		r.destroyFXState(f)
 		return fmt.Errorf("fx descriptor set: %d", int(res))
 	}
 	f.set = sets[0]
+	f.portalSets = sets[1:]
 	C.gk_vk_update_fx_descriptor(r.device, f.set, tex.view, tex.sampler, r.depthView, r.post.depthSampler)
 	if res := C.gk_vk_create_framebuffer_color(r.device, r.fxPass, r.post.sceneView,
 		C.uint32_t(r.width), C.uint32_t(r.height), &f.framebuffer); res != 0 {
@@ -228,6 +231,7 @@ func (r *Renderer) drawFXPass(cmd C.VkCommandBuffer) {
 	push := fxPushConstants{
 		ViewProjection: r.viewProjection,
 		DepthParams:    [4]float32{r.nearPlane, r.farPlane, r.time, 0},
+		ClipPlane:      [4]float32{0, 0, 0, 1},
 	}
 	if f.alphaCount > 0 {
 		C.vkCmdBindPipeline(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, f.pipelineAlpha)

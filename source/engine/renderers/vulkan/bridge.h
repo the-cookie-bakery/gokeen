@@ -133,3 +133,14 @@ int32_t gk_vk_create_shadow_pipeline(VkDevice device, VkRenderPass pass, VkDescr
                                      VkPipelineLayout *layout, VkPipeline *pipeline);
 int32_t gk_vk_cmd_begin_shadow_pass(VkCommandBuffer cmd, VkRenderPass pass, VkFramebuffer fb,
                                     VkExtent2D extent, float depth);
+int32_t gk_vk_create_portal_pipeline(VkDevice device, VkRenderPass pass, VkDescriptorSetLayout set_layout,
+                                     const uint32_t *vert_code, size_t vert_size,
+                                     const uint32_t *frag_code, size_t frag_size,
+                                     VkPipelineLayout *layout, VkPipeline *pipeline);
+void gk_vk_cmd_portal_barrier(VkCommandBuffer cmd);
+void gk_vk_cmd_portal_image_barrier(VkCommandBuffer cmd, VkImage image);
+int32_t gk_vk_submit_and_wait(VkDevice device, VkQueue queue, VkCommandBuffer cmd);
+int32_t gk_vk_create_shimmer_pipeline(VkDevice device, VkRenderPass pass,
+                                      const uint32_t *vert_code, size_t vert_size,
+                                      const uint32_t *frag_code, size_t frag_size,
+                                      VkPipelineLayout *layout, VkPipeline *pipeline);

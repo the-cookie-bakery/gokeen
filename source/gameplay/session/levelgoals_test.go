@@ -128,10 +128,14 @@ func TestTransportDoorTeleportsAndCooldownPreventsPingPong(t *testing.T) {
 		entity("door_a", "transport_door", [3]float32{-4, 0.05, 0}, 0, levels.TransportDoorProps{
 			VolumeProps: levels.VolumeProps{Size: &levels.Vec3{2, 4, 2}},
 			Link:        "door_b", Cooldown: 0.05,
+			ExitPosition: &levels.Vec3{-6, 0.05, 0},
+			ExitRotation: &levels.Euler{0, 0, 0},
 		}),
 		entity("door_b", "transport_door", [3]float32{4, 0.05, 0}, 180, levels.TransportDoorProps{
 			VolumeProps: levels.VolumeProps{Size: &levels.Vec3{2, 4, 2}},
 			Link:        "door_a", Cooldown: 0.05,
+			ExitPosition: &levels.Vec3{6, 0.05, 0},
+			ExitRotation: &levels.Euler{0, 180, 0},
 		}),
 	})
 	s, err := NewFromLevel(lvl, flatWorld(), Config{Players: []PlayerConfig{{Name: "P1"}}})
@@ -140,6 +144,7 @@ func TestTransportDoorTeleportsAndCooldownPreventsPingPong(t *testing.T) {
 	}
 	human := s.ActorByOwner(0)
 	human.Position = maths.V3(-4, 0.05, 0)
+	s.SetCommand(0, Command{Yaw: maths.Pi}) // walk straight into door_a (+Z)
 	sawTeleport := false
 	for _, ev := range s.Step(1.0 / 120.0) {
 		if ev.Type == EventTeleport && ev.Actor == human.ID {
@@ -149,24 +154,72 @@ func TestTransportDoorTeleportsAndCooldownPreventsPingPong(t *testing.T) {
 	if !sawTeleport {
 		t.Fatal("no teleport event")
 	}
-	if math.Abs(float64(human.Position.X-4)) > 0.01 || math.Abs(float64(human.Position.Z)) > 0.01 {
+	if math.Abs(float64(human.Position.X-6)) > 0.01 || math.Abs(float64(human.Position.Z)) > 0.01 {
 		t.Fatalf("teleport destination = %v", human.Position)
 	}
-	// Keeping the actor on the arrival door must not bounce them straight back.
+	if math.Abs(float64(wrapAngle(human.Yaw-maths.Pi))) > 1e-4 {
+		t.Fatalf("teleport yaw = %v want pi", human.Yaw)
+	}
+	// Arrival is outside door_b, so standing there does not bounce back.
 	s.Step(1.0 / 120.0)
-	if math.Abs(float64(human.Position.X-4)) > 0.01 || math.Abs(float64(human.Position.Z)) > 0.01 {
+	if math.Abs(float64(human.Position.X-6)) > 0.01 {
 		t.Fatalf("actor bounced back immediately: %v", human.Position)
 	}
-	// Leave the arrival door and wait out the cooldown, then re-enter it.
-	human.Position = maths.V3(0, 0.05, 0)
-	for i := 0; i < 12; i++ {
-		human.Position = maths.V3(0, 0.05, 0)
-		s.Step(1.0 / 120.0)
-	}
+	// Step into door_b and emerge from door_a's exit gateway.
 	human.Position = maths.V3(4, 0.05, 0)
+	s.SetCommand(0, Command{Yaw: 0}) // walk straight into door_b (-Z)
 	s.Step(1.0 / 120.0)
-	if math.Abs(float64(human.Position.X+4)) > 0.01 || math.Abs(float64(human.Position.Z)) > 0.01 {
+	if math.Abs(float64(human.Position.X+6)) > 0.01 || math.Abs(float64(human.Position.Z)) > 0.01 {
 		t.Fatalf("return teleport failed: %v", human.Position)
+	}
+	if math.Abs(float64(human.Yaw)) > 1e-4 {
+		t.Fatalf("return yaw = %v want 0", human.Yaw)
+	}
+}
+
+func wrapAngle(a float32) float32 {
+	return float32(math.Atan2(math.Sin(float64(a)), math.Cos(float64(a))))
+}
+
+func TestTransportDoorPreservesDiagonalFacing(t *testing.T) {
+	lvl := testLevel([]levels.EntitySpec{
+		entity("keen_1", "keen_spawn", [3]float32{0, 0.05, 0}, 0, levels.SpawnProps{Slot: 1}),
+		entity("door_a", "transport_door", [3]float32{-4, 1, 0}, -90, levels.TransportDoorProps{
+			VolumeProps:  levels.VolumeProps{Size: &levels.Vec3{2, 4, 2}},
+			Link:         "door_b",
+			ExitPosition: &levels.Vec3{-6, 0, 0}, ExitRotation: &levels.Euler{0, -90, 0},
+		}),
+		entity("door_b", "transport_door", [3]float32{4, 1, 0}, 90, levels.TransportDoorProps{
+			VolumeProps:  levels.VolumeProps{Size: &levels.Vec3{2, 4, 2}},
+			Link:         "door_a",
+			ExitPosition: &levels.Vec3{6, 0, 0}, ExitRotation: &levels.Euler{0, 90, 0},
+		}),
+	})
+	s, err := NewFromLevel(lvl, flatWorld(), Config{Players: []PlayerConfig{{Name: "P1"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	human := s.ActorByOwner(0)
+	const diagonal = float32(math.Pi / 4) // +X/-Z, entering door_a from its front-left diagonal
+	human.Position = maths.V3(-4, 0, 0)
+	s.SetCommand(0, Command{Yaw: diagonal})
+	var teleported bool
+	var eventDir maths.Vec3
+	for _, e := range s.Step(1.0 / 120.0) {
+		if e.Type == EventTeleport && e.Actor == human.ID {
+			teleported = true
+			eventDir = e.Direction
+		}
+	}
+	if !teleported {
+		t.Fatal("diagonal portal crossing did not teleport")
+	}
+	if math.Abs(float64(human.Yaw-diagonal)) > 1e-3 {
+		t.Fatalf("diagonal facing = %v rad, want preserved %v rad", human.Yaw, diagonal)
+	}
+	wantDir := AimDirection(diagonal, 0)
+	if eventDir.Distance(wantDir) > 1e-3 {
+		t.Fatalf("teleport event direction = %v, want %v", eventDir, wantDir)
 	}
 }
 

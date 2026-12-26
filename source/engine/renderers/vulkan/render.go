@@ -31,6 +31,9 @@ func (r *Renderer) Frame() error {
 	if res := C.vkWaitForFences(r.device, 1, &r.inFlight, 1, ^C.uint64_t(0)); res != C.VK_SUCCESS {
 		return fmt.Errorf("vkWaitForFences: %d", int(res))
 	}
+	if err := r.preparePortalResources(); err != nil {
+		return err
+	}
 	var imageIndex C.uint32_t
 	res := C.gk_vk_acquire(r.device, r.swapchain, r.imageAvailable, &imageIndex)
 	if res == -1000001004 {
@@ -55,6 +58,26 @@ func (r *Renderer) Frame() error {
 	}
 	r.computeShadowMatrix()
 	r.updateUniforms()
+	// Render recursive destination views children-first. Each view is submitted
+	// and completed before the next one so parent portal surfaces can sample
+	// their child targets in the same frame; the final wait also makes every
+	// target visible to the main scene.
+	if r.portal != nil && len(r.portal.frame.Views) > 0 && r.portalCmd != nil {
+		pcmd := r.portalCmd
+		for slot := range r.portal.frame.Views {
+			C.vkResetCommandBuffer(pcmd, 0)
+			if res := C.gk_vk_begin_command_buffer(pcmd); res != 0 {
+				return fmt.Errorf("begin portal command buffer: %d", int(res))
+			}
+			r.drawPortalView(pcmd, slot)
+			if res := C.gk_vk_cmd_finish(pcmd); res != 0 {
+				return fmt.Errorf("end portal command buffer: %d", int(res))
+			}
+			if res := C.gk_vk_submit_and_wait(r.device, r.graphicsQueue, pcmd); res != 0 {
+				return fmt.Errorf("submit portal view %d: %d", slot, int(res))
+			}
+		}
+	}
 	cmd := r.commandBuffers[imageIndex]
 	C.vkResetCommandBuffer(cmd, 0)
 	if res := C.gk_vk_begin_command_buffer(cmd); res != 0 {
@@ -141,6 +164,7 @@ func (r *Renderer) updateUniforms() {
 	u.ShadowBiases = r.shadowBiases
 	u.ShadowTexels = r.shadowTexels
 	u.CameraForward = [4]float32{r.cameraForward.X, r.cameraForward.Y, r.cameraForward.Z, 0}
+	u.ClipPlane = [4]float32{0, 0, 0, 1}
 	dst := unsafe.Slice((*byte)(r.uniformMapped), int(unsafe.Sizeof(u)))
 	src := unsafe.Slice((*byte)(unsafe.Pointer(&u)), int(unsafe.Sizeof(u)))
 	copy(dst, src)

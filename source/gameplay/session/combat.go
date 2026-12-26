@@ -59,56 +59,176 @@ func (s *Session) fillMagazine(a *Actor) {
 	a.Ammo -= take
 }
 
+type shotSegment struct {
+	origin   maths.Vec3
+	dir      maths.Vec3
+	point    maths.Vec3
+	normal   maths.Vec3
+	target   ActorID
+	headshot bool
+	hitWorld bool
+}
+
 func (s *Session) fireHitscan(a *Actor) {
+	const maxPortalJumps = 4
 	origin := a.Eye()
 	dir := AimDirection(a.Yaw, a.Pitch)
-	nearest := a.Weapon.Range
-	hitWorld := false
-	var normal maths.Vec3
-	if s.World != nil {
-		if hit, ok := s.World.Raycast(maths.NewRay(origin, dir), nearest); ok {
-			nearest = hit.Distance
-			hitWorld = true
-			normal = hit.Normal
+	remaining := a.Weapon.Range
+	var segments []shotSegment
+	var finalTarget *Actor
+	finalPoint := origin
+	finalDir := dir
+	finalHeadshot := false
+
+	for jumps := 0; ; jumps++ {
+		nearest := remaining
+		hitWorld := false
+		var normal maths.Vec3
+		if s.World != nil {
+			if hit, ok := s.World.Raycast(maths.NewRay(origin, dir), nearest); ok {
+				nearest = hit.Distance
+				hitWorld = true
+				normal = hit.Normal
+			}
 		}
-	}
-	var target *Actor
-	headshot := false
-	for _, t := range s.actors {
-		if !t.Alive || !t.Team.Enemy(a.Team) {
+		var target *Actor
+		headshot := false
+		for _, t := range s.actors {
+			if !t.Alive || !t.Team.Enemy(a.Team) {
+				continue
+			}
+			dist, head, ok := rayActor(origin, dir, t, nearest)
+			if !ok || dist >= nearest {
+				continue
+			}
+			nearest = dist
+			target = t
+			headshot = head
+			hitWorld = false
+			normal = dir.Scale(-1)
+		}
+
+		// A shot crosses a portal only when its aperture is the nearest thing
+		// along the ray. This mirrors the player's aperture-plane crossing and
+		// rotates both the ray direction and its entry offset through the pair.
+		portalIndex := -1
+		portalT := float32(0)
+		if jumps < maxPortalJumps {
+			for di := range s.doors {
+				d := &s.doors[di]
+				if d.Kind != doorTransport || d.DestPos == nil {
+					continue
+				}
+				t, ok := rayPortalAperture(origin, dir, d)
+				if !ok || t > remaining || t >= nearest {
+					continue
+				}
+				if portalIndex < 0 || t < portalT {
+					portalIndex = di
+					portalT = t
+				}
+			}
+		}
+
+		if portalIndex >= 0 {
+			d := &s.doors[portalIndex]
+			entry := origin.Add(dir.Scale(portalT))
+			segments = append(segments, shotSegment{origin: origin, dir: dir, point: entry})
+			remaining -= portalT
+			if remaining <= 0.01 {
+				finalTarget, finalPoint, finalDir, finalHeadshot = nil, entry, dir, false
+				break
+			}
+			exitCenter := d.DestPos.Add(maths.V3(0, d.Volume.Y*0.5, 0))
+			exitPoint := exitCenter.Add(TransformPortalDirection(entry.Sub(d.Position), d.Yaw, d.DestYaw))
+			newDir := TransformPortalDirection(dir, d.Yaw, d.DestYaw)
+			if newDir.LengthSquared() < 1e-8 {
+				finalTarget, finalPoint, finalDir, finalHeadshot = nil, entry, dir, false
+				break
+			}
+			dir = newDir.Normalize()
+			origin = exitPoint.Add(dir.Scale(0.02))
+			remaining -= 0.02
 			continue
 		}
-		dist, head, ok := rayActor(origin, dir, t, nearest)
-		if !ok || dist >= nearest {
-			continue
+
+		point := origin.Add(dir.Scale(nearest))
+		seg := shotSegment{
+			origin: origin, dir: dir, point: point, normal: normal,
+			headshot: headshot, hitWorld: hitWorld,
 		}
-		nearest = dist
-		target = t
-		headshot = head
-		hitWorld = false
-		normal = dir.Scale(-1)
+		if target != nil {
+			seg.target = target.ID
+		} else if hitWorld {
+			seg.normal = normal
+		}
+		segments = append(segments, seg)
+		finalTarget, finalPoint, finalDir, finalHeadshot = target, point, dir, headshot
+		break
 	}
-	point := origin.Add(dir.Scale(nearest))
-	var shotTarget ActorID
-	if target != nil {
-		shotTarget = target.ID
+
+	if len(segments) == 1 {
+		seg := segments[0]
+		s.events = append(s.events, Event{
+			Tick: s.tick, Type: EventShot, Actor: a.ID, Target: seg.target, Slot: a.Owner, Team: a.Team,
+			Origin: seg.origin, Direction: seg.dir, Point: seg.point, Normal: seg.normal, Headshot: seg.headshot,
+		})
+	} else if len(segments) > 0 {
+		// The first segment owns muzzle flash/recoil; later segments are pure
+		// beams that continue from each portal exit (the last may end on a hit).
+		first := segments[0]
+		s.events = append(s.events, Event{
+			Tick: s.tick, Type: EventShot, Actor: a.ID, Slot: a.Owner, Team: a.Team,
+			Origin: first.origin, Direction: first.dir, Point: first.point,
+		})
+		for i := 1; i < len(segments); i++ {
+			seg := segments[i]
+			ev := Event{
+				Tick: s.tick, Type: EventShotBeam, Actor: a.ID, Slot: a.Owner, Team: a.Team,
+				Origin: seg.origin, Direction: seg.dir, Point: seg.point,
+			}
+			if i == len(segments)-1 {
+				ev.Target = seg.target
+				ev.Headshot = seg.headshot
+				ev.Normal = seg.normal
+			}
+			s.events = append(s.events, ev)
+		}
 	}
-	var shotNormal maths.Vec3
-	if hitWorld {
-		shotNormal = normal
-	}
-	s.events = append(s.events, Event{
-		Tick: s.tick, Type: EventShot, Actor: a.ID, Target: shotTarget, Slot: a.Owner, Team: a.Team,
-		Origin: origin, Direction: dir, Point: point, Normal: shotNormal, Headshot: headshot,
-	})
-	if target == nil {
+	if finalTarget == nil {
 		return
 	}
 	damage := float32(a.Weapon.Damage)
-	if headshot {
+	if finalHeadshot {
 		damage *= a.Weapon.HeadMultiplier
 	}
-	s.applyDamage(target, a, int(math.Round(float64(damage))), headshot, point, dir)
+	s.applyDamage(finalTarget, a, int(math.Round(float64(damage))), finalHeadshot, finalPoint, finalDir)
+}
+
+// rayPortalAperture intersects a ray with a portal doorway's opening plane.
+func rayPortalAperture(origin, dir maths.Vec3, d *doorDef) (float32, bool) {
+	if d == nil || d.Volume.X <= 0 || d.Volume.Y <= 0 {
+		return 0, false
+	}
+	forward := maths.V3(float32(math.Sin(float64(d.Yaw))), 0, -float32(math.Cos(float64(d.Yaw))))
+	denom := dir.Dot(forward)
+	if math.Abs(float64(denom)) < 1e-5 {
+		return 0, false
+	}
+	t := d.Position.Sub(origin).Dot(forward) / denom
+	if t <= 0.02 {
+		return 0, false
+	}
+	point := origin.Add(dir.Scale(t))
+	right := maths.V3(float32(math.Cos(float64(d.Yaw))), 0, float32(math.Sin(float64(d.Yaw))))
+	rel := point.Sub(d.Position)
+	if math.Abs(float64(rel.Dot(right))) > float64(d.Volume.X*0.5) {
+		return 0, false
+	}
+	if math.Abs(float64(rel.Y)) > float64(d.Volume.Y*0.5) {
+		return 0, false
+	}
+	return t, true
 }
 
 // applyDamage deals damage, emits hit/kill events, updates the team score, and
@@ -143,6 +263,8 @@ func (s *Session) applyDamage(target, attacker *Actor, damage int, headshot bool
 		target.Alive = false
 		target.RespawnTimer = target.Profile().RespawnTime
 		target.Velocity = maths.Vec3{}
+		target.Momentum = maths.Vec3{}
+		target.SupportVelocity = maths.Vec3{}
 		target.Charge = ChargeNone
 		target.ChargeTimer = 0
 		target.ChargeHit = false

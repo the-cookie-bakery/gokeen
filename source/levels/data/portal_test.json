@@ -1,0 +1,8035 @@
+{
+  "format_version": 3,
+  "id": "portal_test",
+  "name": "Portal Mechanics Test",
+  "style": "arena",
+  "metadata": {
+    "author": "gokeen",
+    "notes": "Two sealed rooms with tall 4m portal doorways and 5m walls. The front pair connects the rooms. The back pair sits in the spawn room: the door behind spawn exits through the 90-degree right-wall door so firing into it shows Keen and the laser beam.",
+    "tags": [
+      "test",
+      "portal"
+    ]
+  },
+  "environment": {
+    "ambient": [
+      0.3,
+      0.32,
+      0.38
+    ],
+    "sun": {
+      "direction": [
+        -0.4,
+        -0.7,
+        0.3
+      ],
+      "color": [
+        1,
+        0.9,
+        0.75
+      ],
+      "intensity": 0.8
+    },
+    "fog": {
+      "color": [
+        0.1,
+        0.13,
+        0.2
+      ],
+      "start": 35,
+      "end": 110
+    }
+  },
+  "rules": {
+    "pogo_allowed": false,
+    "runtime": "session"
+  },
+  "geometry": [],
+  "tiles": [
+    {
+      "id": "t1",
+      "kind": "floor",
+      "position": [
+        -9,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t2",
+      "kind": "floor",
+      "position": [
+        -9,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t3",
+      "kind": "floor",
+      "position": [
+        -9,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t4",
+      "kind": "floor",
+      "position": [
+        -9,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t5",
+      "kind": "floor",
+      "position": [
+        -9,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t6",
+      "kind": "floor",
+      "position": [
+        -9,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t7",
+      "kind": "floor",
+      "position": [
+        -9,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t8",
+      "kind": "floor",
+      "position": [
+        -9,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t9",
+      "kind": "floor",
+      "position": [
+        -9,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t10",
+      "kind": "floor",
+      "position": [
+        -9,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t11",
+      "kind": "floor",
+      "position": [
+        -9,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t12",
+      "kind": "floor",
+      "position": [
+        -8,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t13",
+      "kind": "floor",
+      "position": [
+        -8,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t14",
+      "kind": "floor",
+      "position": [
+        -8,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t15",
+      "kind": "floor",
+      "position": [
+        -8,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t16",
+      "kind": "floor",
+      "position": [
+        -8,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t17",
+      "kind": "floor",
+      "position": [
+        -8,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t18",
+      "kind": "floor",
+      "position": [
+        -8,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t19",
+      "kind": "floor",
+      "position": [
+        -8,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t20",
+      "kind": "floor",
+      "position": [
+        -8,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t21",
+      "kind": "floor",
+      "position": [
+        -8,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t22",
+      "kind": "floor",
+      "position": [
+        -8,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t23",
+      "kind": "floor",
+      "position": [
+        -7,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t24",
+      "kind": "floor",
+      "position": [
+        -7,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t25",
+      "kind": "floor",
+      "position": [
+        -7,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t26",
+      "kind": "floor",
+      "position": [
+        -7,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t27",
+      "kind": "floor",
+      "position": [
+        -7,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t28",
+      "kind": "floor",
+      "position": [
+        -7,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t29",
+      "kind": "floor",
+      "position": [
+        -7,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t30",
+      "kind": "floor",
+      "position": [
+        -7,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t31",
+      "kind": "floor",
+      "position": [
+        -7,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t32",
+      "kind": "floor",
+      "position": [
+        -7,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t33",
+      "kind": "floor",
+      "position": [
+        -7,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t34",
+      "kind": "floor",
+      "position": [
+        -6,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t35",
+      "kind": "floor",
+      "position": [
+        -6,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t36",
+      "kind": "floor",
+      "position": [
+        -6,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t37",
+      "kind": "floor",
+      "position": [
+        -6,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t38",
+      "kind": "floor",
+      "position": [
+        -6,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t39",
+      "kind": "floor",
+      "position": [
+        -6,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t40",
+      "kind": "floor",
+      "position": [
+        -6,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t41",
+      "kind": "floor",
+      "position": [
+        -6,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t42",
+      "kind": "floor",
+      "position": [
+        -6,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t43",
+      "kind": "floor",
+      "position": [
+        -6,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t44",
+      "kind": "floor",
+      "position": [
+        -6,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t45",
+      "kind": "floor",
+      "position": [
+        -5,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t46",
+      "kind": "floor",
+      "position": [
+        -5,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t47",
+      "kind": "floor",
+      "position": [
+        -5,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t48",
+      "kind": "floor",
+      "position": [
+        -5,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t49",
+      "kind": "floor",
+      "position": [
+        -5,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t50",
+      "kind": "floor",
+      "position": [
+        -5,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t51",
+      "kind": "floor",
+      "position": [
+        -5,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t52",
+      "kind": "floor",
+      "position": [
+        -5,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t53",
+      "kind": "floor",
+      "position": [
+        -5,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t54",
+      "kind": "floor",
+      "position": [
+        -5,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t55",
+      "kind": "floor",
+      "position": [
+        -5,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t56",
+      "kind": "floor",
+      "position": [
+        -4,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t57",
+      "kind": "floor",
+      "position": [
+        -4,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t58",
+      "kind": "floor",
+      "position": [
+        -4,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t59",
+      "kind": "floor",
+      "position": [
+        -4,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t60",
+      "kind": "floor",
+      "position": [
+        -4,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t61",
+      "kind": "floor",
+      "position": [
+        -4,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t62",
+      "kind": "floor",
+      "position": [
+        -4,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t63",
+      "kind": "floor",
+      "position": [
+        -4,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t64",
+      "kind": "floor",
+      "position": [
+        -4,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t65",
+      "kind": "floor",
+      "position": [
+        -4,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t66",
+      "kind": "floor",
+      "position": [
+        -4,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t67",
+      "kind": "floor",
+      "position": [
+        -3,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t68",
+      "kind": "floor",
+      "position": [
+        -3,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t69",
+      "kind": "floor",
+      "position": [
+        -3,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t70",
+      "kind": "floor",
+      "position": [
+        -3,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t71",
+      "kind": "floor",
+      "position": [
+        -3,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t72",
+      "kind": "floor",
+      "position": [
+        -3,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t73",
+      "kind": "floor",
+      "position": [
+        -3,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t74",
+      "kind": "floor",
+      "position": [
+        -3,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t75",
+      "kind": "floor",
+      "position": [
+        -3,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t76",
+      "kind": "floor",
+      "position": [
+        -3,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t77",
+      "kind": "floor",
+      "position": [
+        -3,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t78",
+      "kind": "floor",
+      "position": [
+        -2,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t79",
+      "kind": "floor",
+      "position": [
+        -2,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t80",
+      "kind": "floor",
+      "position": [
+        -2,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t81",
+      "kind": "floor",
+      "position": [
+        -2,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t82",
+      "kind": "floor",
+      "position": [
+        -2,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t83",
+      "kind": "floor",
+      "position": [
+        -2,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t84",
+      "kind": "floor",
+      "position": [
+        -2,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t85",
+      "kind": "floor",
+      "position": [
+        -2,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t86",
+      "kind": "floor",
+      "position": [
+        -2,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t87",
+      "kind": "floor",
+      "position": [
+        -2,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t88",
+      "kind": "floor",
+      "position": [
+        -2,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t89",
+      "kind": "floor",
+      "position": [
+        -1,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t90",
+      "kind": "floor",
+      "position": [
+        -1,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t91",
+      "kind": "floor",
+      "position": [
+        -1,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t92",
+      "kind": "floor",
+      "position": [
+        -1,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t93",
+      "kind": "floor",
+      "position": [
+        -1,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t94",
+      "kind": "floor",
+      "position": [
+        -1,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t95",
+      "kind": "floor",
+      "position": [
+        -1,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t96",
+      "kind": "floor",
+      "position": [
+        -1,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t97",
+      "kind": "floor",
+      "position": [
+        -1,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t98",
+      "kind": "floor",
+      "position": [
+        -1,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t99",
+      "kind": "floor",
+      "position": [
+        -1,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t100",
+      "kind": "floor",
+      "position": [
+        0,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t101",
+      "kind": "floor",
+      "position": [
+        0,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t102",
+      "kind": "floor",
+      "position": [
+        0,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t103",
+      "kind": "floor",
+      "position": [
+        0,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t104",
+      "kind": "floor",
+      "position": [
+        0,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t105",
+      "kind": "floor",
+      "position": [
+        0,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t106",
+      "kind": "floor",
+      "position": [
+        0,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t107",
+      "kind": "floor",
+      "position": [
+        0,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t108",
+      "kind": "floor",
+      "position": [
+        0,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t109",
+      "kind": "floor",
+      "position": [
+        0,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t110",
+      "kind": "floor",
+      "position": [
+        0,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t111",
+      "kind": "floor",
+      "position": [
+        1,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t112",
+      "kind": "floor",
+      "position": [
+        1,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t113",
+      "kind": "floor",
+      "position": [
+        1,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t114",
+      "kind": "floor",
+      "position": [
+        1,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t115",
+      "kind": "floor",
+      "position": [
+        1,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t116",
+      "kind": "floor",
+      "position": [
+        1,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t117",
+      "kind": "floor",
+      "position": [
+        1,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t118",
+      "kind": "floor",
+      "position": [
+        1,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t119",
+      "kind": "floor",
+      "position": [
+        1,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t120",
+      "kind": "floor",
+      "position": [
+        1,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t121",
+      "kind": "floor",
+      "position": [
+        1,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t122",
+      "kind": "floor",
+      "position": [
+        2,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t123",
+      "kind": "floor",
+      "position": [
+        2,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t124",
+      "kind": "floor",
+      "position": [
+        2,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t125",
+      "kind": "floor",
+      "position": [
+        2,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t126",
+      "kind": "floor",
+      "position": [
+        2,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t127",
+      "kind": "floor",
+      "position": [
+        2,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t128",
+      "kind": "floor",
+      "position": [
+        2,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t129",
+      "kind": "floor",
+      "position": [
+        2,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t130",
+      "kind": "floor",
+      "position": [
+        2,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t131",
+      "kind": "floor",
+      "position": [
+        2,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t132",
+      "kind": "floor",
+      "position": [
+        2,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t133",
+      "kind": "floor",
+      "position": [
+        3,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t134",
+      "kind": "floor",
+      "position": [
+        3,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t135",
+      "kind": "floor",
+      "position": [
+        3,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t136",
+      "kind": "floor",
+      "position": [
+        3,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t137",
+      "kind": "floor",
+      "position": [
+        3,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t138",
+      "kind": "floor",
+      "position": [
+        3,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t139",
+      "kind": "floor",
+      "position": [
+        3,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t140",
+      "kind": "floor",
+      "position": [
+        3,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t141",
+      "kind": "floor",
+      "position": [
+        3,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t142",
+      "kind": "floor",
+      "position": [
+        3,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t143",
+      "kind": "floor",
+      "position": [
+        3,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t144",
+      "kind": "floor",
+      "position": [
+        4,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t145",
+      "kind": "floor",
+      "position": [
+        4,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t146",
+      "kind": "floor",
+      "position": [
+        4,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t147",
+      "kind": "floor",
+      "position": [
+        4,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t148",
+      "kind": "floor",
+      "position": [
+        4,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t149",
+      "kind": "floor",
+      "position": [
+        4,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t150",
+      "kind": "floor",
+      "position": [
+        4,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t151",
+      "kind": "floor",
+      "position": [
+        4,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t152",
+      "kind": "floor",
+      "position": [
+        4,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t153",
+      "kind": "floor",
+      "position": [
+        4,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t154",
+      "kind": "floor",
+      "position": [
+        4,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t155",
+      "kind": "floor",
+      "position": [
+        5,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t156",
+      "kind": "floor",
+      "position": [
+        5,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t157",
+      "kind": "floor",
+      "position": [
+        5,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t158",
+      "kind": "floor",
+      "position": [
+        5,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t159",
+      "kind": "floor",
+      "position": [
+        5,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t160",
+      "kind": "floor",
+      "position": [
+        5,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t161",
+      "kind": "floor",
+      "position": [
+        5,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t162",
+      "kind": "floor",
+      "position": [
+        5,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t163",
+      "kind": "floor",
+      "position": [
+        5,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t164",
+      "kind": "floor",
+      "position": [
+        5,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t165",
+      "kind": "floor",
+      "position": [
+        5,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t166",
+      "kind": "floor",
+      "position": [
+        6,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t167",
+      "kind": "floor",
+      "position": [
+        6,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t168",
+      "kind": "floor",
+      "position": [
+        6,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t169",
+      "kind": "floor",
+      "position": [
+        6,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t170",
+      "kind": "floor",
+      "position": [
+        6,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t171",
+      "kind": "floor",
+      "position": [
+        6,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t172",
+      "kind": "floor",
+      "position": [
+        6,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t173",
+      "kind": "floor",
+      "position": [
+        6,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t174",
+      "kind": "floor",
+      "position": [
+        6,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t175",
+      "kind": "floor",
+      "position": [
+        6,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t176",
+      "kind": "floor",
+      "position": [
+        6,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t177",
+      "kind": "floor",
+      "position": [
+        7,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t178",
+      "kind": "floor",
+      "position": [
+        7,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t179",
+      "kind": "floor",
+      "position": [
+        7,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t180",
+      "kind": "floor",
+      "position": [
+        7,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t181",
+      "kind": "floor",
+      "position": [
+        7,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t182",
+      "kind": "floor",
+      "position": [
+        7,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t183",
+      "kind": "floor",
+      "position": [
+        7,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t184",
+      "kind": "floor",
+      "position": [
+        7,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t185",
+      "kind": "floor",
+      "position": [
+        7,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t186",
+      "kind": "floor",
+      "position": [
+        7,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t187",
+      "kind": "floor",
+      "position": [
+        7,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t188",
+      "kind": "floor",
+      "position": [
+        8,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t189",
+      "kind": "floor",
+      "position": [
+        8,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t190",
+      "kind": "floor",
+      "position": [
+        8,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t191",
+      "kind": "floor",
+      "position": [
+        8,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t192",
+      "kind": "floor",
+      "position": [
+        8,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t193",
+      "kind": "floor",
+      "position": [
+        8,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t194",
+      "kind": "floor",
+      "position": [
+        8,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t195",
+      "kind": "floor",
+      "position": [
+        8,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t196",
+      "kind": "floor",
+      "position": [
+        8,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t197",
+      "kind": "floor",
+      "position": [
+        8,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t198",
+      "kind": "floor",
+      "position": [
+        8,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t199",
+      "kind": "floor",
+      "position": [
+        9,
+        -1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t200",
+      "kind": "floor",
+      "position": [
+        9,
+        -1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t201",
+      "kind": "floor",
+      "position": [
+        9,
+        -1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t202",
+      "kind": "floor",
+      "position": [
+        9,
+        -1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t203",
+      "kind": "floor",
+      "position": [
+        9,
+        -1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t204",
+      "kind": "floor",
+      "position": [
+        9,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t205",
+      "kind": "floor",
+      "position": [
+        9,
+        -1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t206",
+      "kind": "floor",
+      "position": [
+        9,
+        -1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t207",
+      "kind": "floor",
+      "position": [
+        9,
+        -1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t208",
+      "kind": "floor",
+      "position": [
+        9,
+        -1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t209",
+      "kind": "floor",
+      "position": [
+        9,
+        -1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t210",
+      "kind": "wall",
+      "position": [
+        -9,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t211",
+      "kind": "wall",
+      "position": [
+        -9,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t212",
+      "kind": "wall",
+      "position": [
+        -9,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t213",
+      "kind": "wall",
+      "position": [
+        -9,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t214",
+      "kind": "wall",
+      "position": [
+        -9,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t215",
+      "kind": "wall",
+      "position": [
+        -9,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t216",
+      "kind": "wall",
+      "position": [
+        -9,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t217",
+      "kind": "wall",
+      "position": [
+        -9,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t218",
+      "kind": "wall",
+      "position": [
+        -8,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t219",
+      "kind": "wall",
+      "position": [
+        -8,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t220",
+      "kind": "wall",
+      "position": [
+        -8,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t221",
+      "kind": "wall",
+      "position": [
+        -8,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t222",
+      "kind": "wall",
+      "position": [
+        -8,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t223",
+      "kind": "wall",
+      "position": [
+        -8,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t224",
+      "kind": "wall",
+      "position": [
+        -8,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t225",
+      "kind": "wall",
+      "position": [
+        -8,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t226",
+      "kind": "wall",
+      "position": [
+        -7,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t227",
+      "kind": "wall",
+      "position": [
+        -7,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t228",
+      "kind": "wall",
+      "position": [
+        -7,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t229",
+      "kind": "wall",
+      "position": [
+        -7,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t230",
+      "kind": "wall",
+      "position": [
+        -7,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t231",
+      "kind": "wall",
+      "position": [
+        -7,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t232",
+      "kind": "wall",
+      "position": [
+        -7,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t233",
+      "kind": "wall",
+      "position": [
+        -7,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t234",
+      "kind": "wall",
+      "position": [
+        -6,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t235",
+      "kind": "wall",
+      "position": [
+        -6,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t236",
+      "kind": "wall",
+      "position": [
+        -6,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t237",
+      "kind": "wall",
+      "position": [
+        -6,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t238",
+      "kind": "wall",
+      "position": [
+        -6,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t239",
+      "kind": "wall",
+      "position": [
+        -6,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t240",
+      "kind": "wall",
+      "position": [
+        -6,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t241",
+      "kind": "wall",
+      "position": [
+        -6,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t242",
+      "kind": "wall",
+      "position": [
+        -5,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t243",
+      "kind": "wall",
+      "position": [
+        -5,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t244",
+      "kind": "wall",
+      "position": [
+        -5,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t245",
+      "kind": "wall",
+      "position": [
+        -5,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t246",
+      "kind": "wall",
+      "position": [
+        -5,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t247",
+      "kind": "wall",
+      "position": [
+        -5,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t248",
+      "kind": "wall",
+      "position": [
+        -5,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t249",
+      "kind": "wall",
+      "position": [
+        -5,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t250",
+      "kind": "wall",
+      "position": [
+        -4,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t251",
+      "kind": "wall",
+      "position": [
+        -4,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t252",
+      "kind": "wall",
+      "position": [
+        -4,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t253",
+      "kind": "wall",
+      "position": [
+        -4,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t254",
+      "kind": "wall",
+      "position": [
+        -4,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t255",
+      "kind": "wall",
+      "position": [
+        -4,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t256",
+      "kind": "wall",
+      "position": [
+        -4,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t257",
+      "kind": "wall",
+      "position": [
+        -4,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t258",
+      "kind": "wall",
+      "position": [
+        -3,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t259",
+      "kind": "wall",
+      "position": [
+        -3,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t260",
+      "kind": "wall",
+      "position": [
+        -3,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t261",
+      "kind": "wall",
+      "position": [
+        -3,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t262",
+      "kind": "wall",
+      "position": [
+        -3,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t263",
+      "kind": "wall",
+      "position": [
+        -3,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t264",
+      "kind": "wall",
+      "position": [
+        -3,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t265",
+      "kind": "wall",
+      "position": [
+        -3,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t266",
+      "kind": "wall",
+      "position": [
+        -2,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t267",
+      "kind": "wall",
+      "position": [
+        -2,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t268",
+      "kind": "wall",
+      "position": [
+        -2,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t269",
+      "kind": "wall",
+      "position": [
+        -2,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t270",
+      "kind": "wall",
+      "position": [
+        -2,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t271",
+      "kind": "wall",
+      "position": [
+        -2,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t272",
+      "kind": "wall",
+      "position": [
+        -2,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t273",
+      "kind": "wall",
+      "position": [
+        -2,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t274",
+      "kind": "wall",
+      "position": [
+        -1,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t275",
+      "kind": "wall",
+      "position": [
+        -1,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t276",
+      "kind": "wall",
+      "position": [
+        -1,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t277",
+      "kind": "wall",
+      "position": [
+        -1,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t278",
+      "kind": "wall",
+      "position": [
+        -1,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t279",
+      "kind": "wall",
+      "position": [
+        -1,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t280",
+      "kind": "wall",
+      "position": [
+        -1,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t281",
+      "kind": "wall",
+      "position": [
+        -1,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t282",
+      "kind": "wall",
+      "position": [
+        0,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t283",
+      "kind": "wall",
+      "position": [
+        0,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t284",
+      "kind": "wall",
+      "position": [
+        0,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t285",
+      "kind": "wall",
+      "position": [
+        0,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t286",
+      "kind": "wall",
+      "position": [
+        0,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t287",
+      "kind": "wall",
+      "position": [
+        0,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t288",
+      "kind": "wall",
+      "position": [
+        0,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t289",
+      "kind": "wall",
+      "position": [
+        0,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t290",
+      "kind": "wall",
+      "position": [
+        1,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t291",
+      "kind": "wall",
+      "position": [
+        1,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t292",
+      "kind": "wall",
+      "position": [
+        1,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t293",
+      "kind": "wall",
+      "position": [
+        1,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t294",
+      "kind": "wall",
+      "position": [
+        1,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t295",
+      "kind": "wall",
+      "position": [
+        1,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t296",
+      "kind": "wall",
+      "position": [
+        1,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t297",
+      "kind": "wall",
+      "position": [
+        1,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t298",
+      "kind": "wall",
+      "position": [
+        2,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t299",
+      "kind": "wall",
+      "position": [
+        2,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t300",
+      "kind": "wall",
+      "position": [
+        2,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t301",
+      "kind": "wall",
+      "position": [
+        2,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t302",
+      "kind": "wall",
+      "position": [
+        2,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t303",
+      "kind": "wall",
+      "position": [
+        2,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t304",
+      "kind": "wall",
+      "position": [
+        2,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t305",
+      "kind": "wall",
+      "position": [
+        2,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t306",
+      "kind": "wall",
+      "position": [
+        3,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t307",
+      "kind": "wall",
+      "position": [
+        3,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t308",
+      "kind": "wall",
+      "position": [
+        3,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t309",
+      "kind": "wall",
+      "position": [
+        3,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t310",
+      "kind": "wall",
+      "position": [
+        3,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t311",
+      "kind": "wall",
+      "position": [
+        3,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t312",
+      "kind": "wall",
+      "position": [
+        3,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t313",
+      "kind": "wall",
+      "position": [
+        3,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t314",
+      "kind": "wall",
+      "position": [
+        4,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t315",
+      "kind": "wall",
+      "position": [
+        4,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t316",
+      "kind": "wall",
+      "position": [
+        4,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t317",
+      "kind": "wall",
+      "position": [
+        4,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t318",
+      "kind": "wall",
+      "position": [
+        4,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t319",
+      "kind": "wall",
+      "position": [
+        4,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t320",
+      "kind": "wall",
+      "position": [
+        4,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t321",
+      "kind": "wall",
+      "position": [
+        4,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t322",
+      "kind": "wall",
+      "position": [
+        5,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t323",
+      "kind": "wall",
+      "position": [
+        5,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t324",
+      "kind": "wall",
+      "position": [
+        5,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t325",
+      "kind": "wall",
+      "position": [
+        5,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t326",
+      "kind": "wall",
+      "position": [
+        5,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t327",
+      "kind": "wall",
+      "position": [
+        5,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t328",
+      "kind": "wall",
+      "position": [
+        5,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t329",
+      "kind": "wall",
+      "position": [
+        5,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t330",
+      "kind": "wall",
+      "position": [
+        6,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t331",
+      "kind": "wall",
+      "position": [
+        6,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t332",
+      "kind": "wall",
+      "position": [
+        6,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t333",
+      "kind": "wall",
+      "position": [
+        6,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t334",
+      "kind": "wall",
+      "position": [
+        6,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t335",
+      "kind": "wall",
+      "position": [
+        6,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t336",
+      "kind": "wall",
+      "position": [
+        6,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t337",
+      "kind": "wall",
+      "position": [
+        6,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t338",
+      "kind": "wall",
+      "position": [
+        7,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t339",
+      "kind": "wall",
+      "position": [
+        7,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t340",
+      "kind": "wall",
+      "position": [
+        7,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t341",
+      "kind": "wall",
+      "position": [
+        7,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t342",
+      "kind": "wall",
+      "position": [
+        7,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t343",
+      "kind": "wall",
+      "position": [
+        7,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t344",
+      "kind": "wall",
+      "position": [
+        7,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t345",
+      "kind": "wall",
+      "position": [
+        7,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t346",
+      "kind": "wall",
+      "position": [
+        8,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t347",
+      "kind": "wall",
+      "position": [
+        8,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t348",
+      "kind": "wall",
+      "position": [
+        8,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t349",
+      "kind": "wall",
+      "position": [
+        8,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t350",
+      "kind": "wall",
+      "position": [
+        8,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t351",
+      "kind": "wall",
+      "position": [
+        8,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t352",
+      "kind": "wall",
+      "position": [
+        8,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t353",
+      "kind": "wall",
+      "position": [
+        8,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t354",
+      "kind": "wall",
+      "position": [
+        9,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t355",
+      "kind": "wall",
+      "position": [
+        9,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t356",
+      "kind": "wall",
+      "position": [
+        9,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t357",
+      "kind": "wall",
+      "position": [
+        9,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t358",
+      "kind": "wall",
+      "position": [
+        9,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t359",
+      "kind": "wall",
+      "position": [
+        9,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t360",
+      "kind": "wall",
+      "position": [
+        9,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t361",
+      "kind": "wall",
+      "position": [
+        9,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t362",
+      "kind": "wall",
+      "position": [
+        -9,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t363",
+      "kind": "wall",
+      "position": [
+        9,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t364",
+      "kind": "wall",
+      "position": [
+        -9,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t365",
+      "kind": "wall",
+      "position": [
+        9,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t366",
+      "kind": "wall",
+      "position": [
+        -9,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t367",
+      "kind": "wall",
+      "position": [
+        9,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t368",
+      "kind": "wall",
+      "position": [
+        -9,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t369",
+      "kind": "wall",
+      "position": [
+        9,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t370",
+      "kind": "wall",
+      "position": [
+        -9,
+        0,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t371",
+      "kind": "wall",
+      "position": [
+        9,
+        0,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t372",
+      "kind": "wall",
+      "position": [
+        -9,
+        1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t373",
+      "kind": "wall",
+      "position": [
+        9,
+        1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t374",
+      "kind": "wall",
+      "position": [
+        -9,
+        2,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t375",
+      "kind": "wall",
+      "position": [
+        9,
+        2,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t376",
+      "kind": "wall",
+      "position": [
+        -9,
+        3,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t377",
+      "kind": "wall",
+      "position": [
+        9,
+        3,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t378",
+      "kind": "wall",
+      "position": [
+        -9,
+        0,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t379",
+      "kind": "wall",
+      "position": [
+        9,
+        0,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t380",
+      "kind": "wall",
+      "position": [
+        -9,
+        1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t381",
+      "kind": "wall",
+      "position": [
+        9,
+        1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t382",
+      "kind": "wall",
+      "position": [
+        -9,
+        2,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t383",
+      "kind": "wall",
+      "position": [
+        9,
+        2,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t384",
+      "kind": "wall",
+      "position": [
+        -9,
+        3,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t385",
+      "kind": "wall",
+      "position": [
+        9,
+        3,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t386",
+      "kind": "wall",
+      "position": [
+        -9,
+        0,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t387",
+      "kind": "wall",
+      "position": [
+        9,
+        0,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t388",
+      "kind": "wall",
+      "position": [
+        -9,
+        1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t389",
+      "kind": "wall",
+      "position": [
+        9,
+        1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t390",
+      "kind": "wall",
+      "position": [
+        -9,
+        2,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t391",
+      "kind": "wall",
+      "position": [
+        9,
+        2,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t392",
+      "kind": "wall",
+      "position": [
+        -9,
+        3,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t393",
+      "kind": "wall",
+      "position": [
+        9,
+        3,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t394",
+      "kind": "wall",
+      "position": [
+        -9,
+        0,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t395",
+      "kind": "wall",
+      "position": [
+        9,
+        0,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t396",
+      "kind": "wall",
+      "position": [
+        -9,
+        1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t397",
+      "kind": "wall",
+      "position": [
+        9,
+        1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t398",
+      "kind": "wall",
+      "position": [
+        -9,
+        2,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t399",
+      "kind": "wall",
+      "position": [
+        9,
+        2,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t400",
+      "kind": "wall",
+      "position": [
+        -9,
+        3,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t401",
+      "kind": "wall",
+      "position": [
+        9,
+        3,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t402",
+      "kind": "wall",
+      "position": [
+        -9,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t403",
+      "kind": "wall",
+      "position": [
+        9,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t404",
+      "kind": "wall",
+      "position": [
+        -9,
+        1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t405",
+      "kind": "wall",
+      "position": [
+        9,
+        1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t406",
+      "kind": "wall",
+      "position": [
+        -9,
+        2,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t407",
+      "kind": "wall",
+      "position": [
+        9,
+        2,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t408",
+      "kind": "wall",
+      "position": [
+        -9,
+        3,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t409",
+      "kind": "wall",
+      "position": [
+        9,
+        3,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t410",
+      "kind": "wall",
+      "position": [
+        -9,
+        0,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t411",
+      "kind": "wall",
+      "position": [
+        9,
+        0,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t412",
+      "kind": "wall",
+      "position": [
+        -9,
+        1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t413",
+      "kind": "wall",
+      "position": [
+        9,
+        1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t414",
+      "kind": "wall",
+      "position": [
+        -9,
+        2,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t415",
+      "kind": "wall",
+      "position": [
+        9,
+        2,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t416",
+      "kind": "wall",
+      "position": [
+        -9,
+        3,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t417",
+      "kind": "wall",
+      "position": [
+        9,
+        3,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t418",
+      "kind": "wall",
+      "position": [
+        -9,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t419",
+      "kind": "wall",
+      "position": [
+        9,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t420",
+      "kind": "wall",
+      "position": [
+        -9,
+        1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t421",
+      "kind": "wall",
+      "position": [
+        9,
+        1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t422",
+      "kind": "wall",
+      "position": [
+        -9,
+        2,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t423",
+      "kind": "wall",
+      "position": [
+        9,
+        2,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t424",
+      "kind": "wall",
+      "position": [
+        -9,
+        3,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t425",
+      "kind": "wall",
+      "position": [
+        9,
+        3,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t426",
+      "kind": "wall",
+      "position": [
+        -9,
+        0,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t427",
+      "kind": "wall",
+      "position": [
+        9,
+        0,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t428",
+      "kind": "wall",
+      "position": [
+        -9,
+        1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t429",
+      "kind": "wall",
+      "position": [
+        9,
+        1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t430",
+      "kind": "wall",
+      "position": [
+        -9,
+        2,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t431",
+      "kind": "wall",
+      "position": [
+        9,
+        2,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t432",
+      "kind": "wall",
+      "position": [
+        -9,
+        3,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t433",
+      "kind": "wall",
+      "position": [
+        9,
+        3,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t434",
+      "kind": "wall",
+      "position": [
+        -9,
+        0,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t435",
+      "kind": "wall",
+      "position": [
+        9,
+        0,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t436",
+      "kind": "wall",
+      "position": [
+        -9,
+        1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t437",
+      "kind": "wall",
+      "position": [
+        9,
+        1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t438",
+      "kind": "wall",
+      "position": [
+        -9,
+        2,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t439",
+      "kind": "wall",
+      "position": [
+        9,
+        2,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t440",
+      "kind": "wall",
+      "position": [
+        -9,
+        3,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t441",
+      "kind": "wall",
+      "position": [
+        9,
+        3,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t442",
+      "kind": "wall",
+      "position": [
+        -9,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t443",
+      "kind": "wall",
+      "position": [
+        9,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t444",
+      "kind": "wall",
+      "position": [
+        -9,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t445",
+      "kind": "wall",
+      "position": [
+        9,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t446",
+      "kind": "wall",
+      "position": [
+        -9,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t447",
+      "kind": "wall",
+      "position": [
+        9,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t448",
+      "kind": "wall",
+      "position": [
+        -9,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t449",
+      "kind": "wall",
+      "position": [
+        9,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t450",
+      "kind": "wall",
+      "position": [
+        0,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t451",
+      "kind": "wall",
+      "position": [
+        0,
+        1,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t452",
+      "kind": "wall",
+      "position": [
+        0,
+        2,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t453",
+      "kind": "wall",
+      "position": [
+        0,
+        3,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t454",
+      "kind": "wall",
+      "position": [
+        0,
+        0,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t455",
+      "kind": "wall",
+      "position": [
+        0,
+        1,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t456",
+      "kind": "wall",
+      "position": [
+        0,
+        2,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t457",
+      "kind": "wall",
+      "position": [
+        0,
+        3,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t458",
+      "kind": "wall",
+      "position": [
+        0,
+        0,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t459",
+      "kind": "wall",
+      "position": [
+        0,
+        1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t460",
+      "kind": "wall",
+      "position": [
+        0,
+        2,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t461",
+      "kind": "wall",
+      "position": [
+        0,
+        3,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t462",
+      "kind": "wall",
+      "position": [
+        0,
+        0,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t463",
+      "kind": "wall",
+      "position": [
+        0,
+        1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t464",
+      "kind": "wall",
+      "position": [
+        0,
+        2,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t465",
+      "kind": "wall",
+      "position": [
+        0,
+        3,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t466",
+      "kind": "wall",
+      "position": [
+        0,
+        0,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t467",
+      "kind": "wall",
+      "position": [
+        0,
+        1,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t468",
+      "kind": "wall",
+      "position": [
+        0,
+        2,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t469",
+      "kind": "wall",
+      "position": [
+        0,
+        3,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t470",
+      "kind": "wall",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t471",
+      "kind": "wall",
+      "position": [
+        0,
+        1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t472",
+      "kind": "wall",
+      "position": [
+        0,
+        2,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t473",
+      "kind": "wall",
+      "position": [
+        0,
+        3,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t474",
+      "kind": "wall",
+      "position": [
+        0,
+        0,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t475",
+      "kind": "wall",
+      "position": [
+        0,
+        1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t476",
+      "kind": "wall",
+      "position": [
+        0,
+        2,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t477",
+      "kind": "wall",
+      "position": [
+        0,
+        3,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t478",
+      "kind": "wall",
+      "position": [
+        0,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t479",
+      "kind": "wall",
+      "position": [
+        0,
+        1,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t480",
+      "kind": "wall",
+      "position": [
+        0,
+        2,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t481",
+      "kind": "wall",
+      "position": [
+        0,
+        3,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t482",
+      "kind": "wall",
+      "position": [
+        0,
+        0,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t483",
+      "kind": "wall",
+      "position": [
+        0,
+        1,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t484",
+      "kind": "wall",
+      "position": [
+        0,
+        2,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t485",
+      "kind": "wall",
+      "position": [
+        0,
+        3,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t486",
+      "kind": "wall",
+      "position": [
+        0,
+        0,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t487",
+      "kind": "wall",
+      "position": [
+        0,
+        1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t488",
+      "kind": "wall",
+      "position": [
+        0,
+        2,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t489",
+      "kind": "wall",
+      "position": [
+        0,
+        3,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t490",
+      "kind": "wall",
+      "position": [
+        0,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t491",
+      "kind": "wall",
+      "position": [
+        0,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t492",
+      "kind": "wall",
+      "position": [
+        0,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t493",
+      "kind": "wall",
+      "position": [
+        0,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t494",
+      "kind": "wall",
+      "position": [
+        -9,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t495",
+      "kind": "wall",
+      "position": [
+        -9,
+        4,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t496",
+      "kind": "wall",
+      "position": [
+        -9,
+        4,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t497",
+      "kind": "wall",
+      "position": [
+        -9,
+        4,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t498",
+      "kind": "wall",
+      "position": [
+        -9,
+        4,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t499",
+      "kind": "wall",
+      "position": [
+        -9,
+        4,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t500",
+      "kind": "wall",
+      "position": [
+        -9,
+        4,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t501",
+      "kind": "wall",
+      "position": [
+        -9,
+        4,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t502",
+      "kind": "wall",
+      "position": [
+        -9,
+        4,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t503",
+      "kind": "wall",
+      "position": [
+        -9,
+        4,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t504",
+      "kind": "wall",
+      "position": [
+        -9,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t505",
+      "kind": "wall",
+      "position": [
+        -8,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t506",
+      "kind": "wall",
+      "position": [
+        -8,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t507",
+      "kind": "wall",
+      "position": [
+        -7,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t508",
+      "kind": "wall",
+      "position": [
+        -7,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t509",
+      "kind": "wall",
+      "position": [
+        -6,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t510",
+      "kind": "wall",
+      "position": [
+        -6,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t511",
+      "kind": "wall",
+      "position": [
+        -5,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t512",
+      "kind": "wall",
+      "position": [
+        -5,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t513",
+      "kind": "wall",
+      "position": [
+        -4,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t514",
+      "kind": "wall",
+      "position": [
+        -4,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t515",
+      "kind": "wall",
+      "position": [
+        -3,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t516",
+      "kind": "wall",
+      "position": [
+        -3,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t517",
+      "kind": "wall",
+      "position": [
+        -2,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t518",
+      "kind": "wall",
+      "position": [
+        -2,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t519",
+      "kind": "wall",
+      "position": [
+        -1,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t520",
+      "kind": "wall",
+      "position": [
+        -1,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t521",
+      "kind": "wall",
+      "position": [
+        0,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t522",
+      "kind": "wall",
+      "position": [
+        0,
+        4,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t523",
+      "kind": "wall",
+      "position": [
+        0,
+        4,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t524",
+      "kind": "wall",
+      "position": [
+        0,
+        4,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t525",
+      "kind": "wall",
+      "position": [
+        0,
+        4,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t526",
+      "kind": "wall",
+      "position": [
+        0,
+        4,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t527",
+      "kind": "wall",
+      "position": [
+        0,
+        4,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t528",
+      "kind": "wall",
+      "position": [
+        0,
+        4,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t529",
+      "kind": "wall",
+      "position": [
+        0,
+        4,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t530",
+      "kind": "wall",
+      "position": [
+        0,
+        4,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t531",
+      "kind": "wall",
+      "position": [
+        0,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t532",
+      "kind": "wall",
+      "position": [
+        1,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t533",
+      "kind": "wall",
+      "position": [
+        1,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t534",
+      "kind": "wall",
+      "position": [
+        2,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t535",
+      "kind": "wall",
+      "position": [
+        2,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t536",
+      "kind": "wall",
+      "position": [
+        3,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t537",
+      "kind": "wall",
+      "position": [
+        3,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t538",
+      "kind": "wall",
+      "position": [
+        4,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t539",
+      "kind": "wall",
+      "position": [
+        4,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t540",
+      "kind": "wall",
+      "position": [
+        5,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t541",
+      "kind": "wall",
+      "position": [
+        5,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t542",
+      "kind": "wall",
+      "position": [
+        6,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t543",
+      "kind": "wall",
+      "position": [
+        6,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t544",
+      "kind": "wall",
+      "position": [
+        7,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t545",
+      "kind": "wall",
+      "position": [
+        7,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t546",
+      "kind": "wall",
+      "position": [
+        8,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t547",
+      "kind": "wall",
+      "position": [
+        8,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t548",
+      "kind": "wall",
+      "position": [
+        9,
+        4,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t549",
+      "kind": "wall",
+      "position": [
+        9,
+        4,
+        -4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t550",
+      "kind": "wall",
+      "position": [
+        9,
+        4,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t551",
+      "kind": "wall",
+      "position": [
+        9,
+        4,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t552",
+      "kind": "wall",
+      "position": [
+        9,
+        4,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t553",
+      "kind": "wall",
+      "position": [
+        9,
+        4,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t554",
+      "kind": "wall",
+      "position": [
+        9,
+        4,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t555",
+      "kind": "wall",
+      "position": [
+        9,
+        4,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t556",
+      "kind": "wall",
+      "position": [
+        9,
+        4,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t557",
+      "kind": "wall",
+      "position": [
+        9,
+        4,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "t558",
+      "kind": "wall",
+      "position": [
+        9,
+        4,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "spawn": {
+    "position": [
+      -5,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      90,
+      0
+    ]
+  },
+  "entities": [
+    {
+      "id": "keen_1",
+      "type": "keen_spawn",
+      "transform": {
+        "position": [
+          -5,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          0
+        ]
+      },
+      "properties": {
+        "slot": 1
+      }
+    },
+    {
+      "id": "door_a",
+      "type": "transport_door",
+      "transform": {
+        "position": [
+          -1,
+          2,
+          0
+        ],
+        "rotation": [
+          0,
+          -90,
+          0
+        ]
+      },
+      "properties": {
+        "size": [
+          2,
+          4,
+          2
+        ],
+        "link": "door_b",
+        "exit_position": [
+          -3,
+          0,
+          0
+        ],
+        "exit_rotation": [
+          0,
+          -90,
+          0
+        ],
+        "cooldown": 0.5
+      }
+    },
+    {
+      "id": "door_b",
+      "type": "transport_door",
+      "transform": {
+        "position": [
+          1,
+          2,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          0
+        ]
+      },
+      "properties": {
+        "size": [
+          2,
+          4,
+          2
+        ],
+        "link": "door_a",
+        "exit_position": [
+          3,
+          0,
+          0
+        ],
+        "exit_rotation": [
+          0,
+          90,
+          0
+        ],
+        "cooldown": 0.5
+      }
+    },
+    {
+      "id": "door_c",
+      "type": "transport_door",
+      "transform": {
+        "position": [
+          -7,
+          2,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          0
+        ]
+      },
+      "properties": {
+        "size": [
+          2,
+          4,
+          2
+        ],
+        "link": "door_d",
+        "exit_position": [
+          -5,
+          0,
+          0
+        ],
+        "exit_rotation": [
+          0,
+          90,
+          0
+        ],
+        "cooldown": 0.5
+      }
+    },
+    {
+      "id": "door_d",
+      "type": "transport_door",
+      "transform": {
+        "position": [
+          -5,
+          2,
+          4
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {
+        "size": [
+          2,
+          4,
+          2
+        ],
+        "link": "door_c",
+        "exit_position": [
+          -5,
+          0,
+          3
+        ],
+        "exit_rotation": [
+          0,
+          0,
+          0
+        ],
+        "cooldown": 0.5
+      }
+    }
+  ]
+}

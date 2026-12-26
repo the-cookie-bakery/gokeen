@@ -125,6 +125,25 @@ func (g *gameRuntime) handleArenaFX(sys *fx.System, world *physics.Mesh, events 
 			if ev.Target == 0 && ev.Normal.LengthSquared() > 0.01 {
 				sys.WorldImpactDirectional(ev.Point, ev.Normal, ev.Direction, [4]float32{0.45, 0.9, 1.0, 0.95}, surfaceForNormal(ev.Normal))
 			}
+		case session.EventShotBeam:
+			dir := ev.Direction
+			if dir.LengthSquared() < 1e-6 {
+				continue
+			}
+			dir = dir.Normalize()
+			start := ev.Origin
+			end := ev.Point
+			if end.Sub(start).Length() > 0.05 {
+				beamCol := [4]float32{0.25, 0.85, 1.0, 0.9}
+				if ev.Actor == localID {
+					beamCol = [4]float32{0.35, 0.95, 1.0, 0.95}
+				}
+				sys.Beam(start, end, 0.075, beamCol, 0.09)
+				sys.Beam(start, end, 0.026, [4]float32{1, 1, 1, 0.95}, 0.07)
+			}
+			if ev.Target == 0 && ev.Normal.LengthSquared() > 0.01 {
+				sys.WorldImpactDirectional(ev.Point, ev.Normal, ev.Direction, [4]float32{0.45, 0.9, 1.0, 0.95}, surfaceForNormal(ev.Normal))
+			}
 		case session.EventHit:
 			if g.settings.Gore == 0 {
 				sys.SpawnGlow(ev.Point, [4]float32{1.0, 0.82, 0.45, 0.55}, 0.28, 0.08)

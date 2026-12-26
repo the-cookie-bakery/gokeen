@@ -66,10 +66,14 @@ type SublevelDoorProps struct {
 
 type TransportDoorProps struct {
 	VolumeProps
-	Link           string  `json:"link,omitempty"`
-	TargetPosition *Vec3   `json:"target_position,omitempty"`
-	TargetRotation *Euler  `json:"target_rotation,omitempty"`
-	Cooldown       float32 `json:"cooldown,omitempty"`
+	Link           string `json:"link,omitempty"`
+	TargetPosition *Vec3  `json:"target_position,omitempty"`
+	TargetRotation *Euler `json:"target_rotation,omitempty"`
+	// ExitPosition and ExitRotation describe the arrival gateway of THIS door:
+	// where an actor emerges when sent here by another linked door.
+	ExitPosition *Vec3   `json:"exit_position,omitempty"`
+	ExitRotation *Euler  `json:"exit_rotation,omitempty"`
+	Cooldown     float32 `json:"cooldown,omitempty"`
 }
 
 type PickupProps struct {
@@ -103,13 +107,32 @@ type SwitchProps struct {
 	Once     bool    `json:"once,omitempty"`
 }
 
-// ElevatorProps describes a moving platform that travels between its entity
-// transform position and TargetPosition, carrying actors standing on top.
+// ElevatorWaypoint is one stop on an elevator's route. Position is the
+// absolute centre of the platform volume.
+type ElevatorWaypoint struct {
+	Position Vec3    `json:"position"`
+	Wait     float32 `json:"wait,omitempty"`
+}
+
+const (
+	ElevatorActivationRider  = "rider"
+	ElevatorActivationSwitch = "switch"
+	ElevatorActivationAuto   = "auto"
+
+	ElevatorModePingPong = "ping_pong"
+	ElevatorModeLoop     = "loop"
+)
+
+// ElevatorProps describes a solid moving platform. Path is the preferred
+// multi-waypoint route; TargetPosition is the legacy single-waypoint form.
 type ElevatorProps struct {
 	VolumeProps
-	TargetPosition Vec3    `json:"target_position"`
-	Speed          float32 `json:"speed,omitempty"`
-	Wait           float32 `json:"wait,omitempty"`
+	Path           []ElevatorWaypoint `json:"path,omitempty"`
+	TargetPosition Vec3               `json:"target_position"`
+	Activation     string             `json:"activation,omitempty"`
+	Mode           string             `json:"mode,omitempty"`
+	Speed          float32            `json:"speed,omitempty"`
+	Wait           float32            `json:"wait,omitempty"`
 }
 
 type YorpProps struct {
