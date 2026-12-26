@@ -1,0 +1,198 @@
+# GoKeen Rendering
+
+## Renderer Overview
+
+`engine/renderers/vulkan` is a direct cgo Vulkan renderer. The runtime owns
+the camera, scene, instances, FX buffers, UI batch, and portal frame data; the
+renderer records GPU passes each frame.
+
+Coordinate convention: right-handed, Y up, `-Z` forward, metres, column-major
+matrices, Vulkan NDC depth `[0,1]`, Y flip handled in projection matrices.
+
+### Frame Passes
+
+1. **Shadow cascades** (main view): three directional-sun cascades with
+   static/skinned shadow pipelines.
+2. **Portal destination views**: recursive offscreen HDR scene pass
+   (sky/static/instances/skinned/portal surfaces/blood/FX) per view target.
+3. **Main scene pass**: scene HDR target (`RGBA16F`) + depth; sky, static
+   meshes, dynamic mesh instances, skinned meshes, portal surfaces, blood.
+4. **Main FX pass**: alpha and additive FX into the scene target with depth
+   testing/soft-depth behavior.
+5. **Post pass**: SSAO (half-res 12-tap + blur), half-res bloom (bright,
+   downsample blur chain, upsample), composite with exposure/ACES/FXAA/vignette
+   to sRGB swapchain.
+6. **UI pass**: alpha-blended 2D quads/text to the final swapchain image.
+
+Additional render resources include cascaded shadow maps, scene/bloom/SSAO
+targets, a sky pipeline, static/skinned mesh pipelines, overlay pipeline,
+blood pipeline, portal surface/shimmer pipelines, FX pipelines, and portal view
+targets.
+
+### Materials and Lighting
+
+- Blinn-Phong-style forward shading with directional sun + ambient + up to 32
+  point/spot lights, fog, procedural sky, emissive materials, and lightmaps.
+- Per-instance hit flash via mesh/skinned draw parameters.
+- Static scene geometry is grouped by materials; runtime solid box instances
+  are available for procedural doors/elevators (`AddSolidBoxInstance`).
+
+### Shadows and AO
+
+- Main view: three sun cascades (2048²/1024²/512²) with PCF and split blending,
+  texel-snapped bounds, plus actor blob shadows in FX.
+- Main view SSAO: half-resolution depth-reconstructed hemisphere SSAO + 3×3
+  blur multiplied in composite.
+- Portal views currently evaluate lighting/fog/sky/lights/FX/blood but **do not
+  render sun shadow cascades** (cascades are main-camera fitted).
+
+### UI
+
+`engine/ui` builds pixel-space geometry with a procedural bitmap font. The
+renderer uploads a dynamic vertex buffer once per frame after the previous
+frame fence and draws with the final sRGB UI pipeline.
+
+## Recursive Portal Rendering
+
+Portal rendering lives in `portal.go` with shaders `shaders/portal.*` and
+`shaders/shimmer.*`; door view graph construction lives in
+`cmd/gokeen/arena_mechanics.go`.
+
+### Definitions
+
+Runtime builds a portal link for every transport door with a destination:
+
+- source aperture center = door position, yaw, width, height.
+- exit gateway center = destination exit feet position + half door height,
+  exit facing yaw.
+- destination tint.
+
+For any view camera, a portal destination view camera is obtained by mapping
+the camera through the source aperture into the exit gateway frame:
+
+- axes invert right/forward, up stays up;
+- virtual eye = exit gateway center + transformed(eye − aperture center);
+- exit view direction = transformed camera forward;
+- exit image fits the source aperture with correct perspective/parallax.
+
+The same `session.TransformPortalDirection` math is used for player direction
+and portal-aware hitscan/bullets.
+
+### View Graph and Budget
+
+- `portalMaxDepth = 12`, `portalMaxViews = 12` (shared view budget per frame).
+- Expansion is **breadth-first**:
+  - all visible portal surfaces at depth 1 receive real views first,
+  - then depth 2, etc., until the 12-target budget is used.
+  - This prevents a cyclic portal chain from starving shallower/sibling
+    portals and incorrectly turning them into shimmer planes.
+- Candidate links are frustum-tested against the current view camera and sorted
+  nearest-first.
+- A portal surface with no child view (depth/budget exhausted) uses the shimmer
+  fallback.
+- Children are flattened in postorder; each view target index is referenced by
+  its parent's portal surface.
+
+### View Submission and Synchronization
+
+- Each recursive view is recorded and submitted to the graphics queue
+  children-first; the CPU waits for completion before submitting the next view
+  and finally the main frame.
+- This guarantees every portal target is complete and visible when a parent
+  portal surface or the main scene samples it in the same frame (the current
+  renderer cannot safely sample a just-rendered target across render passes in
+  one command buffer without this synchronization).
+- Portal targets are allocated on demand up to the active view count; descriptor
+  variants are rebuilt when the target set grows.
+
+### Clipping
+
+- Portal view cameras keep the normal near plane (`0.05`).
+- Each view carries a world-space clip plane at its destination gateway:
+  `dot(exitForward, worldPos) + plane.w >= 0` keeps geometry in front of the
+  gateway and discards geometry behind it.
+- Clip planes are applied consistently in:
+  - static mesh and skinned shaders (`scene.clipPlane`),
+  - blood decal shader (`scene.clipPlane`),
+  - FX vertex/fragment push constants,
+  - portal surface and shimmer push constants.
+- The main view uses `(0,0,0,1)` (keep everything).
+- This replaced an earlier near-plane-offset hack that sliced nearby walls and
+  door frames at oblique/nested angles.
+
+### Portal Surfaces and Shimmer Fallback
+
+- Normal portal surfaces sample their child view target in screen space using
+  the current render target dimensions (not the main window dimensions) with a
+  subtle edge rim.
+- Portal surfaces are drawn inside portal views, enabling recursive images.
+- Fallback portals draw a bright animated white/cyan shimmer quad using
+  `shaders/shimmer.*`; HDR brightness feeds bloom in main post-processing.
+- Up to 4 door frames/portal surfaces per test level are visible; target count
+  is budgeted dynamically.
+
+### Per-View FX and Blood
+
+Portal views build and upload their own view-dependent FX streams from the same
+FX simulation state:
+
+- A clone of `fx.System` is built with each virtual camera's position/right/up
+  axes for `Build` and `BuildBlood`.
+- Alpha decals are sorted back-to-front for that view's camera.
+- Particle/billboard quads use that view's camera basis.
+- World-space beams and surface-aligned scorch decals remain in world space.
+- Separate per-view additive/alpha vertex buffers and blood buffers live in
+  `portalState.viewBuffers`.
+- FX descriptors for portal slots bind the target depth view and FX atlas;
+  blood descriptors bind the target UBO and blood atlas/shadows.
+- This keeps gunfire scorch decals, muzzle particles, blood, and laser beams
+  oriented and depth-tested correctly through portals and nested views.
+
+### Local Portal-Only Visuals
+
+- The local first-person Keen body and held gun are created as normal skinned/
+  mesh instances with `SetPortalOnly(true)`.
+- They are skipped in the main scene/shadow passes but included in portal view
+  passes, allowing the player to see themselves in a doorway reflection.
+- Blob shadows for portal-only visuals are skipped.
+
+## FX Architecture
+
+`engine/fx` simulates particles, beams, decals, lights, and blood decals in
+CPU memory. The atlas is procedurally generated (glow, spark, ring, smoke,
+droplet, splat masks, scorch, muzzle, beam, flash, mist, gib, etc.). Blood has
+a separate lit atlas/pipeline with wetness/drying and shadow/lighting support.
+
+Main-view FX are uploaded into the primary FX buffer; portal-view FX use
+per-view buffers. The FX vertex format is 44 bytes; blood vertices are 64
+bytes.
+
+## Sky and Fog
+
+A fullscreen procedural sky pass draws gradient, sun glow, stars, and nebula
+before scene geometry using inverse view-projection; fog blends geometry toward
+the horizon color.
+
+## Audio and Presentation Integration
+
+Rendering is paired with:
+
+- `engine/audio` spatial mixing driven by session events and local listener
+  pose.
+- skinned Keen/Yorp/Garg instances with animation clips and procedural
+  locomotion rigs.
+- local viewmodel gun, tracers, FX lights, HUD/crosshair/hit markers,
+  damage/low-health/respawn/post screen effects.
+- procedural solid boxes for elevator platforms and transport door frames.
+
+## Manual and Automated Verification
+
+- Automated: package tests cover math, physics, FX build, session/portal
+  mechanics, protocol round-trip, animation, UI batch, and level validation.
+- Renderer: verify via smoke runs (`-frames N`) and manual visual inspection;
+  there is no automated framebuffer comparison test.
+- When changing portal camera/clip math, use `portal_test` and inspect:
+  - initial doorway view,
+  - right-side spawn-room portal (self + gunfire beams/decals),
+  - nested views at diagonal angles,
+  - depth/budget exhaustion shimmer planes.

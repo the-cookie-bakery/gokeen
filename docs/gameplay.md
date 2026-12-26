@@ -1,0 +1,267 @@
+# GoKeen Gameplay and Level Mechanics
+
+## Level Format (v3)
+
+Levels are strict JSON documents. Unknown fields are rejected.
+
+Top-level fields:
+
+- `format_version`: must be `3`.
+- `id`, `name`, `style`: identity and asset style.
+- `metadata`: optional author/notes/tags.
+- `environment`: ambient color, optional sun, optional fog.
+- `rules`: required; `pogo_allowed` and `runtime` (`session` or `legacy`) are
+  both mandatory.
+- `geometry`: mesh instances with transforms and optional visibility/collision.
+- `tiles`: optional 1 m grid building/gameplay tiles.
+- `spawn`: fallback/player spawn position and rotation.
+- `entities`: typed gameplay objects.
+- `lights`, `triggers`: static light/trigger definitions.
+
+All spatial data use the global 1 m grid (`levels.GridSize = 1.0`). Positions,
+trigger sizes/offsets/radii, tile positions, entity transforms, portal exits,
+elevator waypoints, and referenced imported mesh vertices must conform.
+Rotations are Euler degrees `[pitch, yaw, roll]`; yaw follows
+`forward = (sin(yaw), 0, -cos(yaw))`.
+
+## Tiles
+
+| Kind | Behaviour |
+|---|---|
+| `floor`, `wall`, `high`, `cover`, `tunnel` | Solid 1×1×1 block/visual collision cells |
+| `ramp` | Solid ramp with 90° yaw steps |
+| `hazard` | Lethal volume; kills actors outside spawn protection and schedules respawn |
+| `platform` | Thin solid slab in the top quarter of the cell |
+| `pole` | Narrow visual-only shaft; climbable with vertical climb command |
+| `light` | Transparent point light or visible emissive 1×1×1 lamp; may share a solid cell |
+
+Tiles are compiled at runtime by `levels.BuildTileMeshes` into separate visual
+and collision meshes. Light tiles feed `TileLightSources` into the renderer.
+
+## Built-in Entities
+
+All entities are decoded through `levels.BuiltinRegistry()`.
+
+### Spawns and goals
+
+- `keen_spawn`: player/co-op spawn. Optional `slot` 1–4 selects an explicit
+  player slot; zero falls back to list order.
+- `yorp_spawn`, `garg_spawn`: bot spawn markers. In authored session levels,
+  each marker adds one alien in solo/playtest.
+- `checkpoint`: optional `size`/`radius`/`offset` and `save_state` (default
+  true). Per-player respawn position/yaw and optionally health/magazine.
+- `exit` / `level_exit`: trigger volume with `target_level`. Empty target ends
+  the campaign.
+- `sublevel_door`: trigger volume with `target_level`, optional `target_spawn`
+  and `return_spawn`.
+- `key_door`: trigger volume and `key` color (`blue`, `yellow`, `red`,
+  `green`). Blocks Keen capsules; carrying the matching key consumes it and
+  opens the door.
+- `pickup`: `item`, optional `amount`/`score`. Supported effects include keys,
+  pogo (when level rule allows), gun/ammo, pizza health, soda ammo, and
+  treasure-style items (lollipop/book/bear).
+
+### Switches
+
+`switch` has a trigger volume, `link`, optional `cooldown`, and `once`.
+Edge-triggered when an actor enters:
+- linked `key_door` opens,
+- linked `elevator` starts a trip if idle.
+
+### Elevators
+
+`elevator` is a solid kinematic platform:
+
+```json
+{
+  "type": "elevator",
+  "properties": {
+    "size": [2, 1, 2],
+    "activation": "rider",
+    "mode": "ping_pong",
+    "speed": 3,
+    "wait": 0.5,
+    "path": [
+      { "position": [8, 1, 0], "wait": 0.3 },
+      { "position": [8, 4, 0], "wait": 0.8 }
+    ]
+  }
+}
+```
+
+- The entity position plus optional offset is the resting start/center.
+- `path` is an absolute grid-aligned list of platform-center waypoints with
+  optional per-waypoint waits. If omitted, legacy `target_position` forms a
+  single-waypoint route.
+- `activation`: `rider` (default), `switch`, or `auto`.
+- `mode`: `ping_pong` (default) returns to start and waits idle;
+  `loop` continuously cycles once started.
+- `speed` defaults to 3 when unset; waits are non-negative.
+- Riders are actors supported on the top surface. The platform carries them by
+  its full horizontal/vertical displacement, checks static collision, and holds
+  position rather than clipping/crushing blocked riders.
+- Platform side/underside collision is resolved for actors; top support is
+  resolved separately.
+- Support velocity is tracked while standing. Jumping transfers it into
+  inherited momentum plus jump impulse; walking off transfers horizontal
+  support into momentum. Air drag slowly decays momentum; ground friction
+  throttles it on landing while normal movement control remains active.
+- The platform keeps moving/completing its route if a rider jumps off.
+
+### Transport / portal doors
+
+`transport_door` is a paired or one-way portal with a visual frame and rendered
+portal surface. Default trigger volume is `[2, 3, 2]`; test levels use
+`[2, 4, 2]` (4 m tall) grounded at floor level.
+
+```json
+{
+  "type": "transport_door",
+  "transform": {
+    "position": [-1, 2, 0],
+    "rotation": [0, -90, 0]
+  },
+  "properties": {
+    "size": [2, 4, 2],
+    "link": "door_b",
+    "exit_position": [-3, 0, 0],
+    "exit_rotation": [0, -90, 0],
+    "cooldown": 0.5
+  }
+}
+```
+
+Properties:
+
+- `link`: other transport door ID. Entering this door sends the actor to the
+  **linked door's** `exit_position`/`exit_rotation`.
+- `target_position` (+ optional `target_rotation`): one-way direct destination.
+  Mutually exclusive with `link`. Linked door targets must define
+  `exit_position`.
+- `exit_position`/`exit_rotation`: this door's own arrival gateway—where actors
+  emerge when arriving through it. Exit is at feet position; the gateway center
+  used for rendering is `exit_position.y + door height / 2`.
+- `cooldown`: optional source-door safety timer in seconds.
+
+Behaviour:
+
+- Portal doors trigger when an actor crosses the aperture plane inside the
+  doorway opening (within a narrow band around the plane), not on touching the
+  outer trigger boundary. Level exits/sublevel doors remain volume triggers.
+- Teleport clears velocity/momentum/support state, places the actor at the
+  destination exit feet position, and rotates facing through the portal pair.
+  Walking straight in emerges facing away from the destination door; diagonal
+  angles are preserved relative to the doorway.
+- Arrival is outside destination triggers. The camera view receives the
+  transformed direction through the teleport event.
+- Portal view perspective uses the same source-aperture→exit-gateway transform.
+  Source aperture center is the door position; destination gateway center is the
+  exit feet position plus half the door height, keeping the exit camera at Keen
+  eye height when the viewer's eye is at Keen eye height.
+
+### Other entities
+
+- `yorp`: legacy Yorp placement with optional patrol points.
+- Trigger metadata, light definitions, etc. are validated by the loader.
+
+## Projectile/Shooting Mechanics
+
+The session pulse rifle is hitscan with magazine/reload/cooldown:
+
+- Each shot ray checks world geometry, enemy body/head hit zones, and portal
+  apertures.
+- A shot crosses a portal only when the doorway opening is the nearest hit along
+  the current segment.
+- Up to 4 consecutive portal crossings are resolved per shot.
+- The beam exits from the destination gateway with direction and entry offset
+  rotated through the portal pair; diagonal angles are preserved.
+- The first segment is emitted as `EventShot` (muzzle flash/fire audio/recoil);
+  every continuation segment is `EventShotBeam`. The final segment carries
+  world-normal/target/headshot info so impacts and damage occur at the true
+  destination.
+- Both event types are LAN-replicated.
+
+The legacy third-person path uses `gameplay/weapons` moving projectile lasers
+against static geometry/Yorps and does not share session portal traversal.
+
+## Session Rules and Events
+
+Core mechanics in `gameplay/session`:
+
+- Fixed 120 Hz ticks driven by the runtime clock accumulator.
+- Human/bot commands: forward, strafe, yaw, pitch, jump, fire, reload, climb.
+- Actor capsule collision, actor-actor separation, respawn/spawn protection.
+- Enemy bots: Yorp movement/attacks, Garg windup/dash/recover charge and bites.
+- Pickups/keys/key doors, switches, elevators, hazards, poles, checkpoints.
+- Level/sublevel exits produce `Transition` values; solo/playtest follow them.
+- LAN hosts currently ignore live level transitions (clients receive only the
+  start level).
+
+Snapshots include actors (including momentum/support-related fields as encoded),
+scores/winner, elevator state, and recent events. Events drive audio, FX, HUD,
+and LAN replication.
+
+## Player State Conventions
+
+- `Position` is the actor's feet position.
+- `Velocity` is normal/controlled vertical/horizontal velocity.
+- `Momentum` is inherited world velocity from platforms/launches.
+- `SupportVelocity` is the supporting platform's velocity for the current tick.
+- Actor yaw/pitch come from the player command; local first-person camera yaw
+  is authoritative for the local command and updated by teleport events.
+- Falling below the world triggers a silent respawn.
+
+## Test Levels
+
+- **`portal_test`** — two sealed rooms separated by a dividing wall, 4 m tall
+  portal doors, 5 m walls. Front pair: `door_a` ↔ `door_b` connects room 1 and
+  room 2. Spawn-room pair: `door_c` behind spawn ↔ `door_d` on the right wall at
+  90°, so entering/firing through the back door emerges from the right-side
+  doorway. This demonstrates seeing the portal-only local Keen model and laser
+  beams in portal views.
+- **`elevator_test`** — a rider-activated platform that travels horizontally
+  then lifts to an upper ledge, for testing support velocity, jumping off, and
+  inherited momentum.
+- **`arena`** — symmetric first-party arena with generated geometry, spawn
+  markers, lights, and cover/tunnels for solo/LAN combat.
+
+## Editor
+
+- First-person noclip grid placement at camera + wheel-distance cursor.
+- Palette covers entities, solid tiles, and light variants; preview/ghost
+  boxes use entity metadata.
+- Properties are edited in a modal; validation occurs on the whole level copy
+  before committing.
+- Portal doors expose link, exit gateway position/rotation, optional one-way
+  target, cooldown, and trigger volume.
+- Elevators expose waypoint 1, extra waypoints (`X,Y,Z;X,Y,Z`), activation,
+  mode, speed, wait, and size. Per-waypoint waits in raw JSON are preserved on
+  edit through the first waypoint's wait for newly entered extra waypoints;
+  editor writes absolute grid positions.
+- World-projected overlays draw trigger volumes, entity markers, elevator route
+  segments and waypoint labels, and portal exit/target guide lines.
+- Playtest uses the in-memory level with the session runtime.
+
+## LAN Gameplay Notes
+
+- Host authoritative simulation; clients predict local movement with
+  `session.Predictor` and reconcile snapshots.
+- Client prediction advances replicated elevator views and uses platform
+  support velocity for jump momentum.
+- Teleport events carry arrival point/direction; clients reorient the camera
+  and reconcile position.
+- Remote actors interpolate from snapshot history; local actors use prediction
+  plus authoritative combat/HUD fields.
+- Input/event replication includes pickup/door/switch/hazard events and pole
+  climb flags.
+- No join-in-progress, reconnect, host migration, or dedicated-server mode.
+
+## Legacy Third-Person Path
+
+Imported levels with `rules.runtime: "legacy"` use the older controller path:
+
+- third-person skinned Keen, camera orbit, gravity, jumping, pogo bounce,
+  projectile laser, Yorp stun, pickups, death/respawn, exit transitions.
+- Keeps persistent health, ammo, score, lives, key, pogo state across levels.
+- Uses `gameplay/players`, `gameplay/enemies`, `gameplay/pickups`,
+  `gameplay/weapons`, `gameplay/triggers`, `gameplay/cameras`.
