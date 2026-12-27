@@ -45,133 +45,24 @@
 		"pogo_allowed": true,
 		"runtime": "session"
 	},
-	"geometry": [],
-	"tiles": [
+	"geometry": [
 		{
-			"id": "floor_0",
-			"kind": "floor",
-			"position": [
-				0,
-				-1,
-				0
-			],
-			"rotation": [
-				0,
-				0,
-				0
-			]
-		},
-		{
-			"id": "floor_1",
-			"kind": "floor",
-			"position": [
-				1,
-				-1,
-				0
-			],
-			"rotation": [
-				0,
-				0,
-				0
-			]
-		},
-		{
-			"id": "floor_2",
-			"kind": "floor",
-			"position": [
-				2,
-				-1,
-				0
-			],
-			"rotation": [
-				0,
-				0,
-				0
-			]
-		},
-		{
-			"id": "floor_3",
-			"kind": "floor",
-			"position": [
-				0,
-				-1,
-				1
-			],
-			"rotation": [
-				0,
-				0,
-				0
-			]
-		},
-		{
-			"id": "floor_4",
-			"kind": "floor",
-			"position": [
-				1,
-				-1,
-				1
-			],
-			"rotation": [
-				0,
-				0,
-				0
-			]
-		},
-		{
-			"id": "floor_5",
-			"kind": "floor",
-			"position": [
-				2,
-				-1,
-				1
-			],
-			"rotation": [
-				0,
-				0,
-				0
-			]
-		},
-		{
-			"id": "floor_6",
-			"kind": "floor",
-			"position": [
-				0,
-				-1,
-				2
-			],
-			"rotation": [
-				0,
-				0,
-				0
-			]
-		},
-		{
-			"id": "floor_7",
-			"kind": "floor",
-			"position": [
-				1,
-				-1,
-				2
-			],
-			"rotation": [
-				0,
-				0,
-				0
-			]
-		},
-		{
-			"id": "floor_8",
-			"kind": "floor",
-			"position": [
-				2,
-				-1,
-				2
-			],
-			"rotation": [
-				0,
-				0,
-				0
-			]
+			"id": "campaign_test_geometry",
+			"mesh": "arena/mesh/block/campaign_test",
+			"collision": "arena/mesh/block/campaign_test",
+			"transform": {
+				"position": [
+					0,
+					0,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"visible": true
 		}
 	],
 	"spawn": {

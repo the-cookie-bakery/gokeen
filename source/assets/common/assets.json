@@ -1,286 +1,286 @@
 {
-  "format_version": 2,
-  "style": "shared",
-  "assets": [
-    {
-      "id": "shared/audio/audio/ambience_arena",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "ambience",
-      "path": "audio/ambience/arena.wav"
-    },
-    {
-      "id": "shared/audio/audio/character_keen_die",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "character",
-      "path": "characters/keen/keen_die.wav"
-    },
-    {
-      "id": "shared/audio/audio/character_keen_hurt",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "character",
-      "path": "characters/keen/keen_hurt.wav"
-    },
-    {
-      "id": "shared/audio/audio/character_keen_respawn",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "character",
-      "path": "characters/keen/keen_respawn.wav"
-    },
-    {
-      "id": "shared/audio/audio/effect_hitmarker",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "effect",
-      "path": "audio/effect/hitmarker.wav"
-    },
-    {
-      "id": "shared/audio/audio/effect_spawn",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "effect",
-      "path": "audio/effect/spawn.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_garg_alert",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/garg/garg_alert.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_garg_bite",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/garg/garg_bite.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_garg_charge",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/garg/garg_charge.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_garg_die",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/garg/garg_die.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_garg_hurt",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/garg/garg_hurt.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_garg_idle_1",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/garg/garg_idle_1.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_garg_idle_2",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/garg/garg_idle_2.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_garg_windup",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/garg/garg_windup.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_yorp_alert",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/yorp/yorp_alert.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_yorp_attack",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/yorp/yorp_attack.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_yorp_die",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/yorp/yorp_die.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_yorp_hurt",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/yorp/yorp_hurt.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_yorp_idle_1",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/yorp/yorp_idle_1.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_yorp_idle_2",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/yorp/yorp_idle_2.wav"
-    },
-    {
-      "id": "shared/audio/audio/enemy_yorp_idle_3",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "enemy",
-      "path": "enemies/yorp/yorp_idle_3.wav"
-    },
-    {
-      "id": "shared/audio/audio/ui_back",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "ui",
-      "path": "audio/ui/back.wav"
-    },
-    {
-      "id": "shared/audio/audio/ui_click",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "ui",
-      "path": "audio/ui/click.wav"
-    },
-    {
-      "id": "shared/audio/audio/ui_hover",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "ui",
-      "path": "audio/ui/hover.wav"
-    },
-    {
-      "id": "shared/audio/audio/ui_lobby_join",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "ui",
-      "path": "audio/ui/lobby_join.wav"
-    },
-    {
-      "id": "shared/audio/audio/ui_lobby_leave",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "ui",
-      "path": "audio/ui/lobby_leave.wav"
-    },
-    {
-      "id": "shared/audio/audio/ui_match_lose",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "ui",
-      "path": "audio/ui/match_lose.wav"
-    },
-    {
-      "id": "shared/audio/audio/ui_match_win",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "ui",
-      "path": "audio/ui/match_win.wav"
-    },
-    {
-      "id": "shared/audio/audio/weapon_dryfire",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "weapon",
-      "path": "items/gun/dryfire.wav"
-    },
-    {
-      "id": "shared/audio/audio/weapon_laser_fire",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "weapon",
-      "path": "items/gun/laser_fire.wav"
-    },
-    {
-      "id": "shared/audio/audio/weapon_laser_headshot",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "weapon",
-      "path": "items/gun/laser_headshot.wav"
-    },
-    {
-      "id": "shared/audio/audio/weapon_laser_impact_flesh",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "weapon",
-      "path": "items/gun/laser_impact_flesh.wav"
-    },
-    {
-      "id": "shared/audio/audio/weapon_laser_impact_world",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "weapon",
-      "path": "items/gun/laser_impact_world.wav"
-    },
-    {
-      "id": "shared/audio/audio/weapon_reload_done",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "weapon",
-      "path": "items/gun/reload_done.wav"
-    },
-    {
-      "id": "shared/audio/audio/weapon_reload_start",
-      "kind": "audio",
-      "style": "shared",
-      "category": "audio",
-      "group": "weapon",
-      "path": "items/gun/reload_start.wav"
-    }
-  ]
+	"format_version": 2,
+	"style": "shared",
+	"assets": [
+		{
+			"id": "shared/audio/audio/ambience_arena",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "ambience",
+			"path": "audio/ambience/arena.wav"
+		},
+		{
+			"id": "shared/audio/audio/character_keen_die",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "character",
+			"path": "characters/keen/keen_die.wav"
+		},
+		{
+			"id": "shared/audio/audio/character_keen_hurt",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "character",
+			"path": "characters/keen/keen_hurt.wav"
+		},
+		{
+			"id": "shared/audio/audio/character_keen_respawn",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "character",
+			"path": "characters/keen/keen_respawn.wav"
+		},
+		{
+			"id": "shared/audio/audio/effect_hitmarker",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "effect",
+			"path": "audio/effect/hitmarker.wav"
+		},
+		{
+			"id": "shared/audio/audio/effect_spawn",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "effect",
+			"path": "audio/effect/spawn.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_garg_alert",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/garg/garg_alert.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_garg_bite",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/garg/garg_bite.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_garg_charge",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/garg/garg_charge.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_garg_die",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/garg/garg_die.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_garg_hurt",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/garg/garg_hurt.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_garg_idle_1",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/garg/garg_idle_1.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_garg_idle_2",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/garg/garg_idle_2.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_garg_windup",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/garg/garg_windup.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_yorp_alert",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/yorp/yorp_alert.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_yorp_attack",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/yorp/yorp_attack.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_yorp_die",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/yorp/yorp_die.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_yorp_hurt",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/yorp/yorp_hurt.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_yorp_idle_1",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/yorp/yorp_idle_1.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_yorp_idle_2",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/yorp/yorp_idle_2.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_yorp_idle_3",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/yorp/yorp_idle_3.wav"
+		},
+		{
+			"id": "shared/audio/audio/ui_back",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "ui",
+			"path": "audio/ui/back.wav"
+		},
+		{
+			"id": "shared/audio/audio/ui_click",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "ui",
+			"path": "audio/ui/click.wav"
+		},
+		{
+			"id": "shared/audio/audio/ui_hover",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "ui",
+			"path": "audio/ui/hover.wav"
+		},
+		{
+			"id": "shared/audio/audio/ui_lobby_join",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "ui",
+			"path": "audio/ui/lobby_join.wav"
+		},
+		{
+			"id": "shared/audio/audio/ui_lobby_leave",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "ui",
+			"path": "audio/ui/lobby_leave.wav"
+		},
+		{
+			"id": "shared/audio/audio/ui_match_lose",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "ui",
+			"path": "audio/ui/match_lose.wav"
+		},
+		{
+			"id": "shared/audio/audio/ui_match_win",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "ui",
+			"path": "audio/ui/match_win.wav"
+		},
+		{
+			"id": "shared/audio/audio/weapon_dryfire",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "weapon",
+			"path": "items/gun/dryfire.wav"
+		},
+		{
+			"id": "shared/audio/audio/weapon_laser_fire",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "weapon",
+			"path": "items/gun/laser_fire.wav"
+		},
+		{
+			"id": "shared/audio/audio/weapon_laser_headshot",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "weapon",
+			"path": "items/gun/laser_headshot.wav"
+		},
+		{
+			"id": "shared/audio/audio/weapon_laser_impact_flesh",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "weapon",
+			"path": "items/gun/laser_impact_flesh.wav"
+		},
+		{
+			"id": "shared/audio/audio/weapon_laser_impact_world",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "weapon",
+			"path": "items/gun/laser_impact_world.wav"
+		},
+		{
+			"id": "shared/audio/audio/weapon_reload_done",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "weapon",
+			"path": "items/gun/reload_done.wav"
+		},
+		{
+			"id": "shared/audio/audio/weapon_reload_start",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "weapon",
+			"path": "items/gun/reload_start.wav"
+		}
+	]
 }

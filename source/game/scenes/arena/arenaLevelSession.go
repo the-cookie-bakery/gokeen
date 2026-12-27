@@ -7,7 +7,6 @@ import "gokeen/engine/physics"
 import "gokeen/engine/renderers/vulkan"
 import "gokeen/engine/runtime"
 import "gokeen/engine/ui"
-import "gokeen/game/modes"
 import "gokeen/game/netplay"
 import "gokeen/game/presentation"
 import arenaPres "gokeen/game/presentation/arena"
@@ -26,42 +25,7 @@ func newLevelSession(host Host, level *levels.Level, players []session.PlayerCon
 	if err == nil {
 
 		yorps, gargs, vorticons := host.BotCounts()
-		cfg := session.Config{
-			Players:       players,
-			YorpCount:     yorps,
-			GargCount:     gargs,
-			VorticonCount: vorticons,
-			EntrySpawn:    entry_spawn,
-		}
-		if host_net != nil {
-
-			settings := host_net.Lobby().Settings
-			cfg.YorpCount = settings.YorpCount
-			cfg.GargCount = settings.GargCount
-			cfg.VorticonCount = 0
-			cfg.ScoreLimit = settings.ScoreLimit
-
-		} else if modes.BuiltinRegistry().Resolve(level.EffectiveMode()).SpawnerFromMarkers == true {
-
-			cfg.YorpCount = 0
-			cfg.GargCount = 0
-			cfg.VorticonCount = 0
-			for _, e := range level.Entities {
-				switch e.Type {
-
-				case "yorp_spawn":
-					cfg.YorpCount++
-
-				case "garg_spawn":
-					cfg.GargCount++
-
-				case "vorticon_spawn":
-					cfg.VorticonCount++
-
-				}
-			}
-
-		}
+		cfg := sessionConfigForLevel(level, players, host_net, entry_spawn, yorps, gargs, vorticons)
 		sim, err := session.NewFromLevel(level, world, cfg)
 		if err == nil {
 

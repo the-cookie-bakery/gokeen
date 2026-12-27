@@ -9,8 +9,9 @@ import "gokeen/levels"
 // an engine-neutral render scene.
 func BuildLevelScene(store *assets.Store, level *levels.Level) (render.Scene, error) {
 
+	resources := AssetResources{Store: store, Meshes: make(map[render.MeshID]render.Mesh)}
 	scene := render.Scene{
-		Resources:        AssetResources{Store: store},
+		Resources:        resources,
 		FallbackMaterial: "shared/material/debug/default",
 	}
 	if fallback, ok := store.Pack().TileMaterial(level.Style, levels.TileFloor); ok == true {
@@ -39,7 +40,10 @@ func BuildLevelScene(store *assets.Store, level *levels.Level) (render.Scene, er
 
 		if has_tiles == true {
 
+			tile_render := resources.convertMesh(tile_visual)
+			resources.Meshes[tile_render.ID] = tile_render
 			appendMeshDraws(&scene, tile_visual, maths.M4Identity())
+
 		}
 
 		ambient := level.Environment.Ambient

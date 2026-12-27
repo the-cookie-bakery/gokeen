@@ -1,1253 +1,1253 @@
 {
-  "format_version": 3,
-  "id": "arena",
-  "name": "Practice Arena",
-  "style": "arena",
-  "metadata": {
-    "author": "gokeen",
-    "notes": "Symmetric team arena: high grounds at both ends, side tunnels, central tunnel, and a cover maze.",
-    "tags": [
-      "arena",
-      "team"
-    ]
-  },
-  "environment": {
-    "ambient": [
-      0.24,
-      0.25,
-      0.32
-    ],
-    "sun": {
-      "direction": [
-        -0.5,
-        -0.62,
-        0.35
-      ],
-      "color": [
-        1,
-        0.88,
-        0.72
-      ],
-      "intensity": 0.9
-    },
-    "fog": {
-      "color": [
-        0.12,
-        0.11,
-        0.24
-      ],
-      "start": 52,
-      "end": 155
-    }
-  },
-  "rules": {
-    "pogo_allowed": false,
-    "runtime": "session"
-  },
-  "geometry": [
-    {
-      "id": "floor",
-      "mesh": "arena/mesh/block/floor",
-      "transform": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "visible": true
-    },
-    {
-      "id": "high",
-      "mesh": "arena/mesh/block/high",
-      "transform": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "visible": true
-    },
-    {
-      "id": "ramp",
-      "mesh": "arena/mesh/block/ramp",
-      "transform": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "visible": true
-    },
-    {
-      "id": "wall",
-      "mesh": "arena/mesh/block/wall",
-      "transform": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "visible": true
-    },
-    {
-      "id": "cover",
-      "mesh": "arena/mesh/block/cover",
-      "transform": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "visible": true
-    },
-    {
-      "id": "tunnel",
-      "mesh": "arena/mesh/block/tunnel",
-      "transform": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "visible": true
-    },
-    {
-      "id": "overlook",
-      "mesh": "arena/mesh/block/overlook",
-      "transform": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "visible": true
-    },
-    {
-      "id": "spawn",
-      "mesh": "arena/mesh/block/spawn",
-      "transform": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "visible": true
-    },
-    {
-      "id": "border",
-      "mesh": "arena/mesh/block/border",
-      "transform": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "visible": true
-    },
-    {
-      "id": "light-cool",
-      "mesh": "arena/mesh/prop/light_cool",
-      "transform": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "visible": true
-    },
-    {
-      "id": "light-alien",
-      "mesh": "arena/mesh/prop/light_alien",
-      "transform": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "visible": true
-    },
-    {
-      "id": "skyline",
-      "mesh": "arena/mesh/prop/skyline",
-      "transform": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "visible": true
-    },
-    {
-      "id": "collision",
-      "mesh": "arena/mesh/level/collision",
-      "transform": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "visible": false
-    }
-  ],
-  "spawn": {
-    "position": [
-      -37,
-      4,
-      -2
-    ],
-    "rotation": [
-      0,
-      0,
-      0
-    ]
-  },
-  "entities": [
-    {
-      "id": "keen_spawn_01",
-      "type": "keen_spawn",
-      "transform": {
-        "position": [
-          -37,
-          4,
-          -2
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "keen_spawn_02",
-      "type": "keen_spawn",
-      "transform": {
-        "position": [
-          -36,
-          4,
-          -2
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "keen_spawn_03",
-      "type": "keen_spawn",
-      "transform": {
-        "position": [
-          -37,
-          4,
-          2
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "keen_spawn_04",
-      "type": "keen_spawn",
-      "transform": {
-        "position": [
-          -36,
-          4,
-          2
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "yorp_spawn_01",
-      "type": "yorp_spawn",
-      "transform": {
-        "position": [
-          36,
-          4,
-          -4
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "yorp_spawn_02",
-      "type": "yorp_spawn",
-      "transform": {
-        "position": [
-          36,
-          4,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "yorp_spawn_03",
-      "type": "yorp_spawn",
-      "transform": {
-        "position": [
-          36,
-          4,
-          4
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "yorp_spawn_04",
-      "type": "yorp_spawn",
-      "transform": {
-        "position": [
-          18,
-          0,
-          14
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "yorp_spawn_05",
-      "type": "yorp_spawn",
-      "transform": {
-        "position": [
-          17,
-          0,
-          14
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "yorp_spawn_06",
-      "type": "yorp_spawn",
-      "transform": {
-        "position": [
-          18,
-          0,
-          -14
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "yorp_spawn_07",
-      "type": "yorp_spawn",
-      "transform": {
-        "position": [
-          17,
-          0,
-          -14
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "yorp_spawn_08",
-      "type": "yorp_spawn",
-      "transform": {
-        "position": [
-          6,
-          0,
-          1
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "yorp_spawn_09",
-      "type": "yorp_spawn",
-      "transform": {
-        "position": [
-          6,
-          0,
-          -1
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "garg_spawn_01",
-      "type": "garg_spawn",
-      "transform": {
-        "position": [
-          18,
-          0,
-          14
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "garg_spawn_02",
-      "type": "garg_spawn",
-      "transform": {
-        "position": [
-          18,
-          0,
-          -14
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "garg_spawn_03",
-      "type": "garg_spawn",
-      "transform": {
-        "position": [
-          36,
-          4,
-          -2
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "garg_spawn_04",
-      "type": "garg_spawn",
-      "transform": {
-        "position": [
-          36,
-          4,
-          2
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "garg_spawn_05",
-      "type": "garg_spawn",
-      "transform": {
-        "position": [
-          35,
-          4,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "vorticon_spawn_01",
-      "type": "vorticon_spawn",
-      "transform": {
-        "position": [
-          24,
-          0,
-          -12
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "vorticon_spawn_02",
-      "type": "vorticon_spawn",
-      "transform": {
-        "position": [
-          24,
-          0,
-          12
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "vorticon_spawn_03",
-      "type": "vorticon_spawn",
-      "transform": {
-        "position": [
-          12,
-          0,
-          -8
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "vorticon_spawn_04",
-      "type": "vorticon_spawn",
-      "transform": {
-        "position": [
-          12,
-          0,
-          8
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    },
-    {
-      "id": "vorticon_spawn_05",
-      "type": "vorticon_spawn",
-      "transform": {
-        "position": [
-          28,
-          4,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "properties": {}
-    }
-  ],
-  "lights": [
-    {
-      "id": "light_high_keen_l",
-      "type": "point",
-      "transform": {
-        "position": [
-          -31,
-          7,
-          -4
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        1,
-        0.72,
-        0.4
-      ],
-      "intensity": 2,
-      "range": 17
-    },
-    {
-      "id": "light_high_keen_r",
-      "type": "point",
-      "transform": {
-        "position": [
-          -31,
-          7,
-          4
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        1,
-        0.72,
-        0.4
-      ],
-      "intensity": 2,
-      "range": 17
-    },
-    {
-      "id": "light_high_alien_l",
-      "type": "point",
-      "transform": {
-        "position": [
-          31,
-          7,
-          -4
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        1,
-        0.56,
-        0.3
-      ],
-      "intensity": 2,
-      "range": 17
-    },
-    {
-      "id": "light_high_alien_r",
-      "type": "point",
-      "transform": {
-        "position": [
-          31,
-          7,
-          4
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        1,
-        0.56,
-        0.3
-      ],
-      "intensity": 2,
-      "range": 17
-    },
-    {
-      "id": "light_ramp_keen_-8",
-      "type": "point",
-      "transform": {
-        "position": [
-          -18,
-          3,
-          -8
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.35,
-        0.78,
-        1
-      ],
-      "intensity": 1.6,
-      "range": 13
-    },
-    {
-      "id": "light_ramp_alien_-8",
-      "type": "point",
-      "transform": {
-        "position": [
-          18,
-          3,
-          -8
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.78,
-        0.4,
-        1
-      ],
-      "intensity": 1.6,
-      "range": 13
-    },
-    {
-      "id": "light_ramp_keen_+8",
-      "type": "point",
-      "transform": {
-        "position": [
-          -18,
-          3,
-          8
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.35,
-        0.78,
-        1
-      ],
-      "intensity": 1.6,
-      "range": 13
-    },
-    {
-      "id": "light_ramp_alien_+8",
-      "type": "point",
-      "transform": {
-        "position": [
-          18,
-          3,
-          8
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.78,
-        0.4,
-        1
-      ],
-      "intensity": 1.6,
-      "range": 13
-    },
-    {
-      "id": "light_overlook_keen",
-      "type": "point",
-      "transform": {
-        "position": [
-          -21,
-          3,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.35,
-        0.78,
-        1
-      ],
-      "intensity": 1.5,
-      "range": 11
-    },
-    {
-      "id": "light_overlook_alien",
-      "type": "point",
-      "transform": {
-        "position": [
-          21,
-          3,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.78,
-        0.4,
-        1
-      ],
-      "intensity": 1.5,
-      "range": 11
-    },
-    {
-      "id": "light_center_0",
-      "type": "point",
-      "transform": {
-        "position": [
-          -5,
-          3,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.62,
-        0.35,
-        1
-      ],
-      "intensity": 1.4,
-      "range": 10
-    },
-    {
-      "id": "light_center_1",
-      "type": "point",
-      "transform": {
-        "position": [
-          0,
-          3,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.62,
-        0.35,
-        1
-      ],
-      "intensity": 1.4,
-      "range": 10
-    },
-    {
-      "id": "light_center_2",
-      "type": "point",
-      "transform": {
-        "position": [
-          5,
-          3,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.62,
-        0.35,
-        1
-      ],
-      "intensity": 1.4,
-      "range": 10
-    },
-    {
-      "id": "light_side_-14_0",
-      "type": "point",
-      "transform": {
-        "position": [
-          -12,
-          3,
-          -14
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.35,
-        0.78,
-        1
-      ],
-      "intensity": 1.3,
-      "range": 10
-    },
-    {
-      "id": "light_side_-14_1",
-      "type": "point",
-      "transform": {
-        "position": [
-          -4,
-          3,
-          -14
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.35,
-        0.78,
-        1
-      ],
-      "intensity": 1.3,
-      "range": 10
-    },
-    {
-      "id": "light_side_-14_2",
-      "type": "point",
-      "transform": {
-        "position": [
-          4,
-          3,
-          -14
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.78,
-        0.4,
-        1
-      ],
-      "intensity": 1.3,
-      "range": 10
-    },
-    {
-      "id": "light_side_-14_3",
-      "type": "point",
-      "transform": {
-        "position": [
-          12,
-          3,
-          -14
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.78,
-        0.4,
-        1
-      ],
-      "intensity": 1.3,
-      "range": 10
-    },
-    {
-      "id": "light_side_+14_0",
-      "type": "point",
-      "transform": {
-        "position": [
-          -12,
-          3,
-          14
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.35,
-        0.78,
-        1
-      ],
-      "intensity": 1.3,
-      "range": 10
-    },
-    {
-      "id": "light_side_+14_1",
-      "type": "point",
-      "transform": {
-        "position": [
-          -4,
-          3,
-          14
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.35,
-        0.78,
-        1
-      ],
-      "intensity": 1.3,
-      "range": 10
-    },
-    {
-      "id": "light_side_+14_2",
-      "type": "point",
-      "transform": {
-        "position": [
-          4,
-          3,
-          14
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.78,
-        0.4,
-        1
-      ],
-      "intensity": 1.3,
-      "range": 10
-    },
-    {
-      "id": "light_side_+14_3",
-      "type": "point",
-      "transform": {
-        "position": [
-          12,
-          3,
-          14
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.78,
-        0.4,
-        1
-      ],
-      "intensity": 1.3,
-      "range": 10
-    },
-    {
-      "id": "light_maze_0_0",
-      "type": "point",
-      "transform": {
-        "position": [
-          -7,
-          2,
-          -7
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.35,
-        0.78,
-        1
-      ],
-      "intensity": 1,
-      "range": 8
-    },
-    {
-      "id": "light_maze_0_1",
-      "type": "point",
-      "transform": {
-        "position": [
-          -7,
-          2,
-          7
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.35,
-        0.78,
-        1
-      ],
-      "intensity": 1,
-      "range": 8
-    },
-    {
-      "id": "light_maze_1_0",
-      "type": "point",
-      "transform": {
-        "position": [
-          7,
-          2,
-          -7
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.78,
-        0.4,
-        1
-      ],
-      "intensity": 1,
-      "range": 8
-    },
-    {
-      "id": "light_maze_1_1",
-      "type": "point",
-      "transform": {
-        "position": [
-          7,
-          2,
-          7
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      },
-      "color": [
-        0.78,
-        0.4,
-        1
-      ],
-      "intensity": 1,
-      "range": 8
-    }
-  ],
-  "triggers": []
+	"format_version": 3,
+	"id": "arena",
+	"name": "Practice Arena",
+	"style": "arena",
+	"metadata": {
+		"author": "gokeen",
+		"notes": "Symmetric team arena: high grounds at both ends, side tunnels, central tunnel, and a cover maze.",
+		"tags": [
+			"arena",
+			"team"
+		]
+	},
+	"environment": {
+		"ambient": [
+			0.24,
+			0.25,
+			0.32
+		],
+		"sun": {
+			"direction": [
+				-0.5,
+				-0.62,
+				0.35
+			],
+			"color": [
+				1,
+				0.88,
+				0.72
+			],
+			"intensity": 0.9
+		},
+		"fog": {
+			"color": [
+				0.12,
+				0.11,
+				0.24
+			],
+			"start": 52,
+			"end": 155
+		}
+	},
+	"rules": {
+		"pogo_allowed": false,
+		"runtime": "session"
+	},
+	"geometry": [
+		{
+			"id": "floor",
+			"mesh": "arena/mesh/block/floor",
+			"transform": {
+				"position": [
+					0,
+					0,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"visible": true
+		},
+		{
+			"id": "high",
+			"mesh": "arena/mesh/block/high",
+			"transform": {
+				"position": [
+					0,
+					0,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"visible": true
+		},
+		{
+			"id": "ramp",
+			"mesh": "arena/mesh/block/ramp",
+			"transform": {
+				"position": [
+					0,
+					0,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"visible": true
+		},
+		{
+			"id": "wall",
+			"mesh": "arena/mesh/block/wall",
+			"transform": {
+				"position": [
+					0,
+					0,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"visible": true
+		},
+		{
+			"id": "cover",
+			"mesh": "arena/mesh/block/cover",
+			"transform": {
+				"position": [
+					0,
+					0,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"visible": true
+		},
+		{
+			"id": "tunnel",
+			"mesh": "arena/mesh/block/tunnel",
+			"transform": {
+				"position": [
+					0,
+					0,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"visible": true
+		},
+		{
+			"id": "overlook",
+			"mesh": "arena/mesh/block/overlook",
+			"transform": {
+				"position": [
+					0,
+					0,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"visible": true
+		},
+		{
+			"id": "spawn",
+			"mesh": "arena/mesh/block/spawn",
+			"transform": {
+				"position": [
+					0,
+					0,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"visible": true
+		},
+		{
+			"id": "border",
+			"mesh": "arena/mesh/block/border",
+			"transform": {
+				"position": [
+					0,
+					0,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"visible": true
+		},
+		{
+			"id": "light-cool",
+			"mesh": "arena/mesh/prop/light_cool",
+			"transform": {
+				"position": [
+					0,
+					0,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"visible": true
+		},
+		{
+			"id": "light-alien",
+			"mesh": "arena/mesh/prop/light_alien",
+			"transform": {
+				"position": [
+					0,
+					0,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"visible": true
+		},
+		{
+			"id": "skyline",
+			"mesh": "arena/mesh/prop/skyline",
+			"transform": {
+				"position": [
+					0,
+					0,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"visible": true
+		},
+		{
+			"id": "collision",
+			"mesh": "arena/mesh/level/collision",
+			"transform": {
+				"position": [
+					0,
+					0,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"visible": false
+		}
+	],
+	"spawn": {
+		"position": [
+			-37,
+			4,
+			-2
+		],
+		"rotation": [
+			0,
+			0,
+			0
+		]
+	},
+	"entities": [
+		{
+			"id": "keen_spawn_01",
+			"type": "keen_spawn",
+			"transform": {
+				"position": [
+					-37,
+					4,
+					-2
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "keen_spawn_02",
+			"type": "keen_spawn",
+			"transform": {
+				"position": [
+					-36,
+					4,
+					-2
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "keen_spawn_03",
+			"type": "keen_spawn",
+			"transform": {
+				"position": [
+					-37,
+					4,
+					2
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "keen_spawn_04",
+			"type": "keen_spawn",
+			"transform": {
+				"position": [
+					-36,
+					4,
+					2
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "yorp_spawn_01",
+			"type": "yorp_spawn",
+			"transform": {
+				"position": [
+					36,
+					4,
+					-4
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "yorp_spawn_02",
+			"type": "yorp_spawn",
+			"transform": {
+				"position": [
+					36,
+					4,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "yorp_spawn_03",
+			"type": "yorp_spawn",
+			"transform": {
+				"position": [
+					36,
+					4,
+					4
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "yorp_spawn_04",
+			"type": "yorp_spawn",
+			"transform": {
+				"position": [
+					18,
+					0,
+					14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "yorp_spawn_05",
+			"type": "yorp_spawn",
+			"transform": {
+				"position": [
+					17,
+					0,
+					14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "yorp_spawn_06",
+			"type": "yorp_spawn",
+			"transform": {
+				"position": [
+					18,
+					0,
+					-14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "yorp_spawn_07",
+			"type": "yorp_spawn",
+			"transform": {
+				"position": [
+					17,
+					0,
+					-14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "yorp_spawn_08",
+			"type": "yorp_spawn",
+			"transform": {
+				"position": [
+					6,
+					0,
+					1
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "yorp_spawn_09",
+			"type": "yorp_spawn",
+			"transform": {
+				"position": [
+					6,
+					0,
+					-1
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "garg_spawn_01",
+			"type": "garg_spawn",
+			"transform": {
+				"position": [
+					18,
+					0,
+					14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "garg_spawn_02",
+			"type": "garg_spawn",
+			"transform": {
+				"position": [
+					18,
+					0,
+					-14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "garg_spawn_03",
+			"type": "garg_spawn",
+			"transform": {
+				"position": [
+					36,
+					4,
+					-2
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "garg_spawn_04",
+			"type": "garg_spawn",
+			"transform": {
+				"position": [
+					36,
+					4,
+					2
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "garg_spawn_05",
+			"type": "garg_spawn",
+			"transform": {
+				"position": [
+					35,
+					4,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "vorticon_spawn_01",
+			"type": "vorticon_spawn",
+			"transform": {
+				"position": [
+					24,
+					0,
+					-12
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "vorticon_spawn_02",
+			"type": "vorticon_spawn",
+			"transform": {
+				"position": [
+					24,
+					0,
+					12
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "vorticon_spawn_03",
+			"type": "vorticon_spawn",
+			"transform": {
+				"position": [
+					12,
+					0,
+					-8
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "vorticon_spawn_04",
+			"type": "vorticon_spawn",
+			"transform": {
+				"position": [
+					12,
+					0,
+					8
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "vorticon_spawn_05",
+			"type": "vorticon_spawn",
+			"transform": {
+				"position": [
+					28,
+					4,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		}
+	],
+	"lights": [
+		{
+			"id": "light_high_keen_l",
+			"type": "point",
+			"transform": {
+				"position": [
+					-31,
+					7,
+					-4
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				1,
+				0.72,
+				0.4
+			],
+			"intensity": 2,
+			"range": 17
+		},
+		{
+			"id": "light_high_keen_r",
+			"type": "point",
+			"transform": {
+				"position": [
+					-31,
+					7,
+					4
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				1,
+				0.72,
+				0.4
+			],
+			"intensity": 2,
+			"range": 17
+		},
+		{
+			"id": "light_high_alien_l",
+			"type": "point",
+			"transform": {
+				"position": [
+					31,
+					7,
+					-4
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				1,
+				0.56,
+				0.3
+			],
+			"intensity": 2,
+			"range": 17
+		},
+		{
+			"id": "light_high_alien_r",
+			"type": "point",
+			"transform": {
+				"position": [
+					31,
+					7,
+					4
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				1,
+				0.56,
+				0.3
+			],
+			"intensity": 2,
+			"range": 17
+		},
+		{
+			"id": "light_ramp_keen_-8",
+			"type": "point",
+			"transform": {
+				"position": [
+					-18,
+					3,
+					-8
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.35,
+				0.78,
+				1
+			],
+			"intensity": 1.6,
+			"range": 13
+		},
+		{
+			"id": "light_ramp_alien_-8",
+			"type": "point",
+			"transform": {
+				"position": [
+					18,
+					3,
+					-8
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.78,
+				0.4,
+				1
+			],
+			"intensity": 1.6,
+			"range": 13
+		},
+		{
+			"id": "light_ramp_keen_+8",
+			"type": "point",
+			"transform": {
+				"position": [
+					-18,
+					3,
+					8
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.35,
+				0.78,
+				1
+			],
+			"intensity": 1.6,
+			"range": 13
+		},
+		{
+			"id": "light_ramp_alien_+8",
+			"type": "point",
+			"transform": {
+				"position": [
+					18,
+					3,
+					8
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.78,
+				0.4,
+				1
+			],
+			"intensity": 1.6,
+			"range": 13
+		},
+		{
+			"id": "light_overlook_keen",
+			"type": "point",
+			"transform": {
+				"position": [
+					-21,
+					3,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.35,
+				0.78,
+				1
+			],
+			"intensity": 1.5,
+			"range": 11
+		},
+		{
+			"id": "light_overlook_alien",
+			"type": "point",
+			"transform": {
+				"position": [
+					21,
+					3,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.78,
+				0.4,
+				1
+			],
+			"intensity": 1.5,
+			"range": 11
+		},
+		{
+			"id": "light_center_0",
+			"type": "point",
+			"transform": {
+				"position": [
+					-5,
+					3,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.62,
+				0.35,
+				1
+			],
+			"intensity": 1.4,
+			"range": 10
+		},
+		{
+			"id": "light_center_1",
+			"type": "point",
+			"transform": {
+				"position": [
+					0,
+					3,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.62,
+				0.35,
+				1
+			],
+			"intensity": 1.4,
+			"range": 10
+		},
+		{
+			"id": "light_center_2",
+			"type": "point",
+			"transform": {
+				"position": [
+					5,
+					3,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.62,
+				0.35,
+				1
+			],
+			"intensity": 1.4,
+			"range": 10
+		},
+		{
+			"id": "light_side_-14_0",
+			"type": "point",
+			"transform": {
+				"position": [
+					-12,
+					3,
+					-14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.35,
+				0.78,
+				1
+			],
+			"intensity": 1.3,
+			"range": 10
+		},
+		{
+			"id": "light_side_-14_1",
+			"type": "point",
+			"transform": {
+				"position": [
+					-4,
+					3,
+					-14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.35,
+				0.78,
+				1
+			],
+			"intensity": 1.3,
+			"range": 10
+		},
+		{
+			"id": "light_side_-14_2",
+			"type": "point",
+			"transform": {
+				"position": [
+					4,
+					3,
+					-14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.78,
+				0.4,
+				1
+			],
+			"intensity": 1.3,
+			"range": 10
+		},
+		{
+			"id": "light_side_-14_3",
+			"type": "point",
+			"transform": {
+				"position": [
+					12,
+					3,
+					-14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.78,
+				0.4,
+				1
+			],
+			"intensity": 1.3,
+			"range": 10
+		},
+		{
+			"id": "light_side_+14_0",
+			"type": "point",
+			"transform": {
+				"position": [
+					-12,
+					3,
+					14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.35,
+				0.78,
+				1
+			],
+			"intensity": 1.3,
+			"range": 10
+		},
+		{
+			"id": "light_side_+14_1",
+			"type": "point",
+			"transform": {
+				"position": [
+					-4,
+					3,
+					14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.35,
+				0.78,
+				1
+			],
+			"intensity": 1.3,
+			"range": 10
+		},
+		{
+			"id": "light_side_+14_2",
+			"type": "point",
+			"transform": {
+				"position": [
+					4,
+					3,
+					14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.78,
+				0.4,
+				1
+			],
+			"intensity": 1.3,
+			"range": 10
+		},
+		{
+			"id": "light_side_+14_3",
+			"type": "point",
+			"transform": {
+				"position": [
+					12,
+					3,
+					14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.78,
+				0.4,
+				1
+			],
+			"intensity": 1.3,
+			"range": 10
+		},
+		{
+			"id": "light_maze_0_0",
+			"type": "point",
+			"transform": {
+				"position": [
+					-7,
+					2,
+					-7
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.35,
+				0.78,
+				1
+			],
+			"intensity": 1,
+			"range": 8
+		},
+		{
+			"id": "light_maze_0_1",
+			"type": "point",
+			"transform": {
+				"position": [
+					-7,
+					2,
+					7
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.35,
+				0.78,
+				1
+			],
+			"intensity": 1,
+			"range": 8
+		},
+		{
+			"id": "light_maze_1_0",
+			"type": "point",
+			"transform": {
+				"position": [
+					7,
+					2,
+					-7
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.78,
+				0.4,
+				1
+			],
+			"intensity": 1,
+			"range": 8
+		},
+		{
+			"id": "light_maze_1_1",
+			"type": "point",
+			"transform": {
+				"position": [
+					7,
+					2,
+					7
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"color": [
+				0.78,
+				0.4,
+				1
+			],
+			"intensity": 1,
+			"range": 8
+		}
+	],
+	"triggers": []
 }

@@ -7,51 +7,62 @@ import "gokeen/engine/render"
 // AssetResources adapts the game asset store to the engine-neutral render
 // resource interface.
 type AssetResources struct {
-	Store *assets.Store
+	Store  *assets.Store
+	Meshes map[render.MeshID]render.Mesh
 }
 
 // Mesh converts and returns one mesh resource.
 func (r AssetResources) Mesh(id render.MeshID) (render.Mesh, error) {
 
-	mesh, err := r.Store.Mesh(assets.MeshID(id))
-	if err == nil {
-
-		out := render.Mesh{
-			ID:       render.MeshID(mesh.ID),
-			Name:     mesh.Name,
-			Bounds:   mesh.Bounds,
-			Skeleton: mesh.Skeleton,
-		}
-		out.Vertices = make([]render.Vertex, len(mesh.Vertices))
-		for i, vertex := range mesh.Vertices {
-
-			out.Vertices[i] = render.Vertex{
-				Position:    vertex.Position,
-				Normal:      vertex.Normal,
-				UV0:         vertex.UV0,
-				UV1:         vertex.UV1,
-				Color:       vertex.Color,
-				BoneIndices: vertex.BoneIndices,
-				BoneWeights: vertex.BoneWeights,
-			}
-		}
-
-		out.Indices = append([]uint32(nil), mesh.Indices...)
-		out.Submeshes = make([]render.Submesh, len(mesh.Submeshes))
-		for i, submesh := range mesh.Submeshes {
-
-			out.Submeshes[i] = render.Submesh{
-				Material:   render.MaterialID(submesh.Material),
-				IndexStart: submesh.IndexStart,
-				IndexCount: submesh.IndexCount,
-			}
-		}
-
-		return out, nil
-
+	if mesh, ok := r.Meshes[id]; ok == true {
+		return mesh, nil
 	} else {
-		return render.Mesh{}, err
+
+		mesh, err := r.Store.Mesh(assets.MeshID(id))
+		if err == nil {
+			return r.convertMesh(mesh), nil
+		} else {
+			return render.Mesh{}, err
+		}
+
 	}
+
+}
+
+func (r AssetResources) convertMesh(mesh assets.Mesh) render.Mesh {
+
+	out := render.Mesh{
+		ID:       render.MeshID(mesh.ID),
+		Name:     mesh.Name,
+		Bounds:   mesh.Bounds,
+		Skeleton: mesh.Skeleton,
+	}
+	out.Vertices = make([]render.Vertex, len(mesh.Vertices))
+	for i, vertex := range mesh.Vertices {
+
+		out.Vertices[i] = render.Vertex{
+			Position:    vertex.Position,
+			Normal:      vertex.Normal,
+			UV0:         vertex.UV0,
+			UV1:         vertex.UV1,
+			Color:       vertex.Color,
+			BoneIndices: vertex.BoneIndices,
+			BoneWeights: vertex.BoneWeights,
+		}
+	}
+
+	out.Indices = append([]uint32(nil), mesh.Indices...)
+	out.Submeshes = make([]render.Submesh, len(mesh.Submeshes))
+	for i, submesh := range mesh.Submeshes {
+
+		out.Submeshes[i] = render.Submesh{
+			Material:   render.MaterialID(submesh.Material),
+			IndexStart: submesh.IndexStart,
+			IndexCount: submesh.IndexCount,
+		}
+	}
+
+	return out
 
 }
 

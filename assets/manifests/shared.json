@@ -1,141 +1,141 @@
 {
-  "format_version": 2,
-  "style": "shared",
-  "assets": [
-    {
-      "id": "shared/mesh/character/keen",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "character",
-      "group": "keen",
-      "path": "characters/keen/keen.blend",
-      "mesh_id": "shared/mesh/character/keen"
-    },
-    {
-      "id": "shared/mesh/character/keen_dead",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "character",
-      "group": "keen",
-      "path": "characters/keen/keen_dead.blend",
-      "mesh_id": "shared/mesh/character/keen_dead"
-    },
-    {
-      "id": "shared/mesh/character/keen_pogo",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "character",
-      "group": "keen",
-      "path": "characters/keen/keen_pogo.blend",
-      "mesh_id": "shared/mesh/character/keen_pogo"
-    },
-    {
-      "id": "shared/mesh/character/keen_skinned",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "character",
-      "group": "keen",
-      "path": "characters/keen/keen_skinned.blend",
-      "mesh_id": "shared/mesh/character/keen_skinned"
-    },
-    {
-      "id": "shared/mesh/debug/cube",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "debug",
-      "group": "cube",
-      "path": "debug/cube/cube.blend",
-      "mesh_id": "shared/mesh/debug/cube"
-    },
-    {
-      "id": "shared/mesh/effect/laser_bolt",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "effect",
-      "group": "laser_bolt",
-      "path": "effect/laser_bolt/laser_bolt.blend",
-      "mesh_id": "shared/mesh/effect/laser_bolt"
-    },
-    {
-      "id": "shared/mesh/enemy/garg",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "enemy",
-      "group": "garg",
-      "path": "enemies/garg/garg.blend",
-      "mesh_id": "shared/mesh/enemy/garg"
-    },
-    {
-      "id": "shared/mesh/enemy/vorticon",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "enemy",
-      "group": "vorticon",
-      "path": "enemies/vorticon/vorticon.blend",
-      "mesh_id": "shared/mesh/enemy/vorticon"
-    },
-    {
-      "id": "shared/mesh/enemy/yorp",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "enemy",
-      "group": "yorp",
-      "path": "enemies/yorp/yorp.blend",
-      "mesh_id": "shared/mesh/enemy/yorp"
-    },
-    {
-      "id": "shared/mesh/item/gun",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "item",
-      "group": "gun",
-      "path": "items/gun/gun.blend",
-      "mesh_id": "shared/mesh/item/gun"
-    },
-    {
-      "id": "shared/mesh/item/key",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "item",
-      "group": "key",
-      "path": "items/key/key.blend",
-      "mesh_id": "shared/mesh/item/key"
-    },
-    {
-      "id": "shared/mesh/item/pizza",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "item",
-      "group": "pizza",
-      "path": "items/pizza/pizza.blend",
-      "mesh_id": "shared/mesh/item/pizza"
-    },
-    {
-      "id": "shared/mesh/item/pogo",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "item",
-      "group": "pogo",
-      "path": "items/pogo/pogo.blend",
-      "mesh_id": "shared/mesh/item/pogo"
-    },
-    {
-      "id": "shared/mesh/item/soda",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "item",
-      "group": "soda",
-      "path": "items/soda/soda.blend",
-      "mesh_id": "shared/mesh/item/soda"
-    },
-    {
-      "id": "shared/mesh/prop/exit_sign",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "prop",
-      "group": "exit_sign",
-      "path": "props/exit_sign/exit_sign.blend",
-      "mesh_id": "shared/mesh/prop/exit_sign"
-    }
-  ]
+	"format_version": 2,
+	"style": "shared",
+	"assets": [
+		{
+			"id": "shared/mesh/character/keen",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "character",
+			"group": "keen",
+			"path": "characters/keen/keen.blend",
+			"mesh_id": "shared/mesh/character/keen"
+		},
+		{
+			"id": "shared/mesh/character/keen_dead",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "character",
+			"group": "keen",
+			"path": "characters/keen/keen_dead.blend",
+			"mesh_id": "shared/mesh/character/keen_dead"
+		},
+		{
+			"id": "shared/mesh/character/keen_pogo",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "character",
+			"group": "keen",
+			"path": "characters/keen/keen_pogo.blend",
+			"mesh_id": "shared/mesh/character/keen_pogo"
+		},
+		{
+			"id": "shared/mesh/character/keen_skinned",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "character",
+			"group": "keen",
+			"path": "characters/keen/keen_skinned.blend",
+			"mesh_id": "shared/mesh/character/keen_skinned"
+		},
+		{
+			"id": "shared/mesh/debug/cube",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "debug",
+			"group": "cube",
+			"path": "debug/cube/cube.blend",
+			"mesh_id": "shared/mesh/debug/cube"
+		},
+		{
+			"id": "shared/mesh/effect/laser_bolt",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "effect",
+			"group": "laser_bolt",
+			"path": "effect/laser_bolt/laser_bolt.blend",
+			"mesh_id": "shared/mesh/effect/laser_bolt"
+		},
+		{
+			"id": "shared/mesh/enemy/garg",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "enemy",
+			"group": "garg",
+			"path": "enemies/garg/garg.blend",
+			"mesh_id": "shared/mesh/enemy/garg"
+		},
+		{
+			"id": "shared/mesh/enemy/vorticon",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "enemy",
+			"group": "vorticon",
+			"path": "enemies/vorticon/vorticon.blend",
+			"mesh_id": "shared/mesh/enemy/vorticon"
+		},
+		{
+			"id": "shared/mesh/enemy/yorp",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "enemy",
+			"group": "yorp",
+			"path": "enemies/yorp/yorp.blend",
+			"mesh_id": "shared/mesh/enemy/yorp"
+		},
+		{
+			"id": "shared/mesh/item/gun",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "gun",
+			"path": "items/gun/gun.blend",
+			"mesh_id": "shared/mesh/item/gun"
+		},
+		{
+			"id": "shared/mesh/item/key",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "key",
+			"path": "items/key/key.blend",
+			"mesh_id": "shared/mesh/item/key"
+		},
+		{
+			"id": "shared/mesh/item/pizza",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "pizza",
+			"path": "items/pizza/pizza.blend",
+			"mesh_id": "shared/mesh/item/pizza"
+		},
+		{
+			"id": "shared/mesh/item/pogo",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "pogo",
+			"path": "items/pogo/pogo.blend",
+			"mesh_id": "shared/mesh/item/pogo"
+		},
+		{
+			"id": "shared/mesh/item/soda",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "soda",
+			"path": "items/soda/soda.blend",
+			"mesh_id": "shared/mesh/item/soda"
+		},
+		{
+			"id": "shared/mesh/prop/exit_sign",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "exit_sign",
+			"path": "props/exit_sign/exit_sign.blend",
+			"mesh_id": "shared/mesh/prop/exit_sign"
+		}
+	]
 }
