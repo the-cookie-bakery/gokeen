@@ -1,0 +1,120 @@
+package session
+
+import maths "gokeen/engine/mathematics"
+
+func (a *Actor) momentumClamp() {
+
+	limit := a.Profile().MaxMomentum
+	if limit <= 0 {
+		return
+	}
+	if a.Momentum.LengthSquared() > limit*limit {
+		a.Momentum = a.Momentum.Normalize().Scale(limit)
+	}
+
+}
+
+// Actor is one simulated character. Position is the feet position.
+type Actor struct {
+	ID       ActorID
+	Kind     ActorKind
+	Team     Team
+	Owner    int // human slot, or -1 for a bot
+	Name     string
+	Position maths.Vec3
+	Velocity maths.Vec3
+	// Momentum is inherited world velocity (moving platforms, launches). It
+	// decays through air drag and ground friction instead of being erased by
+	// normal movement control.
+	Momentum maths.Vec3
+	// SupportVelocity is the velocity of the moving platform supporting the
+	// actor this tick. Jumping or walking off converts it into Momentum.
+	SupportVelocity maths.Vec3
+	Yaw             float32
+	Pitch           float32
+	Grounded        bool
+	Alive           bool
+	Health          int
+	MaxHealth       int
+
+	// Human weapon state.
+	Weapon       WeaponSpec
+	Ammo         int
+	Magazine     int
+	Reloading    bool
+	ReloadTimer  float32
+	FireCooldown float32
+
+	// Keen pickup / key state.
+	PogoEnabled bool
+	HasGun      bool
+	Keys        uint8
+	PickupScore int
+
+	// Shared transient combat state.
+	AttackCooldown  float32
+	SpawnProtection float32
+	HitFlash        float32
+	RespawnTimer    float32
+	LastAttacker    ActorID
+	VoiceCooldown   float32
+	// Focus is the actor this bot is currently targeting/attacking. Zero means
+	// no focus. Replicated so clients can aim alien gaze consistently.
+	Focus ActorID
+
+	// Garg charge state.
+	Charge      ChargeState
+	ChargeTimer float32
+	ChargeDir   maths.Vec3
+	ChargeHit   bool
+
+	// Bot navigation state.
+	path         []int
+	pathNode     int
+	pathTarget   maths.Vec3
+	repathTimer  float32
+	stuckTimer   float32
+	lastProgress maths.Vec3
+	lastTarget   ActorID
+}
+
+func (a *Actor) Profile() Profile {
+
+	p, _ := ProfileFor(a.Kind)
+	return p
+
+}
+
+// Eye returns the world-space eye position used for the first-person camera,
+// hitscan origin, and line-of-sight checks.
+func (a *Actor) Eye() maths.Vec3 {
+
+	p := a.Profile()
+	return a.Position.Add(maths.V3(0, p.EyeHeight, 0))
+
+}
+
+// Center returns a point roughly in the middle of the actor's body.
+func (a *Actor) Center() maths.Vec3 {
+
+	p := a.Profile()
+	return a.Position.Add(maths.V3(0, p.Height*0.5, 0))
+
+}
+
+// FocusPoint returns the point an alien should look at when focusing on this
+// actor. For human Keen targets that is the eye/camera position so the alien
+// visibly looks the player in the eye.
+func (a *Actor) FocusPoint() maths.Vec3 {
+
+	if a.Kind != KindKeen {
+		return a.Center()
+	} else {
+		return a.Eye()
+	}
+
+}
+
+func (a *Actor) Direction() maths.Vec3 {
+	return AimDirection(a.Yaw, 0)
+}

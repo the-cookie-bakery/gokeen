@@ -1,7 +1,7 @@
 package modes
 
-import "fmt"
 import "gokeen/levels"
+import "fmt"
 
 // Registry stores mode descriptors by ID.
 type Registry struct {

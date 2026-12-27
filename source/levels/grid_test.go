@@ -1,30 +1,34 @@
 package levels
 
-import (
-	"encoding/json"
-	"testing"
-
-	"gokeen/assets"
-)
+import "gokeen/assets"
+import "encoding/json"
+import "testing"
 
 func tileTestPack() *assets.Pack {
+
 	p := assets.NewPack()
 	for _, kind := range TileKinds() {
+
 		mat := assets.MaterialID("test/material/tile/" + kind)
 		p.Materials[mat] = assets.Material{ID: mat, Name: kind, BaseColor: [4]float32{1, 1, 1, 1}, Shininess: 16}
+
 	}
 	lights := map[string]assets.StyleLight{}
 	for _, lt := range []string{LightWarm, LightCool, LightAlien} {
+
 		mat := assets.MaterialID("test/material/light/" + lt)
 		p.Materials[mat] = assets.Material{ID: mat, Name: lt, BaseColor: [4]float32{1, 1, 1, 1}, Shininess: 16}
 		lights[lt] = assets.StyleLight{VisibleMaterial: mat}
+
 	}
 	tiles := map[string]assets.MaterialID{}
 	for _, kind := range TileKinds() {
+
 		if kind == TileLight {
 			continue
 		}
 		tiles[kind] = assets.MaterialID("test/material/tile/" + kind)
+
 	}
 	p.Styles["test"] = assets.Style{
 		FormatVersion: assets.StyleFormatVersion,
@@ -35,31 +39,35 @@ func tileTestPack() *assets.Pack {
 		Lights:        lights,
 	}
 	return p
+
 }
 
 func TestGridHelpers(t *testing.T) {
+
 	if GridSize != 1.0 {
 		t.Fatalf("grid size changed to %v; all levels assume one global dimension", GridSize)
 	}
-	if !GridWorld(-4) || !GridWorld(0) || !GridWorld(12) || GridWorld(0.5) {
+	if GridWorld(-4) == false || GridWorld(0) == false || GridWorld(12) == false || GridWorld(0.5) {
 		t.Fatal("grid membership is inconsistent")
 	}
 	got := GridCellMin(Vec3{1.9, -0.1, -2.0}.Vector())
 	if got.X != 1 || got.Y != -1 || got.Z != -2 {
 		t.Fatalf("GridCellMin = %v", got)
 	}
-	if !GridRotationY(0) || !GridRotationY(90) || !GridRotationY(-270) || GridRotationY(45) {
+	if GridRotationY(0) == false || GridRotationY(90) == false || GridRotationY(-270) == false || GridRotationY(45) {
 		t.Fatal("grid rotation check is inconsistent")
 	}
+
 }
 
 func TestTilesValidateAndBuildMeshes(t *testing.T) {
+
 	level := &Level{
 		FormatVersion: FormatVersion,
 		ID:            "tiles",
 		Name:          "Tiles",
 		Style:         "test",
-		Environment:   Environment{Ambient: RGB{}},
+		Environment:   Environment{Ambient: RGBColor{}},
 		Rules:         &Rules{PogoAllowed: false, Runtime: RuntimeSession},
 		Spawn:         Spawn{Position: Vec3{0, 1, 0}},
 		Entities:      []EntitySpec{},
@@ -76,11 +84,11 @@ func TestTilesValidateAndBuildMeshes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !hasTiles || len(visual.Vertices) == 0 || len(collision.Indices) == 0 || len(visual.Submeshes) < 3 {
+	if hasTiles == false || len(visual.Vertices) == 0 || len(collision.Indices) == 0 || len(visual.Submeshes) < 3 {
 		t.Fatalf("tile mesh incomplete: has=%v v=%d i=%d subs=%d", hasTiles, len(visual.Vertices), len(collision.Indices), len(visual.Submeshes))
 	}
 	for i, v := range visual.Vertices {
-		if !GridVecWorld(v.Position) {
+		if GridVecWorld(v.Position) == false {
 			t.Fatalf("tile vertex %d off grid: %v", i, v.Position)
 		}
 	}
@@ -102,17 +110,20 @@ func TestTilesValidateAndBuildMeshes(t *testing.T) {
 	if err := bad.Validate(fakeResolver{}, BuiltinRegistry()); err == nil {
 		t.Fatal("light tile without light config accepted")
 	}
+
 }
 
 func TestLightTileTransparentVsVisibleAndExtraction(t *testing.T) {
+
 	makeLevel := func(visible bool) *Level {
+
 		light := DefaultTileLight(LightWarm, visible)
 		return &Level{
 			FormatVersion: FormatVersion,
 			ID:            "lights",
 			Name:          "Lights",
 			Style:         "test",
-			Environment:   Environment{Ambient: RGB{}},
+			Environment:   Environment{Ambient: RGBColor{}},
 			Rules:         &Rules{PogoAllowed: false, Runtime: RuntimeSession},
 			Spawn:         Spawn{Position: Vec3{0, 0, 0}},
 			Entities:      []EntitySpec{},
@@ -121,6 +132,7 @@ func TestLightTileTransparentVsVisibleAndExtraction(t *testing.T) {
 				{ID: "light_1", Kind: TileLight, Position: Vec3{0, 0, 0}, Rotation: Euler{}, Light: &light},
 			},
 		}
+
 	}
 
 	hidden := makeLevel(false)
@@ -131,7 +143,7 @@ func TestLightTileTransparentVsVisibleAndExtraction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !has || len(vis.Submeshes) != 1 || len(col.Indices) != 36 {
+	if has == false || len(vis.Submeshes) != 1 || len(col.Indices) != 36 {
 		t.Fatalf("hidden light changed meshes: has=%v subs=%d collision=%d", has, len(vis.Submeshes), len(col.Indices))
 	}
 	if len(vis.Submeshes) != 1 || vis.Submeshes[0].Material != "test/material/tile/floor" {
@@ -146,7 +158,7 @@ func TestLightTileTransparentVsVisibleAndExtraction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !has || len(vis.Submeshes) != 2 || len(col.Indices) != 36 {
+	if has == false || len(vis.Submeshes) != 2 || len(col.Indices) != 36 {
 		t.Fatalf("visible light mesh mismatch: has=%v subs=%d collision=%d", has, len(vis.Submeshes), len(col.Indices))
 	}
 	sawLamp := false
@@ -155,7 +167,7 @@ func TestLightTileTransparentVsVisibleAndExtraction(t *testing.T) {
 			sawLamp = true
 		}
 	}
-	if !sawLamp {
+	if sawLamp == false {
 		t.Fatalf("visible warm light missing lamp submesh: %+v", vis.Submeshes)
 	}
 
@@ -166,15 +178,17 @@ func TestLightTileTransparentVsVisibleAndExtraction(t *testing.T) {
 	if sources[0].Position.X != 0.5 || sources[0].Position.Y != 0.5 || sources[0].Position.Z != 0.5 {
 		t.Fatalf("light cell-center position = %v", sources[0].Position)
 	}
+
 }
 
 func TestOffGridEntityAndSpawnRejected(t *testing.T) {
+
 	base := Level{
 		FormatVersion: FormatVersion,
 		ID:            "gridcheck",
 		Name:          "Grid Check",
 		Style:         "test",
-		Environment:   Environment{Ambient: RGB{}},
+		Environment:   Environment{Ambient: RGBColor{}},
 		Rules:         &Rules{PogoAllowed: false, Runtime: RuntimeSession},
 		Spawn:         Spawn{Position: Vec3{0, 1, 0}},
 		Entities: []EntitySpec{{
@@ -197,4 +211,5 @@ func TestOffGridEntityAndSpawnRejected(t *testing.T) {
 	if err := offEntity.Validate(fakeResolver{}, BuiltinRegistry()); err == nil {
 		t.Fatal("off-grid entity accepted")
 	}
+
 }

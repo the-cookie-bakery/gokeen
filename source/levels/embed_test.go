@@ -1,12 +1,10 @@
 package levels
 
-import (
-	"testing"
-
-	"gokeen/assets"
-)
+import "gokeen/assets"
+import "testing"
 
 func TestEmbeddedLevelsLoad(t *testing.T) {
+
 	pack, err := assets.LoadEmbedded()
 	if err != nil {
 		t.Fatal(err)
@@ -16,6 +14,7 @@ func TestEmbeddedLevelsLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []LevelID{"arena"} {
+
 		lvl, err := LoadEmbedded(id, StoreResolver{Store: store}, BuiltinRegistry())
 		if err != nil {
 			t.Fatalf("%s: %v", id, err)
@@ -33,5 +32,7 @@ func TestEmbeddedLevelsLoad(t *testing.T) {
 		if lvl.PogoAllowed() != wantPogo {
 			t.Fatalf("%s: pogo_allowed=%v, want %v", id, lvl.PogoAllowed(), wantPogo)
 		}
+
 	}
+
 }

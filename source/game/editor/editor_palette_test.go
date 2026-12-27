@@ -1,32 +1,34 @@
 package editor
 
-import (
-	"math"
-	"sort"
-	"strings"
-	"testing"
-
-	"gokeen/assets"
-	maths "gokeen/engine/mathematics"
-	"gokeen/levels"
-)
+import "gokeen/assets"
+import maths "gokeen/engine/mathematics"
+import "gokeen/levels"
+import "math"
+import "sort"
+import "strings"
+import "testing"
 
 func PaletteTestPack() *assets.Pack {
+
 	p := assets.NewPack()
 	tiles := map[string]assets.MaterialID{}
 	for _, kind := range levels.TileKinds() {
+
 		if kind == levels.TileLight {
 			continue
 		}
 		mat := assets.MaterialID("test/material/tile/" + kind)
 		p.Materials[mat] = assets.Material{ID: mat, Name: kind, BaseColor: [4]float32{1, 1, 1, 1}, Shininess: 16}
 		tiles[kind] = mat
+
 	}
 	lights := map[string]assets.StyleLight{}
 	for _, lt := range []string{levels.LightWarm, levels.LightCool, levels.LightAlien} {
+
 		mat := assets.MaterialID("test/material/light/" + lt)
 		p.Materials[mat] = assets.Material{ID: mat, Name: lt, BaseColor: [4]float32{1, 1, 1, 1}, Shininess: 16}
 		lights[lt] = assets.StyleLight{VisibleMaterial: mat}
+
 	}
 	p.Styles["test"] = assets.Style{
 		FormatVersion: assets.StyleFormatVersion,
@@ -43,9 +45,11 @@ func PaletteTestPack() *assets.Pack {
 		ID:            "shared", Name: "Shared", Series: "test",
 	}
 	return p
+
 }
 
 func TestEditorPaletteSortedBySizeShapeColor(t *testing.T) {
+
 	palette := editorPalette(PaletteTestPack(), "test")
 	if len(palette) != 26 {
 		t.Fatalf("palette entries = %d, want 26 (11 entities + 9 building tiles + 6 light variants)", len(palette))
@@ -54,16 +58,19 @@ func TestEditorPaletteSortedBySizeShapeColor(t *testing.T) {
 	types := make(map[string]bool)
 	lightCount := 0
 	for _, entry := range palette {
-		if keys[entry.Key] {
+
+		if keys[entry.Key] == true {
 			t.Fatalf("duplicate palette key %q", entry.Key)
 		}
 		keys[entry.Key] = true
 		types[entry.Type] = true
 		if entry.Type == levels.TileLight {
+
 			lightCount++
-			if !levels.ValidLightType(entry.LightType) {
+			if levels.ValidLightType(entry.LightType) == false {
 				t.Fatalf("light entry %q has invalid light type %q", entry.Key, entry.LightType)
 			}
+
 		}
 		if entry.Info.Display == "" || entry.Info.Shape == "" || entry.Info.SizeLabel == "" {
 			t.Fatalf("incomplete metadata for %q: %+v", entry.Type, entry.Info)
@@ -71,12 +78,13 @@ func TestEditorPaletteSortedBySizeShapeColor(t *testing.T) {
 		if entry.Info.Color.A <= 0 {
 			t.Fatalf("missing color for %q", entry.Type)
 		}
+
 	}
 	if lightCount != 6 {
 		t.Fatalf("palette light variants = %d, want 6", lightCount)
 	}
 	for _, kind := range levels.TileKinds() {
-		if !types[kind] {
+		if types[kind] == false {
 			t.Fatalf("palette is missing tile kind %q", kind)
 		}
 	}
@@ -84,11 +92,12 @@ func TestEditorPaletteSortedBySizeShapeColor(t *testing.T) {
 		"light_warm_hidden", "light_warm_visible", "light_cool_hidden",
 		"light_cool_visible", "light_alien_hidden", "light_alien_visible",
 	} {
-		if !keys[key] {
+		if keys[key] == false {
 			t.Fatalf("palette is missing light variant %q", key)
 		}
 	}
-	if !sort.SliceIsSorted(palette, func(i, j int) bool {
+	if sort.SliceIsSorted(palette, func(i, j int) bool {
+
 		a, b := palette[i].Info, palette[j].Info
 		if a.SortVolume != b.SortVolume {
 			return a.SortVolume < b.SortVolume
@@ -106,25 +115,29 @@ func TestEditorPaletteSortedBySizeShapeColor(t *testing.T) {
 			return a.Color.B < b.Color.B
 		}
 		return a.Display < b.Display
-	}) {
+
+	}) == false {
 		t.Fatalf("palette is not sorted by size/shape/color: %+v", palette)
 	}
+
 }
 
 func TestCyclePaletteWrapsAndUpdatesStatus(t *testing.T) {
+
 	palette := editorPalette(PaletteTestPack(), "test")
 	ed := &editorState{palette: 0}
 	ed.cyclePalette(-1, palette)
 	if ed.palette != len(palette)-1 {
 		t.Fatalf("negative cycle palette=%d, want %d", ed.palette, len(palette)-1)
 	}
-	if !strings.Contains(ed.status, palette[ed.palette].Info.Display) {
+	if strings.Contains(ed.status, palette[ed.palette].Info.Display) == false {
 		t.Fatalf("status %q does not mention selected palette entry", ed.status)
 	}
 	ed.cyclePalette(1, palette)
 	if ed.palette != 0 {
 		t.Fatalf("wrap palette=%d, want 0", ed.palette)
 	}
+
 }
 
 func TestSnapVecAndPreviewSizes(t *testing.T) {
@@ -140,19 +153,23 @@ func TestSnapVecAndPreviewSizes(t *testing.T) {
 		t.Fatalf("snapVec(0.5) = %v, want %v", got, want)
 	}
 	for _, entry := range editorPalette(PaletteTestPack(), "test") {
+
 		size := entry.Info.Footprint
 		if size.X <= 0 || size.Y <= 0 || size.Z <= 0 {
 			t.Fatalf("%s preview size invalid: %v", entry.Key, size)
 		}
+
 	}
+
 }
 
 func TestEditorPlaceTileUsesFixedGridCell(t *testing.T) {
+
 	lvl := &levels.Level{
 		FormatVersion: levels.FormatVersion,
 		ID:            "t",
 		Name:          "T",
-		Environment:   levels.Environment{Ambient: levels.RGB{}},
+		Environment:   levels.Environment{Ambient: levels.RGBColor{}},
 		Rules:         &levels.Rules{PogoAllowed: false, Runtime: levels.RuntimeSession},
 		Spawn:         levels.Spawn{Position: levels.Vec3{0, 0, 0}},
 		Entities:      []levels.EntitySpec{},
@@ -196,14 +213,16 @@ func TestEditorPlaceTileUsesFixedGridCell(t *testing.T) {
 	if ramp.Kind != levels.TileRamp || math.Abs(float64(ramp.Rotation[1]-90)) > 1e-3 {
 		t.Fatalf("ramp tile = %+v, want kind ramp and yaw 90", ramp)
 	}
+
 }
 
 func TestEditorLightTileStacksWithSolidTile(t *testing.T) {
+
 	lvl := &levels.Level{
 		FormatVersion: levels.FormatVersion,
 		ID:            "lights",
 		Name:          "Lights",
-		Environment:   levels.Environment{Ambient: levels.RGB{}},
+		Environment:   levels.Environment{Ambient: levels.RGBColor{}},
 		Rules:         &levels.Rules{PogoAllowed: false, Runtime: levels.RuntimeSession},
 		Spawn:         levels.Spawn{Position: levels.Vec3{0, 0, 0}},
 		Entities:      []levels.EntitySpec{},
@@ -245,7 +264,7 @@ func TestEditorLightTileStacksWithSolidTile(t *testing.T) {
 		t.Fatalf("replacing light changed tile count: %d", len(ed.level.Tiles))
 	}
 	replaced := ed.level.Tiles[1]
-	if replaced.Light == nil || replaced.Light.Type != levels.LightCool || !replaced.Light.Visible {
+	if replaced.Light == nil || replaced.Light.Type != levels.LightCool || replaced.Light.Visible == false {
 		t.Fatalf("replaced light = %+v", replaced.Light)
 	}
 	// Replacing the solid block must preserve the attached light.
@@ -256,17 +275,20 @@ func TestEditorLightTileStacksWithSolidTile(t *testing.T) {
 	if ed.level.Tiles[0].Kind != levels.TileFloor || ed.level.Tiles[1].Kind != levels.TileLight {
 		t.Fatalf("tiles after solid replace: %+v", ed.level.Tiles)
 	}
+
 }
 
 func TestEditorPaletteFiltersByStyle(t *testing.T) {
+
 	pack := PaletteTestPack()
 	palette := editorPalette(pack, "minimal")
 	for _, entry := range palette {
-		if entry.IsTile {
+		if entry.IsTile == true {
 			t.Fatalf("minimal style palette should not contain tiles: %+v", entry)
 		}
 	}
 	if len(palette) == 0 {
 		t.Fatal("minimal style should still expose shared entity types")
 	}
+
 }

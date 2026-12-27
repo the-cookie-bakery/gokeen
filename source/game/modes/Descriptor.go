@@ -1,7 +1,7 @@
 package modes
 
-import "fmt"
 import "gokeen/levels"
+import "fmt"
 
 // Descriptor describes one level mode's runtime rules and editor metadata.
 type Descriptor struct {

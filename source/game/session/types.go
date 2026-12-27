@@ -4,36 +4,11 @@
 // deterministic bot decisions. It has no SDL, Vulkan, or network dependencies.
 package session
 
-import (
-	"math"
-
-	"gokeen/engine/mathematics"
-)
-
-type Team uint8
-
 const (
 	TeamNone Team = iota
 	TeamKeen
 	TeamAlien
 )
-
-func (t Team) String() string {
-	switch t {
-	case TeamKeen:
-		return "Keen"
-	case TeamAlien:
-		return "Alien"
-	default:
-		return "None"
-	}
-}
-
-func (t Team) Enemy(other Team) bool {
-	return t != TeamNone && other != TeamNone && t != other
-}
-
-type ActorKind uint8
 
 const (
 	KindKeen ActorKind = iota + 1
@@ -41,97 +16,6 @@ const (
 	KindGarg
 	KindVorticon
 )
-
-func (k ActorKind) String() string {
-	switch k {
-	case KindKeen:
-		return "keen"
-	case KindYorp:
-		return "yorp"
-	case KindGarg:
-		return "garg"
-	case KindVorticon:
-		return "vorticon"
-	default:
-		return "unknown"
-	}
-}
-
-type ActorID uint32
-
-// PlayerConfig describes one human-controlled slot. Slots are zero-based and
-// stable for the lifetime of a session. The simulation never assumes there
-// are only one or two slots.
-type PlayerConfig struct {
-	Name string
-	Team Team
-}
-
-// Config controls the initial composition of a session. ScoreLimit zero means
-// an endless skirmish.
-type Config struct {
-	Players       []PlayerConfig
-	YorpCount     int
-	GargCount     int
-	VorticonCount int
-	ScoreLimit    int
-	FriendlyFire  bool
-	// EntrySpawn optionally names an entity in the level where the first human
-	// slot enters (sublevel doors / returns). Empty uses the normal spawns.
-	EntrySpawn string
-}
-
-// Transition describes a pending level change triggered by a door.
-type Transition struct {
-	Level  string
-	Spawn  string
-	Return string
-	Done   bool
-}
-
-// Command is one actor's input for a simulation tick. Humans provide it from
-// input devices (or later from the network); bots fill the same structure from
-// their AI. Yaw uses the engine convention: forward = (sin(yaw), 0, -cos(yaw)).
-type Command struct {
-	Forward float32
-	Strafe  float32
-	Yaw     float32
-	Pitch   float32
-	Jump    bool
-	Fire    bool
-	Reload  bool
-	// Climb is vertical pole movement (-1 down .. 1 up) while overlapping a
-	// climbable pole tile.
-	Climb float32
-}
-
-type Profile struct {
-	Kind         ActorKind
-	Radius       float32
-	Height       float32
-	EyeHeight    float32
-	MoveSpeed    float32
-	Acceleration float32
-	AirControl   float32
-	JumpSpeed    float32
-	Gravity      float32
-	// AirDrag is the exponential decay rate of inherited momentum in air.
-	// GroundFriction is the linear deceleration of inherited momentum on ground.
-	AirDrag        float32
-	GroundFriction float32
-	MaxMomentum    float32
-	Mass           float32
-	MaxHealth      int
-	HeadHeight     float32
-	HeadRadius     float32
-	RespawnTime    float32
-	// ModelScale, ModelOffsetY, and ModelOffsetZ are presentation hints for
-	// runtimes that render the legacy meshes. They are deliberately kept out of
-	// collision and weapon logic.
-	ModelScale   float32
-	ModelOffsetY float32
-	ModelOffsetZ float32
-}
 
 var profiles = map[ActorKind]Profile{
 	KindKeen: {
@@ -164,21 +48,6 @@ var profiles = map[ActorKind]Profile{
 	},
 }
 
-func ProfileFor(kind ActorKind) (Profile, bool) {
-	p, ok := profiles[kind]
-	return p, ok
-}
-
-type WeaponSpec struct {
-	Name           string
-	Damage         int
-	HeadMultiplier float32
-	FireInterval   float32
-	Magazine       int
-	ReloadTime     float32
-	Range          float32
-}
-
 var rifle = WeaponSpec{
 	Name:           "Pulse Rifle",
 	Damage:         34,
@@ -188,8 +57,6 @@ var rifle = WeaponSpec{
 	ReloadTime:     1.25,
 	Range:          120,
 }
-
-type ChargeState uint8
 
 const (
 	ChargeNone ChargeState = iota
@@ -219,122 +86,6 @@ const (
 	VorticonAttackDamage = 11
 	VorticonAttackDelay  = 1.0
 )
-
-// Actor is one simulated character. Position is the feet position.
-type Actor struct {
-	ID       ActorID
-	Kind     ActorKind
-	Team     Team
-	Owner    int // human slot, or -1 for a bot
-	Name     string
-	Position maths.Vec3
-	Velocity maths.Vec3
-	// Momentum is inherited world velocity (moving platforms, launches). It
-	// decays through air drag and ground friction instead of being erased by
-	// normal movement control.
-	Momentum maths.Vec3
-	// SupportVelocity is the velocity of the moving platform supporting the
-	// actor this tick. Jumping or walking off converts it into Momentum.
-	SupportVelocity maths.Vec3
-	Yaw             float32
-	Pitch           float32
-	Grounded        bool
-	Alive           bool
-	Health          int
-	MaxHealth       int
-
-	// Human weapon state.
-	Weapon       WeaponSpec
-	Ammo         int
-	Magazine     int
-	Reloading    bool
-	ReloadTimer  float32
-	FireCooldown float32
-
-	// Keen pickup / key state.
-	PogoEnabled bool
-	HasGun      bool
-	Keys        uint8
-	PickupScore int
-
-	// Shared transient combat state.
-	AttackCooldown  float32
-	SpawnProtection float32
-	HitFlash        float32
-	RespawnTimer    float32
-	LastAttacker    ActorID
-	VoiceCooldown   float32
-	// Focus is the actor this bot is currently targeting/attacking. Zero means
-	// no focus. Replicated so clients can aim alien gaze consistently.
-	Focus ActorID
-
-	// Garg charge state.
-	Charge      ChargeState
-	ChargeTimer float32
-	ChargeDir   maths.Vec3
-	ChargeHit   bool
-
-	// Bot navigation state.
-	path         []int
-	pathNode     int
-	pathTarget   maths.Vec3
-	repathTimer  float32
-	stuckTimer   float32
-	lastProgress maths.Vec3
-	lastTarget   ActorID
-}
-
-func (a *Actor) Profile() Profile {
-	p, _ := ProfileFor(a.Kind)
-	return p
-}
-
-// Eye returns the world-space eye position used for the first-person camera,
-// hitscan origin, and line-of-sight checks.
-func (a *Actor) Eye() maths.Vec3 {
-	p := a.Profile()
-	return a.Position.Add(maths.V3(0, p.EyeHeight, 0))
-}
-
-// Center returns a point roughly in the middle of the actor's body.
-func (a *Actor) Center() maths.Vec3 {
-	p := a.Profile()
-	return a.Position.Add(maths.V3(0, p.Height*0.5, 0))
-}
-
-// FocusPoint returns the point an alien should look at when focusing on this
-// actor. For human Keen targets that is the eye/camera position so the alien
-// visibly looks the player in the eye.
-func (a *Actor) FocusPoint() maths.Vec3 {
-	if a.Kind == KindKeen {
-		return a.Eye()
-	}
-	return a.Center()
-}
-
-func (a *Actor) Direction() maths.Vec3 {
-	return AimDirection(a.Yaw, 0)
-}
-
-// AimDirection converts yaw/pitch to a unit forward vector.
-func AimDirection(yaw, pitch float32) maths.Vec3 {
-	cp := float32(math.Cos(float64(pitch)))
-	sp := float32(math.Sin(float64(pitch)))
-	sy := float32(math.Sin(float64(yaw)))
-	cy := float32(math.Cos(float64(yaw)))
-	v := maths.V3(sy*cp, sp, -cy*cp)
-	if v.LengthSquared() < 1e-12 {
-		return maths.V3(0, 0, -1)
-	}
-	return v.Normalize()
-}
-
-// YawFromDirection returns yaw for a horizontal direction.
-func YawFromDirection(d maths.Vec3) float32 {
-	return float32(math.Atan2(float64(d.X), float64(-d.Z)))
-}
-
-type EventType string
 
 const (
 	EventShot         EventType = "shot"
@@ -375,84 +126,3 @@ const (
 	KeyRed
 	KeyGreen
 )
-
-// KeyMask returns the key bit for a color name, or zero for unknown colors.
-func KeyMask(color string) uint8 {
-	switch color {
-	case "blue":
-		return KeyBlue
-	case "yellow":
-		return KeyYellow
-	case "red":
-		return KeyRed
-	case "green":
-		return KeyGreen
-	default:
-		return 0
-	}
-}
-
-// Event describes something that happened during a tick. Clients use these for
-// feedback (tracers, hit markers, kill feed) and future networking.
-type Event struct {
-	Tick      uint64
-	Type      EventType
-	Name      string
-	Actor     ActorID
-	Target    ActorID
-	Slot      int
-	Team      Team
-	Amount    int
-	Headshot  bool
-	Score     int
-	Origin    maths.Vec3
-	Direction maths.Vec3
-	Point     maths.Vec3
-	Normal    maths.Vec3
-}
-
-// Snapshot is a plain copy of the session state. It is not yet the wire
-// format, but it gives rendering and tests a stable read-only view.
-type ScriptVariableView struct {
-	Entity string
-	Name   string
-	Value  float32
-}
-
-type ScriptTagView struct {
-	Entity string
-	Tag    string
-}
-
-type ScriptTimerView struct {
-	Entity    string
-	ID        string
-	Event     string
-	Remaining float32
-	Repeat    float32
-	ArgsJSON  []byte
-}
-
-type SpawnedEntityView struct {
-	SourceID   string
-	Prefab     string
-	Transform  maths.Transform
-	Properties []byte
-}
-
-type Snapshot struct {
-	Tick       uint64
-	Time       float32
-	Score      [3]int
-	Winner     Team
-	Actors     []Actor
-	Elevators  []ElevatorView
-	Objectives []string
-	Variables  []ScriptVariableView
-	Tags       []ScriptTagView
-	Timers     []ScriptTimerView
-	Spawned    []SpawnedEntityView
-	// Events is populated only by network snapshot encoding; local Snapshot()
-	// callers receive events directly from Step instead.
-	Events []Event
-}

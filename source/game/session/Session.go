@@ -1,0 +1,4048 @@
+package session
+
+import "gokeen/assets"
+import "gokeen/engine/camera"
+import "gokeen/engine/ecs"
+import maths "gokeen/engine/mathematics"
+import "gokeen/engine/physics"
+import "gokeen/engine/scene"
+import "gokeen/engine/script"
+import "gokeen/game/components"
+import "gokeen/game/modes"
+import "gokeen/game/world"
+import "gokeen/levels"
+import "encoding/json"
+import "errors"
+import "fmt"
+import "math"
+import "sort"
+import "strings"
+
+// attachLevelWorld connects a built level world and registers already-spawned
+// actors as ECS entities.
+func (s *Session) attachLevelWorld(built *world.LevelWorld) {
+
+	if built == nil {
+
+		return
+	}
+
+	existing_actors := s.actorList()
+	s.levelWorld = built
+	s.ecs = built.ECS
+	s.actorEntities = make(map[ActorID]ecs.EntityID)
+	for _, actor := range existing_actors {
+
+		s.attachActorEntity(actor)
+	}
+
+	if built.Scripts != nil {
+
+		queue := ecs.NewCommandQueue()
+		resolve := func(source_id string) (ecs.EntityID, bool) {
+
+			if built.Builder != nil {
+				return built.Builder.ResolveID(source_id)
+			} else {
+				return 0, false
+			}
+
+		}
+		s.scriptSystem = &script.System{
+			Engine: built.Scripts,
+			Queue:  queue,
+			OnEmit: func(emitted script.Emitted) {
+
+				s.scriptEmitted = append(s.scriptEmitted, emitted)
+				s.recordScriptEmission(emitted)
+
+			},
+			NewContext: func(world *ecs.World) script.Context {
+
+				execution := script.NewExecution(world, queue, resolve, func(request camera.Request) {
+					s.cameraRequests = append(s.cameraRequests, request)
+				}, s.time)
+				execution.SetSpawner(func(request script.SpawnRequest) (ecs.EntityID, error) {
+
+					if built.Builder != nil {
+
+						created, err := built.Builder.Spawn(request.Prefab, scene.Placement{
+							ID: request.ID, Prefab: request.Prefab,
+							Transform: request.Transform, Properties: request.Properties,
+						})
+						if (err != nil || len(created) == 0) == false {
+
+							_ = world.Set(created[0], components.Spawned{
+								Prefab: request.Prefab, Properties: append([]byte(nil), request.RawProperties...),
+							})
+							return created[0], nil
+
+						} else {
+							return 0, err
+						}
+
+					} else {
+						return 0, nil
+					}
+
+				})
+				return execution
+
+			},
+		}
+
+	}
+
+}
+
+// attachActorEntity registers one actor as an ECS entity if it has no entity
+// yet. The actor itself remains the stable component pointer used by existing
+// gameplay code.
+func (s *Session) attachActorEntity(actor *Actor) ecs.EntityID {
+
+	if actor != nil {
+
+		if s.ecs == nil {
+
+			s.ecs = ecs.NewWorld()
+		}
+
+		if s.actorEntities == nil {
+
+			s.actorEntities = make(map[ActorID]ecs.EntityID)
+		}
+
+		if existing, ok := s.actorEntities[actor.ID]; ok == false {
+
+			entity_id := s.ecs.Create()
+			s.actorEntities[actor.ID] = entity_id
+			_ = s.ecs.Set(entity_id, actor)
+			transform := components.Transform{}
+			transform.Reset(actorTransform(actor))
+			_ = s.ecs.Set(entity_id, transform)
+			profile := actor.Profile()
+			_ = s.ecs.Set(entity_id, components.CharacterBody{
+				Kind:           actor.Kind.String(),
+				Radius:         profile.Radius,
+				Height:         profile.Height,
+				EyeHeight:      profile.EyeHeight,
+				HeadHeight:     profile.HeadHeight,
+				HeadRadius:     profile.HeadRadius,
+				MoveSpeed:      profile.MoveSpeed,
+				Acceleration:   profile.Acceleration,
+				AirControl:     profile.AirControl,
+				JumpSpeed:      profile.JumpSpeed,
+				Gravity:        profile.Gravity,
+				AirDrag:        profile.AirDrag,
+				GroundFriction: profile.GroundFriction,
+				MaxMomentum:    profile.MaxMomentum,
+				Mass:           profile.Mass,
+				MaxHealth:      profile.MaxHealth,
+				RespawnTime:    profile.RespawnTime,
+				Grounded:       actor.Grounded,
+				Momentum:       actor.Momentum,
+				Support:        actor.SupportVelocity,
+			})
+			_ = s.ecs.Set(entity_id, components.Health{
+				Current:      actor.Health,
+				Max:          actor.MaxHealth,
+				Invulnerable: actor.SpawnProtection,
+			})
+			_ = s.ecs.Set(entity_id, components.Identity{
+				SourceID: fmt.Sprintf("actor:%d", actor.ID),
+				Type:     actor.Kind.String(),
+				Name:     actor.Name,
+			})
+			_ = s.ecs.Set(entity_id, components.Velocity{Linear: actor.Velocity, Angular: actor.Yaw})
+			s.attachActorPhysicsBody(entity_id, actor)
+			if s.levelWorld != nil && s.levelWorld.Builder != nil {
+
+				s.levelWorld.Builder.BindID(fmt.Sprintf("actor:%d", actor.ID), entity_id)
+			}
+
+			return entity_id
+
+		} else {
+			return existing
+		}
+
+	} else {
+		return 0
+	}
+
+}
+
+// syncActorEntity updates ECS transform/body/health components after a tick.
+func (s *Session) syncActorEntity(actor *Actor) {
+
+	entity_id, ok := s.actorEntities[actor.ID]
+	if ok == false {
+
+		return
+	}
+
+	if transform, found := s.ecs.Get[components.Transform](entity_id); found == true {
+
+		transform.Set(actorTransform(actor))
+	}
+
+	if health, found := s.ecs.Get[components.Health](entity_id); found == true {
+
+		health.Current = actor.Health
+		health.Max = actor.MaxHealth
+		health.Invulnerable = actor.SpawnProtection
+
+	}
+
+	if body, found := s.ecs.Get[components.CharacterBody](entity_id); found == true {
+
+		body.Grounded = actor.Grounded
+		body.Momentum = actor.Momentum
+		body.Support = actor.SupportVelocity
+
+	}
+
+	if velocity, found := s.ecs.Get[components.Velocity](entity_id); found == true {
+
+		velocity.Linear = actor.Velocity
+		velocity.Angular = actor.Yaw
+
+	}
+
+	s.syncActorPhysicsBody(entity_id, actor)
+
+}
+
+// ECS returns the session's entity world.
+func (s *Session) ECS() *ecs.World {
+
+	if s == nil {
+
+		return nil
+	}
+
+	return s.ecs
+
+}
+
+// LevelWorld returns the built level entity/physics world when available.
+func (s *Session) LevelWorld() *world.LevelWorld {
+
+	if s == nil {
+
+		return nil
+	}
+
+	return s.levelWorld
+
+}
+
+// ActorEntity returns the entity handle for an actor ID.
+func (s *Session) ActorEntity(id ActorID) (ecs.EntityID, bool) {
+
+	if s == nil {
+
+		return 0, false
+	}
+
+	entity_id, ok := s.actorEntities[id]
+	return entity_id, ok
+
+}
+
+// ActorByEntity returns the actor stored on an ECS entity.
+func (s *Session) ActorByEntity(entity_id ecs.EntityID) *Actor {
+
+	if (s == nil || s.ecs == nil) == false {
+
+		actor, ok := s.ecs.Get[*Actor](entity_id)
+		if ok == true {
+			return *actor
+		} else {
+			return nil
+		}
+
+	} else {
+		return nil
+	}
+
+}
+
+// TakeCameraRequests returns and clears camera requests emitted by scripts.
+func (s *Session) TakeCameraRequests() []camera.Request {
+
+	if (s == nil || len(s.cameraRequests) == 0) == false {
+
+		out := append([]camera.Request(nil), s.cameraRequests...)
+		s.cameraRequests = s.cameraRequests[:0]
+		return out
+
+	} else {
+		return nil
+	}
+
+}
+
+// entityForSource resolves a stable level source ID to its ECS entity,
+// creating and binding one if an older test constructed a minimal world.
+func (s *Session) entityForSource(source_id string) ecs.EntityID {
+
+	if s.levelWorld != nil && s.levelWorld.Builder != nil {
+		if existing, ok := s.levelWorld.Builder.ResolveID(source_id); ok == true {
+			return existing
+		}
+	}
+	entity_id := s.ecs.Create()
+	if s.levelWorld != nil && s.levelWorld.Builder != nil {
+		s.levelWorld.Builder.BindID(source_id, entity_id)
+	}
+	return entity_id
+
+}
+
+// TakeScriptEvents returns and clears events emitted by script actions.
+func (s *Session) TakeScriptEvents() []script.Emitted {
+
+	if (s == nil || len(s.scriptEmitted) == 0) == false {
+
+		out := append([]script.Emitted(nil), s.scriptEmitted...)
+		s.scriptEmitted = s.scriptEmitted[:0]
+		return out
+
+	} else {
+		return nil
+	}
+
+}
+
+// applyActorComponents copies script-mutated ECS components back onto the
+// authoritative actor struct before the next sync.
+func (s *Session) applyActorComponents(actor *Actor) {
+
+	entity_id, ok := s.actorEntities[actor.ID]
+	if ok == false {
+
+		return
+	}
+
+	if health, found := s.ecs.Get[components.Health](entity_id); found == true {
+
+		actor.Health = health.Current
+		if health.Max > 0 {
+
+			actor.MaxHealth = health.Max
+		}
+
+	}
+
+	if transform, found := s.ecs.Get[components.Transform](entity_id); found == true {
+
+		actor.Position = transform.Value.Position
+		forward := transform.Value.Rotation.Rotate(maths.V3(0, 0, -1))
+		if forward.X != 0 || forward.Z != 0 {
+
+			actor.Yaw = YawFromDirection(forward)
+		}
+
+	}
+
+	if velocity, found := s.ecs.Get[components.Velocity](entity_id); found == true {
+
+		actor.Velocity = velocity.Linear
+	}
+
+}
+
+// recordScriptEmission turns well-known script emissions into session state
+// and gameplay events.
+func (s *Session) recordScriptEmission(emitted script.Emitted) {
+	switch emitted.Event {
+
+	case "objective_complete":
+		if s.objectives == nil {
+
+			s.objectives = make(map[string]bool)
+		}
+
+		objective_id := emitted.Args.String("id", "")
+		if objective_id == "" || s.objectives[objective_id] == true {
+
+			return
+		}
+
+		s.objectives[objective_id] = true
+		s.objectiveOrder = append(s.objectiveOrder, objective_id)
+		entity_id := s.DefineObjective(objective_id, "", true)
+		if entity_id != 0 {
+			if objective, ok := s.ecs.Get[components.Objective](entity_id); ok == true {
+				objective.Completed = true
+			}
+		}
+		s.events = append(s.events, Event{
+			Tick: s.tick, Type: EventObjectiveComplete, Score: 1,
+		})
+
+	case "checkpoint_save":
+		checkpoint_id := emitted.Args.String("id", "script_checkpoint")
+		point := maths.V3(emitted.Args.Float("x", 0), emitted.Args.Float("y", 0), emitted.Args.Float("z", 0))
+		for _, actor := range s.actorList() {
+
+			if actor.Kind != KindKeen {
+
+				continue
+			}
+			position := point
+			if emitted.Args["x"] == nil || emitted.Args["y"] == nil || emitted.Args["z"] == nil {
+
+				position = actor.Position
+			}
+			s.savedCheck[actor.ID] = checkpointState{
+				ID: checkpoint_id, Position: position, Yaw: actor.Yaw,
+				Health: actor.Health, Magazine: actor.Magazine, SaveState: true,
+			}
+			s.events = append(s.events, Event{
+				Tick: s.tick, Type: EventCheckpoint, Actor: actor.ID, Slot: actor.Owner, Point: position,
+			})
+
+		}
+
+	case "level_transition":
+		if s.pendingTransit != nil {
+
+			return
+		}
+
+		level_id := emitted.Args.String("level", "")
+		spawn_id := emitted.Args.String("spawn", "")
+		s.pendingTransit = &Transition{
+			Level: level_id, Spawn: spawn_id, Done: level_id == "",
+		}
+		s.events = append(s.events, Event{Tick: s.tick, Type: EventLevelExit})
+
+	default:
+		point := maths.V3(emitted.Args.Float("x", 0), emitted.Args.Float("y", 0), emitted.Args.Float("z", 0))
+		s.events = append(s.events, Event{
+			Tick: s.tick, Type: EventScript, Name: emitted.Event, Point: point,
+		})
+
+	}
+}
+
+// CompletedObjectives returns completed objective IDs in completion order.
+func (s *Session) CompletedObjectives() []string {
+
+	if s == nil {
+
+		return nil
+	}
+
+	return append([]string(nil), s.objectiveOrder...)
+
+}
+
+// ObjectiveCompleted reports whether one objective has completed.
+func (s *Session) ObjectiveCompleted(id string) bool {
+
+	if s == nil {
+
+		return false
+	}
+
+	return s.objectives[id]
+
+}
+
+// actorList returns every actor component in deterministic ECS order.
+func (s *Session) actorList() []*Actor {
+
+	if (s == nil || s.ecs == nil) == false {
+
+		stored := s.ecs.Store[*Actor]().Values()
+		out := make([]*Actor, 0, len(stored))
+		for _, value := range stored {
+			if value != nil && *value != nil {
+
+				out = append(out, *value)
+			}
+		}
+		return out
+
+	} else {
+		return nil
+	}
+
+}
+
+// addSpawnMarkerEntity stores one spawn marker as an ECS entity.
+func (s *Session) addSpawnMarkerEntity(marker SpawnMarker) ecs.EntityID {
+
+	if s.ecs == nil {
+
+		s.ecs = ecs.NewWorld()
+	}
+
+	entity_id := s.ecs.Create()
+	transform := components.Transform{}
+	transform.Reset(maths.Transform{
+		Position: marker.Position,
+		Rotation: maths.QFromAxisAngle(maths.V3(0, 1, 0), -marker.Yaw),
+		Scale:    maths.V3(1, 1, 1),
+	})
+	_ = s.ecs.Set(entity_id, transform)
+	_ = s.ecs.Set(entity_id, components.SpawnPoint{
+		Kind: spawnKindForActor(marker.Kind), Slot: marker.Slot, Yaw: marker.Yaw,
+	})
+	return entity_id
+
+}
+
+// spawnMarkersFor returns all ECS spawn markers compatible with kind.
+func (s *Session) spawnMarkersFor(kind ActorKind) []SpawnMarker {
+
+	if (s == nil || s.ecs == nil) == false {
+
+		var out []SpawnMarker
+		s.ecs.Store[components.SpawnPoint]().Each(func(entity_id ecs.EntityID, point *components.SpawnPoint) {
+
+			if spawnPointMatches(point.Kind, kind) == false {
+
+				return
+			}
+
+			position := maths.Vec3{}
+			if transform, ok := s.ecs.Get[components.Transform](entity_id); ok == true {
+
+				position = transform.Value.Position
+			}
+
+			out = append(out, SpawnMarker{
+				Kind: kind, Position: position, Yaw: point.Yaw, Slot: point.Slot,
+			})
+
+		})
+		return out
+
+	} else {
+		return nil
+	}
+
+}
+
+// navGridFor returns the derived navigation grid resource for kind.
+func (s *Session) navGridFor(kind ActorKind) *navGrid {
+
+	if (s == nil || s.ecs == nil) == false {
+
+		grids, ok := s.ecs.Resource[sessionNavGrids]()
+		if (ok == false || grids == nil) == false {
+			return (*grids)[kind]
+		} else {
+			return nil
+		}
+
+	} else {
+		return nil
+	}
+
+}
+
+// ApplyActorState copies saved actor snapshots onto matching runtime actors and
+// refreshes their ECS components. Used when rebuilding a live playtest scene.
+func (s *Session) ApplyActorState(actors []Actor) {
+
+	if s == nil {
+
+		return
+	}
+
+	for _, snapshot := range actors {
+
+		actor := s.Actor(snapshot.ID)
+		if actor == nil {
+
+			continue
+		}
+
+		*actor = snapshot
+		if _, ok := s.ActorEntity(actor.ID); ok == true {
+			s.syncActorEntity(actor)
+		}
+
+	}
+
+}
+
+// ApplyPlayerLoadout sets a human slot's carry-over loadout and refreshes ECS.
+func (s *Session) ApplyPlayerLoadout(slot, health, ammo int, is_pogo bool, keys uint8) {
+
+	if s == nil {
+
+		return
+	}
+
+	actor := s.ActorByOwner(slot)
+	if actor == nil {
+
+		return
+	}
+
+	if health > 0 {
+
+		if health > actor.MaxHealth {
+
+			health = actor.MaxHealth
+		}
+		actor.Health = health
+
+	}
+	if ammo > 0 {
+
+		actor.Ammo = ammo
+	}
+	actor.PogoEnabled = is_pogo
+	actor.Keys = keys
+	if _, ok := s.ActorEntity(actor.ID); ok == true {
+		s.syncActorEntity(actor)
+	}
+
+}
+
+// SetTeamScore sets the authoritative score for a team.
+func (s *Session) SetTeamScore(team Team, score int) {
+
+	if s == nil || int(team) >= len(s.score) || score < 0 {
+
+		return
+	}
+
+	s.score[team] = score
+
+}
+
+func (s *Session) nearestEnemy(a *Actor) *Actor {
+
+	var best *Actor
+	best_dist := float32(math.Inf(1))
+	for _, t := range s.actorList() {
+
+		if t.Alive == false || t.Team.Enemy(a.Team) == false {
+			continue
+		}
+		d := t.Position.Sub(a.Position)
+		dist := d.X*d.X + d.Z*d.Z + d.Y*d.Y*0.5
+		if dist < best_dist {
+
+			best_dist = dist
+			best = t
+
+		}
+
+	}
+	return best
+
+}
+
+func (s *Session) botCommand(a *Actor, dt float32) Command {
+
+	target := s.nearestEnemy(a)
+	if target == nil {
+
+		a.Focus = 0
+		// Still wind down a charge if the last target died.
+		return s.idleBotCommand(a, dt)
+
+	}
+	a.Focus = target.ID
+	to_target := target.Position.Sub(a.Position)
+	dx, dz := to_target.X, to_target.Z
+	dist_horiz := float32(math.Sqrt(float64(dx*dx + dz*dz)))
+	dy := target.Position.Y - a.Position.Y
+	target_yaw := float32(math.Atan2(float64(dx), float64(-dz)))
+
+	switch a.Kind {
+
+	case KindGarg:
+		return s.gargCommand(a, target, target_yaw, dist_horiz, dy, dt)
+
+	case KindYorp:
+		if (dist_horiz <= YorpAttackRange*0.82 && absf(dy) < 1.4) == false {
+
+			desired := s.botNavDirection(a, target, dt)
+			return botMoveCommand(target_yaw, desired)
+
+		} else {
+			return Command{Yaw: target_yaw}
+		}
+
+	case KindVorticon:
+		if (dist_horiz <= VorticonAttackRange-1.0 && absf(dy) < 2.5 && s.hasClearShot(a.Eye(), target.Center(), dist_horiz)) == false {
+
+			desired := s.botNavDirection(a, target, dt)
+			return botMoveCommand(target_yaw, desired)
+
+		} else {
+			return Command{Yaw: target_yaw}
+		}
+
+	default:
+		return Command{Yaw: a.Yaw}
+
+	}
+
+}
+
+func (s *Session) idleBotCommand(a *Actor, dt float32) Command {
+
+	if (a.Kind != KindGarg || a.Charge == ChargeNone) == false {
+
+		switch a.Charge {
+
+		case ChargeWindup:
+			a.ChargeTimer -= dt
+			if a.ChargeTimer <= 0 {
+
+				a.Charge = ChargeDashing
+				a.ChargeTimer = GargChargeTime
+				a.ChargeHit = false
+
+			}
+
+		case ChargeDashing:
+			a.ChargeTimer -= dt
+			if a.ChargeTimer <= 0 {
+				s.endCharge(a)
+			}
+
+		case ChargeRecover:
+			a.ChargeTimer -= dt
+			if a.ChargeTimer <= 0 {
+
+				a.Charge = ChargeNone
+				a.ChargeTimer = 0
+
+			}
+
+		}
+		return Command{Yaw: a.Yaw}
+
+	} else {
+		return Command{Yaw: a.Yaw}
+	}
+
+}
+
+func (s *Session) gargCommand(a *Actor, target *Actor, target_yaw, dist_horiz, dy, dt float32) Command {
+
+	switch a.Charge {
+
+	case ChargeWindup:
+		a.ChargeTimer -= dt
+		if target == nil || target.Alive == false {
+
+			a.Charge = ChargeNone
+			a.ChargeTimer = 0
+			return Command{Yaw: a.Yaw}
+
+		}
+		if a.ChargeTimer <= 0 {
+
+			a.Charge = ChargeDashing
+			a.ChargeTimer = GargChargeTime
+			a.ChargeHit = false
+			s.events = append(s.events, Event{
+				Tick: s.tick, Type: EventChargeDash, Actor: a.ID, Target: target.ID,
+				Team: a.Team, Direction: a.ChargeDir, Point: a.Position,
+			})
+
+		}
+		return Command{Yaw: a.Yaw}
+
+	case ChargeDashing:
+		a.ChargeTimer -= dt
+		if a.ChargeTimer <= 0 {
+			s.endCharge(a)
+		}
+		return Command{Yaw: a.Yaw}
+
+	case ChargeRecover:
+		a.ChargeTimer -= dt
+		if a.ChargeTimer <= 0 {
+
+			a.Charge = ChargeNone
+			a.ChargeTimer = 0
+
+		}
+		return Command{Yaw: a.Yaw}
+
+	}
+
+	// Start a telegraphed straight-line dash when a Keen is in clear sight.
+	if a.AttackCooldown <= 0 && dist_horiz >= GargChargeMin && dist_horiz <= GargChargeRange && absf(dy) <= 1.6 {
+
+		dir := maths.V3(dxOf(target.Position.Sub(a.Position)), 0, dzOf(target.Position.Sub(a.Position)))
+		if dir.LengthSquared() > 1e-6 {
+
+			dir = dir.Normalize()
+			if s.hasClearShot(a.Eye(), target.Center(), dist_horiz) == true {
+
+				a.Charge = ChargeWindup
+				a.ChargeTimer = GargChargeWindup
+				a.ChargeDir = dir
+				a.ChargeHit = false
+				a.Velocity.X = 0
+				a.Velocity.Z = 0
+				a.Yaw = YawFromDirection(dir)
+				s.events = append(s.events, Event{
+					Tick: s.tick, Type: EventChargeStart, Actor: a.ID, Target: target.ID,
+					Team: a.Team, Direction: dir, Point: a.Position,
+				})
+				return Command{Yaw: a.Yaw}
+
+			}
+
+		}
+
+	}
+
+	// Bite when already in melee reach.
+	if (dist_horiz <= GargBiteRange*0.82 && absf(dy) < 1.6) == false {
+
+		desired := s.botNavDirection(a, target, dt)
+		return botMoveCommand(target_yaw, desired)
+
+	} else {
+		return Command{Yaw: target_yaw}
+	}
+
+}
+
+func (s *Session) hasClearShot(from, to maths.Vec3, _ float32) bool {
+
+	if s.World != nil {
+
+		delta := to.Sub(from)
+		dist := delta.Length()
+		if dist >= 0.05 {
+
+			dir := delta.Scale(1 / dist)
+			_, blocked := s.World.Raycast(maths.NewRay(from, dir), dist-0.2)
+			return !blocked
+
+		} else {
+			return true
+		}
+
+	} else {
+		return true
+	}
+
+}
+
+// botNavDirection returns the horizontal direction toward the next waypoint
+// on the collision-derived navigation grid. It falls back to direct steering
+// when no grid or path is available.
+func (s *Session) botNavDirection(a *Actor, target *Actor, dt float32) maths.Vec3 {
+
+	direct := target.Position.Sub(a.Position)
+	direct.Y = 0
+	if direct.LengthSquared() > 1e-6 {
+		direct = direct.Normalize()
+	}
+	nav := s.navGridFor(a.Kind)
+	if (nav == nil || len(nav.nodes) == 0) == false {
+
+		moved := a.Position.Sub(a.lastProgress)
+		moved.Y = 0
+		if moved.Length() > 0.05 {
+
+			a.lastProgress = a.Position
+			a.stuckTimer = 0
+
+		} else {
+			a.stuckTimer += dt
+		}
+		if a.stuckTimer > 1.2 {
+
+			a.path = nil
+			a.repathTimer = 0
+			a.stuckTimer = 0
+			a.lastProgress = a.Position
+
+		}
+		target_moved := target.Position.Sub(a.pathTarget)
+		target_moved.Y = 0
+		if target.ID != a.lastTarget || target_moved.Length() > 1.5 {
+			a.repathTimer = 0
+		}
+		a.repathTimer -= dt
+		if len(a.path) == 0 || a.repathTimer <= 0 {
+
+			a.path = nav.path(a.Position, target.Position)
+			a.pathNode = 0
+			a.pathTarget = target.Position
+			a.lastTarget = target.ID
+			a.repathTimer = 0.5
+
+		}
+		if len(a.path) != 0 {
+
+			for a.pathNode < len(a.path) {
+
+				p := nav.nodes[a.path[a.pathNode]].pos
+				dx, dz := p.X-a.Position.X, p.Z-a.Position.Z
+				if dx*dx+dz*dz < 0.42*0.42 && absf(p.Y-a.Position.Y) < 1.0 {
+
+					a.pathNode++
+					continue
+
+				}
+				break
+
+			}
+			if a.pathNode < len(a.path) {
+
+				p := nav.nodes[a.path[a.pathNode]].pos
+				d := maths.V3(p.X-a.Position.X, 0, p.Z-a.Position.Z)
+				if d.LengthSquared() >= 1e-6 {
+					return d.Normalize()
+				} else {
+					return direct
+				}
+
+			} else {
+				return direct
+			}
+
+		} else {
+			return direct
+		}
+
+	} else {
+		return direct
+	}
+
+}
+
+func (s *Session) resolveAlienAttacks() {
+	for _, a := range s.actorList() {
+
+		if a.Alive == false || a.Owner >= 0 || a.Kind == KindKeen {
+			continue
+		}
+		p := profiles[a.Kind]
+		if a.Kind == KindGarg && a.Charge == ChargeDashing {
+
+			if a.ChargeHit == false {
+				for _, t := range s.actorList() {
+
+					if t.Alive == false || t.Team.Enemy(a.Team) == false || verticalOverlap(a, t) == false {
+						continue
+					}
+					dx, dz := t.Position.X-a.Position.X, t.Position.Z-a.Position.Z
+					reach := p.Radius + profiles[t.Kind].Radius + 0.45
+					if dx*dx+dz*dz <= reach*reach {
+
+						s.events = append(s.events, Event{
+							Tick: s.tick, Type: EventChargeImpact, Actor: a.ID, Target: t.ID,
+							Team: a.Team, Point: t.Center(), Direction: t.Center().Sub(a.Center()).Normalize(),
+						})
+						s.applyDamage(t, a, GargChargeDamage, false, t.Center(), t.Center().Sub(a.Center()).Normalize())
+						a.ChargeHit = true
+						s.endCharge(a)
+						break
+
+					}
+
+				}
+			}
+			continue
+
+		}
+		if a.Kind == KindGarg && a.Charge != ChargeNone {
+			continue
+		}
+		if a.AttackCooldown > 0 {
+			continue
+		}
+		target := s.nearestEnemy(a)
+		if target == nil || verticalOverlap(a, target) == false {
+			continue
+		}
+		a.Focus = target.ID
+		dx, dz := target.Position.X-a.Position.X, target.Position.Z-a.Position.Z
+		dist := float32(math.Sqrt(float64(dx*dx + dz*dz)))
+		switch a.Kind {
+
+		case KindYorp:
+			if dist <= YorpAttackRange {
+
+				s.events = append(s.events, Event{
+					Tick: s.tick, Type: EventYorpAttack, Actor: a.ID, Target: target.ID,
+					Team: a.Team, Origin: a.Center(), Direction: target.Center().Sub(a.Center()).Normalize(),
+					Point: target.Center(),
+				})
+				s.applyDamage(target, a, YorpAttackDamage, false, target.Center(), target.Center().Sub(a.Center()).Normalize())
+				a.AttackCooldown = YorpAttackDelay
+
+			}
+
+		case KindGarg:
+			if dist <= GargBiteRange {
+
+				s.events = append(s.events, Event{
+					Tick: s.tick, Type: EventGargBite, Actor: a.ID, Target: target.ID,
+					Team: a.Team, Origin: a.Center(), Direction: target.Center().Sub(a.Center()).Normalize(),
+					Point: target.Center(),
+				})
+				s.applyDamage(target, a, GargBiteDamage, false, target.Center(), target.Center().Sub(a.Center()).Normalize())
+				a.AttackCooldown = GargBiteDelay
+
+			}
+
+		case KindVorticon:
+			if dist <= VorticonAttackRange && s.hasClearShot(a.Eye(), target.Center(), dist) {
+
+				origin := a.Eye()
+				point := target.Center()
+				dir := point.Sub(origin)
+				if dir.LengthSquared() > 1e-6 {
+					dir = dir.Normalize()
+				}
+				s.events = append(s.events, Event{
+					Tick: s.tick, Type: EventShot, Actor: a.ID, Target: target.ID,
+					Team: a.Team, Origin: origin, Direction: dir, Point: point,
+				})
+				s.applyDamage(target, a, VorticonAttackDamage, false, point, dir)
+				a.AttackCooldown = VorticonAttackDelay
+
+			}
+
+		}
+
+	}
+}
+
+func (s *Session) updateHumanWeapon(a *Actor, is_fire, is_reload bool) {
+
+	if a.Weapon.Magazine <= 0 {
+		return
+	}
+	can_reload := a.Ammo != 0 && a.Magazine < a.Weapon.Magazine
+	if is_reload && a.Reloading == false && can_reload {
+		s.startReload(a)
+	}
+	if is_fire && a.Reloading == false && a.FireCooldown <= 0 {
+
+		if a.Magazine <= 0 {
+
+			if can_reload == true {
+				s.startReload(a)
+			} else if a.FireCooldown <= 0 {
+
+				a.FireCooldown = 0.25
+				s.events = append(s.events, Event{Tick: s.tick, Type: EventEmpty, Actor: a.ID, Slot: a.Owner})
+
+			}
+			return
+
+		}
+		a.Magazine--
+		a.FireCooldown = a.Weapon.FireInterval
+		s.fireHitscan(a)
+		if a.Magazine == 0 && a.Ammo != 0 && a.Reloading == false {
+			s.startReload(a)
+		}
+
+	}
+
+}
+
+func (s *Session) startReload(a *Actor) {
+
+	if a.Reloading || a.Magazine >= a.Weapon.Magazine || a.Ammo == 0 {
+		return
+	}
+	a.Reloading = true
+	a.ReloadTimer = a.Weapon.ReloadTime
+	s.events = append(s.events, Event{Tick: s.tick, Type: EventReloadStart, Actor: a.ID, Slot: a.Owner})
+
+}
+
+func (s *Session) fillMagazine(a *Actor) {
+
+	need := a.Weapon.Magazine - a.Magazine
+	if need <= 0 {
+		return
+	}
+	if a.Ammo < 0 {
+
+		a.Magazine = a.Weapon.Magazine
+		return
+
+	}
+	take := need
+	if take > a.Ammo {
+		take = a.Ammo
+	}
+	a.Magazine += take
+	a.Ammo -= take
+
+}
+
+func (s *Session) fireHitscan(a *Actor) {
+
+	const max_portal_jumps = 4
+	origin := a.Eye()
+	dir := AimDirection(a.Yaw, a.Pitch)
+	remaining := a.Weapon.Range
+	var segments []shotSegment
+	var final_target *Actor
+	final_point := origin
+	final_dir := dir
+	final_headshot := false
+
+	for jumps := 0; ; jumps++ {
+
+		nearest := remaining
+		hit_world := false
+		var normal maths.Vec3
+		if s.World != nil {
+			if hit, ok := s.World.Raycast(maths.NewRay(origin, dir), nearest); ok == true {
+
+				nearest = hit.Distance
+				hit_world = true
+				normal = hit.Normal
+
+			}
+		}
+		var target *Actor
+		headshot := false
+		for _, t := range s.actorList() {
+
+			if t.Alive == false || t == a {
+				continue
+			}
+			if t.Team.Enemy(a.Team) == false && s.friendlyFire == false {
+				continue
+			}
+			dist, head, ok := rayActor(origin, dir, t, nearest)
+			if ok == false || dist >= nearest {
+				continue
+			}
+			nearest = dist
+			target = t
+			headshot = head
+			hit_world = false
+			normal = dir.Scale(-1)
+
+		}
+
+		// A shot crosses a portal only when its aperture is the nearest thing
+		// along the ray. This mirrors the player's aperture-plane crossing and
+		// rotates both the ray direction and its entry offset through the pair.
+		var portal_door *components.Door
+		portal_t := float32(0)
+		if jumps < max_portal_jumps {
+			s.ecs.Store[components.Door]().Each(func(entity_id ecs.EntityID, d *components.Door) {
+
+				if d.Kind != components.DoorTransport || d.DestPos == nil {
+					return
+				}
+				t, ok := rayPortalAperture(origin, dir, d)
+				if ok == false || t > remaining || t >= nearest {
+					return
+				}
+				if portal_door == nil || t < portal_t {
+
+					portal_door = d
+					portal_t = t
+
+				}
+
+			})
+		}
+
+		if portal_door != nil {
+
+			d := portal_door
+			entry := origin.Add(dir.Scale(portal_t))
+			segments = append(segments, shotSegment{origin: origin, dir: dir, point: entry})
+			remaining -= portal_t
+			if remaining <= 0.01 {
+
+				final_target, final_point, final_dir, final_headshot = nil, entry, dir, false
+				break
+
+			}
+			exit_center := d.DestPos.Add(maths.V3(0, d.Volume.Y*0.5, 0))
+			exit_point := exit_center.Add(TransformPortalDirection(entry.Sub(d.Position), d.Yaw, d.DestYaw))
+			new_dir := TransformPortalDirection(dir, d.Yaw, d.DestYaw)
+			if new_dir.LengthSquared() < 1e-8 {
+
+				final_target, final_point, final_dir, final_headshot = nil, entry, dir, false
+				break
+
+			}
+			dir = new_dir.Normalize()
+			origin = exit_point.Add(dir.Scale(0.02))
+			remaining -= 0.02
+			continue
+
+		}
+
+		point := origin.Add(dir.Scale(nearest))
+		seg := shotSegment{
+			origin: origin, dir: dir, point: point, normal: normal,
+			headshot: headshot, hitWorld: hit_world,
+		}
+		if target != nil {
+			seg.target = target.ID
+		} else if hit_world == true {
+			seg.normal = normal
+		}
+		segments = append(segments, seg)
+		final_target, final_point, final_dir, final_headshot = target, point, dir, headshot
+		break
+
+	}
+
+	if len(segments) == 1 {
+
+		seg := segments[0]
+		s.events = append(s.events, Event{
+			Tick: s.tick, Type: EventShot, Actor: a.ID, Target: seg.target, Slot: a.Owner, Team: a.Team,
+			Origin: seg.origin, Direction: seg.dir, Point: seg.point, Normal: seg.normal, Headshot: seg.headshot,
+		})
+
+	} else if len(segments) > 0 {
+		// The first segment owns muzzle flash/recoil; later segments are pure
+		// beams that continue from each portal exit (the last may end on a hit).
+		first := segments[0]
+		s.events = append(s.events, Event{
+			Tick: s.tick, Type: EventShot, Actor: a.ID, Slot: a.Owner, Team: a.Team,
+			Origin: first.origin, Direction: first.dir, Point: first.point,
+		})
+		for i := 1; i < len(segments); i++ {
+
+			seg := segments[i]
+			ev := Event{
+				Tick: s.tick, Type: EventShotBeam, Actor: a.ID, Slot: a.Owner, Team: a.Team,
+				Origin: seg.origin, Direction: seg.dir, Point: seg.point,
+			}
+			if i == len(segments)-1 {
+
+				ev.Target = seg.target
+				ev.Headshot = seg.headshot
+				ev.Normal = seg.normal
+
+			}
+			s.events = append(s.events, ev)
+
+		}
+
+	}
+	if final_target == nil {
+		return
+	}
+	damage := float32(a.Weapon.Damage)
+	if final_headshot == true {
+		damage *= a.Weapon.HeadMultiplier
+	}
+	s.applyDamage(final_target, a, int(math.Round(float64(damage))), final_headshot, final_point, final_dir)
+
+}
+
+// applyDamage deals damage, emits hit/kill events, updates the team score, and
+// schedules a respawn. Friendly fire is ignored by callers and re-checked here.
+func (s *Session) applyDamage(target, attacker *Actor, damage int, is_headshot bool, point, direction maths.Vec3) int {
+
+	if target == nil || target.Alive == false || damage <= 0 || attacker == nil {
+		return 0
+	} else if target == attacker {
+		return 0
+	} else if target.Team.Enemy(attacker.Team) == false && s.friendlyFire == false {
+		return 0
+	} else if target.SpawnProtection > 0 {
+		return 0
+	} else {
+
+		actual := damage
+		if actual > target.Health {
+			actual = target.Health
+		}
+		target.Health -= actual
+		target.HitFlash = 0.16
+		target.LastAttacker = attacker.ID
+		if point.LengthSquared() == 0 {
+			point = target.Center()
+		}
+		s.events = append(s.events, Event{
+			Tick: s.tick, Type: EventHit, Actor: attacker.ID, Target: target.ID,
+			Slot: attacker.Owner, Team: attacker.Team, Amount: actual, Headshot: is_headshot,
+			Point: point, Direction: direction, Normal: direction,
+		})
+		if target.Health <= 0 {
+
+			target.Health = 0
+			target.Alive = false
+			target.RespawnTimer = target.Profile().RespawnTime
+			target.Velocity = maths.Vec3{}
+			target.Momentum = maths.Vec3{}
+			target.SupportVelocity = maths.Vec3{}
+			target.Charge = ChargeNone
+			target.ChargeTimer = 0
+			target.ChargeHit = false
+			target.Reloading = false
+			target.ReloadTimer = 0
+			target.Focus = 0
+			target.path = nil
+			s.score[attacker.Team]++
+			s.events = append(s.events, Event{
+				Tick: s.tick, Type: EventKill, Actor: attacker.ID, Target: target.ID,
+				Slot: attacker.Owner, Team: attacker.Team, Amount: actual, Headshot: is_headshot,
+				Score: s.score[attacker.Team], Point: target.Position, Direction: direction, Normal: direction,
+			})
+			if s.winner == TeamNone && s.Config.ScoreLimit > 0 && s.score[attacker.Team] >= s.Config.ScoreLimit {
+
+				s.winner = attacker.Team
+				s.events = append(s.events, Event{
+					Tick: s.tick, Type: EventMatchWon, Team: s.winner, Score: s.score[attacker.Team],
+				})
+
+			}
+
+		}
+		return actual
+
+	}
+
+}
+
+func (s *Session) configureKeenMechanics(level *levels.Level) error {
+
+	door_entities := map[string]ecs.EntityID{}
+	elevator_entities := map[string]ecs.EntityID{}
+	type pendingSwitch struct {
+		entity_id ecs.EntityID
+		link      string
+	}
+	var pending []pendingSwitch
+
+	for _, e := range level.Entities {
+		switch e.Type {
+
+		case "key_door":
+			props, err := levels.DecodeEntityProps[levels.KeyDoorProps](e)
+			if err == nil {
+
+				key := KeyMask(props.Key)
+				if key != 0 {
+
+					size, radius := props.ResolveVolume(levels.Vec3{1, 3, 1})
+					entity_id := s.entityForSource(e.ID)
+					key_door := components.KeyDoor{
+						ID:       e.ID,
+						Position: e.Transform.Position.Vector().Add(props.OffsetVector().Vector()),
+						Size:     size.Vector(),
+						Radius:   radius,
+						Key:      key,
+					}
+					if old, found := s.ecs.Get[components.KeyDoor](entity_id); found == true {
+						key_door.Open = old.Open
+					}
+					if err := s.ecs.Set(entity_id, key_door); err == nil {
+						door_entities[e.ID] = entity_id
+					} else {
+						return err
+					}
+
+				} else {
+					return fmt.Errorf("session.Session.ConfigureKeenMechanics: Key door %q has invalid key %q", e.ID, props.Key)
+				}
+
+			} else {
+				return fmt.Errorf("session.Session.ConfigureKeenMechanics: Key door %q: %w", e.ID, err)
+			}
+
+		case "elevator":
+			props, err := levels.DecodeEntityProps[levels.ElevatorProps](e)
+			if err == nil {
+
+				size, radius := props.ResolveVolume(levels.Vec3{2, 1, 2})
+				speed := props.Speed
+				if speed <= 0 {
+					speed = 3
+				}
+				wait := props.Wait
+				if wait < 0 {
+					wait = 0
+				}
+				start_pos := e.Transform.Position.Vector().Add(props.OffsetVector().Vector())
+				points := []components.ElevatorWaypoint{{Position: start_pos, Wait: wait}}
+				if len(props.Path) > 0 {
+					for _, wp := range props.Path {
+						points = append(points, components.ElevatorWaypoint{Position: wp.Position.Vector(), Wait: wp.Wait})
+					}
+				} else {
+					points = append(points, components.ElevatorWaypoint{Position: props.TargetPosition.Vector(), Wait: wait})
+				}
+				activation := props.Activation
+				if activation == "" {
+					activation = levels.ElevatorActivationRider
+				}
+				mode := props.Mode
+				if mode == "" {
+					mode = levels.ElevatorModePingPong
+				}
+				elev := components.Elevator{
+					ID: e.ID, Position: start_pos, Points: points,
+					Index: 0, Dir: 1,
+					Size: size.Vector(), Radius: radius, Speed: speed, Wait: wait,
+					Activation: activation, Mode: mode,
+					Riders: make(map[uint32]bool),
+				}
+				if activation == levels.ElevatorActivationAuto {
+					elev.StartTrip()
+				}
+				entity_id := s.entityForSource(e.ID)
+				if old, found := s.ecs.Get[components.Elevator](entity_id); found == true && elevatorRouteEqual(*old, elev) == true {
+
+					elev.Position = old.Position
+					elev.Index = old.Index
+					elev.Dir = old.Dir
+					elev.State = old.State
+					elev.WaitTimer = old.WaitTimer
+					elev.Velocity = old.Velocity
+					elev.Active = old.Active
+					elev.Riders = old.Riders
+
+				}
+				if err := s.ecs.Set(entity_id, elev); err == nil {
+
+					stored_elevator, _ := s.ecs.Get[components.Elevator](entity_id)
+					if stored_elevator != nil {
+						s.attachElevatorPhysicsBody(entity_id, stored_elevator)
+					}
+					elevator_entities[e.ID] = entity_id
+
+				} else {
+					return err
+				}
+
+			} else {
+				return fmt.Errorf("session.Session.ConfigureKeenMechanics: Elevator %q: %w", e.ID, err)
+			}
+
+		case "pickup":
+			props, err := levels.DecodeEntityProps[levels.PickupProps](e)
+			if err == nil {
+
+				entity_id := s.entityForSource(e.ID)
+				pickup := components.Pickup{
+					ID:       e.ID,
+					Item:     props.Item,
+					Amount:   props.Amount,
+					Score:    props.Score,
+					Position: e.Transform.Position.Vector(),
+					Radius:   1.5,
+				}
+				if old, found := s.ecs.Get[components.Pickup](entity_id); found == true {
+					pickup.Collected = old.Collected
+				}
+				if err := s.ecs.Set(entity_id, pickup); err != nil {
+					return err
+				}
+
+			} else {
+				return fmt.Errorf("session.Session.ConfigureKeenMechanics: Pickup %q: %w", e.ID, err)
+			}
+
+		case "switch":
+			props, err := levels.DecodeEntityProps[levels.SwitchProps](e)
+			if err == nil {
+
+				size, radius := props.ResolveVolume(levels.Vec3{1, 2, 1})
+				entity_id := s.entityForSource(e.ID)
+				sw := components.Switch{
+					ID:       e.ID,
+					Position: e.Transform.Position.Vector().Add(props.OffsetVector().Vector()),
+					Volume:   size.Vector(),
+					Radius:   radius,
+					Cooldown: props.Cooldown,
+					Once:     props.Once,
+					Inside:   make(map[uint32]bool),
+				}
+				if old, found := s.ecs.Get[components.Switch](entity_id); found == true {
+
+					sw.Once = old.Once
+					sw.Activated = old.Activated
+					sw.CooldownTimer = old.CooldownTimer
+					sw.Inside = old.Inside
+
+				}
+				if err := s.ecs.Set(entity_id, sw); err == nil {
+					pending = append(pending, pendingSwitch{entity_id: entity_id, link: props.Link})
+				} else {
+					return err
+				}
+
+			} else {
+				return fmt.Errorf("session.Session.ConfigureKeenMechanics: Switch %q: %w", e.ID, err)
+			}
+
+		}
+	}
+	for _, ps := range pending {
+
+		sw, ok := s.ecs.Get[components.Switch](ps.entity_id)
+		if ok == false {
+			continue
+		}
+		if idx, found := door_entities[ps.link]; found == true {
+			sw.LinkDoor = idx
+		} else if idx, found := elevator_entities[ps.link]; found == true {
+			sw.LinkElevator = idx
+		} else {
+			return fmt.Errorf("session.Session.ConfigureKeenMechanics: Switch %q links to missing key door or elevator %q", sw.ID, ps.link)
+		}
+
+	}
+	return nil
+
+}
+
+func (s *Session) Elevators() []ElevatorView {
+
+	out := make([]ElevatorView, 0)
+	for _, e := range s.ecs.Store[components.Elevator]().Values() {
+		out = append(out, ElevatorView{
+			ID: e.ID, Point: e.Position, Size: e.Size, Velocity: e.Velocity, State: uint8(e.State),
+		})
+	}
+	return out
+
+}
+
+func (s *Session) updateElevators(dt float32) {
+	s.ecs.Store[components.Elevator]().Each(func(entity_id ecs.EntityID, e *components.Elevator) {
+
+		old := e.Position
+		if e.State == components.ElevatorWaiting {
+
+			e.WaitTimer -= dt
+			if e.WaitTimer <= 0 {
+
+				e.WaitTimer = 0
+				e.ContinueRoute()
+
+			}
+
+		}
+		if e.State == components.ElevatorMoving {
+
+			goal := e.Points[e.Index].Position
+			delta := goal.Sub(e.Position)
+			dist := delta.Length()
+			step := e.Speed * dt
+			if dist <= step || dist < 1e-5 {
+				e.Position = goal
+			} else {
+				e.Position = e.Position.Add(delta.Scale(step / dist))
+			}
+
+		}
+		move := e.Position.Sub(old)
+		if move.LengthSquared() > 0 {
+
+			blocked := false
+			type movedRider struct {
+				actor *Actor
+				pos   maths.Vec3
+			}
+			moved := make([]movedRider, 0, len(e.Riders))
+			for _, a := range s.actorList() {
+
+				if a.Alive == false || e.Riders[uint32(a.ID)] == false {
+					continue
+				}
+				old_pos := a.Position
+				want := old_pos.Add(move)
+				if s.World != nil {
+
+					p := a.Profile()
+					capsule := profileCapsule(p, want)
+					pushed, hit := s.World.ResolveCapsule(capsule)
+					if hit && pushed.A.Distance(capsule.A) > 0.03 {
+
+						blocked = true
+						break
+
+					}
+
+				}
+				moved = append(moved, movedRider{actor: a, pos: want})
+
+			}
+			if blocked == true {
+
+				e.Position = old
+				e.Velocity = maths.Vec3{}
+
+			} else {
+
+				for _, m := range moved {
+					m.actor.Position = m.pos
+				}
+				if dt > 0 {
+					e.Velocity = move.Scale(1 / dt)
+				}
+
+			}
+
+		} else {
+			e.Velocity = maths.Vec3{}
+		}
+		if e.State == components.ElevatorMoving && e.Position.Distance(e.Points[e.Index].Position) < 1e-4 {
+			e.OnArrival()
+		}
+		s.syncElevatorPhysicsBody(entity_id, e)
+
+	})
+}
+
+func (s *Session) applyElevatorSupport(a *Actor, prev_y float32) {
+
+	old_support := a.SupportVelocity
+	a.SupportVelocity = maths.Vec3{}
+	supported := false
+	vertical_vel := a.Velocity.Y + a.Momentum.Y
+	for _, e := range s.ecs.Store[components.Elevator]().Values() {
+
+		top := e.Position.Y + e.Size.Y*0.5
+		if elevatorFootprintContains(a.Position, e.Position, e.Size, 0.25) == false {
+			continue
+		}
+		if a.Position.Y <= top+0.16 && a.Position.Y >= top-0.5 &&
+			prev_y >= top-0.35 && vertical_vel <= 0.5 {
+
+			a.Position.Y = top
+			a.Velocity.Y = 0
+			a.Momentum.Y = 0
+			a.Grounded = true
+			a.SupportVelocity = e.Velocity
+			supported = true
+			if e.Riders[uint32(a.ID)] == false {
+
+				e.Riders[uint32(a.ID)] = true
+				if e.Activation == levels.ElevatorActivationRider {
+					e.StartTrip()
+				}
+
+			}
+			break
+
+		}
+
+	}
+	if supported == true {
+		return
+	}
+	for _, e := range s.ecs.Store[components.Elevator]().Values() {
+		if e.Riders[uint32(a.ID)] == true {
+			delete(e.Riders, uint32(a.ID))
+		}
+	}
+	if old_support.LengthSquared() > 0 {
+
+		a.Momentum = a.Momentum.Add(old_support)
+		a.momentumClamp()
+
+	}
+
+}
+
+// resolveElevatorBoxes keeps actors solid against moving platforms from the
+// side and below. Top-surface support is handled by applyElevatorSupport.
+func (s *Session) actorOnPole(a *Actor) bool {
+
+	if s.ecs.Store[components.PoleVolume]().Len() != 0 {
+
+		hits := s.triggerCapsuleEntities(a)
+		has_physics := s.hasPhysicsTriggers()
+		on_pole := false
+		s.ecs.Store[components.PoleVolume]().Each(func(entity_id ecs.EntityID, p *components.PoleVolume) {
+
+			if on_pole == true {
+				return
+			}
+			if has_physics == true {
+
+				if hits[entity_id] == true {
+					on_pole = true
+				}
+				return
+
+			}
+			if actorOverlapsTileVolume(a, p.Min, p.Max) == true {
+				on_pole = true
+			}
+
+		})
+		return on_pole
+
+	} else {
+		return false
+	}
+
+}
+
+func (s *Session) resolveKeyDoorBlocking(prev_positions []maths.Vec3) {
+	for idx, a := range s.actorList() {
+
+		if a.Alive == false || a.Kind != KindKeen {
+			continue
+		}
+		hits := s.triggerCapsuleEntities(a)
+		has_physics := s.hasPhysicsTriggers()
+		s.ecs.Store[components.KeyDoor]().Each(func(entity_id ecs.EntityID, d *components.KeyDoor) {
+
+			if d.Open == true {
+				return
+			}
+			if has_physics == true {
+				if hits[entity_id] == false {
+
+					return
+				}
+			} else if actorOverlapsVolume(a, d.Position, d.Size, d.Radius) == false {
+				return
+			}
+			if a.Keys&d.Key != 0 {
+
+				a.Keys &^= d.Key
+				d.Open = true
+				s.events = append(s.events, Event{
+					Tick: s.tick, Type: EventDoorOpen, Actor: a.ID, Slot: a.Owner,
+					Team: a.Team, Point: d.Position,
+				})
+
+			} else if idx < len(prev_positions) {
+
+				a.Position = prev_positions[idx]
+				a.Velocity.X = 0
+				a.Velocity.Z = 0
+
+			}
+
+		})
+
+	}
+}
+
+func (s *Session) applyHazardTiles() {
+
+	if s.ecs.Store[components.HazardVolume]().Len() == 0 {
+		return
+	}
+	for _, a := range s.actorList() {
+
+		if a.Alive == false || a.SpawnProtection > 0 {
+			continue
+		}
+		hits := s.triggerCapsuleEntities(a)
+		has_physics := s.hasPhysicsTriggers()
+		var hit_hazard *components.HazardVolume
+		s.ecs.Store[components.HazardVolume]().Each(func(entity_id ecs.EntityID, h *components.HazardVolume) {
+
+			if hit_hazard != nil {
+				return
+			}
+			if has_physics == true {
+
+				if hits[entity_id] == true {
+					hit_hazard = h
+				}
+				return
+
+			}
+			center := h.Min.Add(h.Max).Scale(0.5)
+			size := h.Max.Sub(h.Min)
+			if actorOverlapsVolume(a, center, size, 0) == true {
+				hit_hazard = h
+			}
+
+		})
+		for _, h := range []*components.HazardVolume{hit_hazard} {
+
+			if h == nil {
+				continue
+			}
+			a.Alive = false
+			a.RespawnTimer = 0.75
+			a.Velocity = maths.Vec3{}
+			a.Momentum = maths.Vec3{}
+			a.SupportVelocity = maths.Vec3{}
+			a.Charge = ChargeNone
+			a.ChargeTimer = 0
+			a.ChargeHit = false
+			a.Reloading = false
+			a.ReloadTimer = 0
+			a.Focus = 0
+			a.path = nil
+			s.events = append(s.events, Event{
+				Tick: s.tick, Type: EventHazard, Actor: a.ID, Slot: a.Owner,
+				Team: a.Team, Point: a.Position,
+			})
+			break
+
+		}
+
+	}
+
+}
+
+func (s *Session) updatePickups() {
+
+	if s.ecs.Store[components.Pickup]().Len() == 0 {
+		return
+	}
+	s.ecs.Store[components.Pickup]().Each(func(entity_id ecs.EntityID, p *components.Pickup) {
+
+		if p.Collected == true {
+			return
+		}
+		for _, a := range s.actorList() {
+
+			if a.Alive == false || a.Kind != KindKeen {
+				continue
+			}
+			if s.hasPhysicsTriggers() == true {
+
+				hits := s.triggerCapsuleEntities(a)
+				if hits[entity_id] == false {
+					continue
+				}
+
+			} else {
+
+				dx := a.Position.X - p.Position.X
+				dz := a.Position.Z - p.Position.Z
+				if dx*dx+dz*dz > p.Radius*p.Radius {
+					continue
+				}
+				if math.Abs(float64(a.Position.Y-p.Position.Y)) > 2.5 {
+					continue
+				}
+
+			}
+			if s.applyPickup(a, p) == false {
+				continue
+			}
+			p.Collected = true
+			s.events = append(s.events, Event{
+				Tick: s.tick, Type: EventPickup, Actor: a.ID, Slot: a.Owner,
+				Team: a.Team, Point: p.Position,
+			})
+			break
+
+		}
+
+	})
+
+}
+
+func (s *Session) applyPickup(a *Actor, p *components.Pickup) bool {
+
+	item := strings.ToLower(strings.TrimSpace(p.Item))
+	score := p.Score
+	default_score := func(v int) int {
+
+		if score != 0 {
+			return score
+		} else {
+			return v
+		}
+
+	}
+	switch item {
+
+	case "blue_key", "key_blue":
+		a.Keys |= KeyBlue
+		score = default_score(100)
+
+	case "yellow_key", "key_yellow":
+		a.Keys |= KeyYellow
+		score = default_score(100)
+
+	case "red_key", "key_red":
+		a.Keys |= KeyRed
+		score = default_score(100)
+
+	case "green_key", "key_green":
+		a.Keys |= KeyGreen
+		score = default_score(100)
+
+	case "pogo":
+		if s.Rules.PogoAllowed == true {
+
+			a.PogoEnabled = true
+			score = default_score(100)
+
+		} else {
+			return false
+		}
+
+	case "gun":
+		a.HasGun = true
+		amount := p.Amount
+		if amount <= 0 {
+			amount = 20
+		}
+		if a.Ammo >= 0 {
+			a.Ammo += amount
+		} else {
+			a.Magazine = a.Weapon.Magazine
+		}
+		score = default_score(100)
+
+	case "pizza":
+		amount := p.Amount
+		if amount <= 0 {
+			amount = 25
+		}
+		a.Health += amount
+		if a.Health > a.MaxHealth {
+			a.Health = a.MaxHealth
+		}
+
+	case "soda":
+		amount := p.Amount
+		if amount <= 0 {
+			amount = 10
+		}
+		if a.Ammo >= 0 {
+			a.Ammo += amount
+		}
+
+	case "lollipop", "book", "bear":
+		score = default_score(50)
+
+	default:
+		if score <= 0 {
+			return false
+		}
+
+	}
+	a.PickupScore += score
+	return true
+
+}
+
+func (s *Session) activateSwitch(sw *components.Switch, actor *Actor) {
+
+	if sw.LinkDoor != 0 {
+		if d, ok := s.ecs.Get[components.KeyDoor](sw.LinkDoor); ok == true {
+			if d.Open == false {
+
+				d.Open = true
+				s.events = append(s.events, Event{
+					Tick: s.tick, Type: EventDoorOpen, Actor: actor.ID, Slot: actor.Owner,
+					Team: actor.Team, Point: d.Position,
+				})
+
+			}
+		}
+	}
+	if sw.LinkElevator != 0 {
+		if e, ok := s.ecs.Get[components.Elevator](sw.LinkElevator); ok == true {
+			e.StartTrip()
+		}
+	}
+
+}
+
+// configureLevelEntities attaches checkpoint and door components to the
+// entities created by game/world, then optionally relocates the first human
+// slot to an entry spawn entity.
+func (s *Session) configureLevelEntities(level *levels.Level, entry_spawn string) error {
+
+	door_entities := make(map[string]ecs.EntityID)
+	for _, e := range level.Entities {
+		switch e.Type {
+
+		case "checkpoint":
+			props, err := levels.DecodeEntityProps[levels.CheckpointProps](e)
+			if err == nil {
+
+				size, radius := props.ResolveVolume(levels.Vec3{2, 3, 2})
+				entity_id := s.entityForSource(e.ID)
+				if err := s.ecs.Set(entity_id, components.Checkpoint{
+					ID:       e.ID,
+					Position: e.Transform.Position.Vector().Add(props.OffsetVector().Vector()),
+					Volume:   size.Vector(), Radius: radius, SaveState: props.SavesState(),
+				}); err != nil {
+					return err
+				}
+
+			} else {
+				return fmt.Errorf("session.Session.ConfigureLevelEntities: Checkpoint %q: %w", e.ID, err)
+			}
+
+		case "exit", "level_exit":
+			props, err := levels.DecodeEntityProps[levels.ExitProps](e)
+			if err == nil {
+
+				size, radius := props.ResolveVolume(levels.Vec3{2, 3, 2})
+				entity_id := s.entityForSource(e.ID)
+				door := components.Door{
+					ID: e.ID, Kind: components.DoorLevelExit,
+					Position: e.Transform.Position.Vector().Add(props.OffsetVector().Vector()),
+					Yaw:      e.Transform.Rotation[1] * maths.DegToRad, Volume: size.Vector(), Radius: radius,
+					TargetLevel: props.TargetLevel, Cooldown: 0.5,
+				}
+				s.copyDoorRuntimeState(entity_id, &door)
+				if err := s.ecs.Set(entity_id, door); err == nil {
+					door_entities[e.ID] = entity_id
+				} else {
+					return err
+				}
+
+			} else {
+				return fmt.Errorf("session.Session.ConfigureLevelEntities: Exit %q: %w", e.ID, err)
+			}
+
+		case "sublevel_door":
+			props, err := levels.DecodeEntityProps[levels.SublevelDoorProps](e)
+			if err == nil {
+
+				size, radius := props.ResolveVolume(levels.Vec3{2, 3, 2})
+				entity_id := s.entityForSource(e.ID)
+				door := components.Door{
+					ID: e.ID, Kind: components.DoorSublevel,
+					Position: e.Transform.Position.Vector().Add(props.OffsetVector().Vector()),
+					Yaw:      e.Transform.Rotation[1] * maths.DegToRad, Volume: size.Vector(), Radius: radius,
+					TargetLevel: props.TargetLevel, TargetSpawn: props.TargetSpawn,
+					ReturnSpawn: props.ReturnSpawn, Cooldown: 0.5,
+				}
+				s.copyDoorRuntimeState(entity_id, &door)
+				if err := s.ecs.Set(entity_id, door); err == nil {
+					door_entities[e.ID] = entity_id
+				} else {
+					return err
+				}
+
+			} else {
+				return fmt.Errorf("session.Session.ConfigureLevelEntities: Sublevel door %q: %w", e.ID, err)
+			}
+
+		case "transport_door":
+			props, err := levels.DecodeEntityProps[levels.TransportDoorProps](e)
+			if err == nil {
+
+				size, radius := props.ResolveVolume(levels.Vec3{2, 3, 2})
+				door := components.Door{
+					ID: e.ID, Kind: components.DoorTransport,
+					Position: e.Transform.Position.Vector().Add(props.OffsetVector().Vector()),
+					Yaw:      e.Transform.Rotation[1] * maths.DegToRad, Volume: size.Vector(), Radius: radius,
+					Link: props.Link, Cooldown: props.Cooldown,
+					ExitYaw: e.Transform.Rotation[1] * maths.DegToRad,
+				}
+				if props.TargetRotation != nil {
+					door.DestYaw = props.TargetRotation[1] * maths.DegToRad
+				}
+				if props.TargetPosition != nil {
+
+					v := props.TargetPosition.Vector()
+					door.DestPos = &v
+
+				}
+				if props.ExitPosition != nil {
+
+					v := props.ExitPosition.Vector()
+					door.ExitPos = &v
+
+				}
+				if props.ExitRotation != nil {
+					door.ExitYaw = props.ExitRotation[1] * maths.DegToRad
+				}
+				entity_id := s.entityForSource(e.ID)
+				s.copyDoorRuntimeState(entity_id, &door)
+				if err := s.ecs.Set(entity_id, door); err == nil {
+					door_entities[e.ID] = entity_id
+				} else {
+					return err
+				}
+
+			} else {
+				return fmt.Errorf("session.Session.ConfigureLevelEntities: Transport door %q: %w", e.ID, err)
+			}
+
+		}
+	}
+	// Resolve transport links after all doors exist.
+	var link_err error
+	s.ecs.Store[components.Door]().Each(func(entity_id ecs.EntityID, d *components.Door) {
+
+		if link_err != nil || d.Kind != components.DoorTransport {
+			return
+		}
+		if d.Link != "" {
+
+			target_entity, ok := door_entities[d.Link]
+			if ok == false {
+
+				link_err = fmt.Errorf("session.Session.ConfigureLevelEntities: Transport door %q links to missing door %q", d.ID, d.Link)
+				return
+
+			}
+			d.DestEntity = target_entity
+			target, target_ok := s.ecs.Get[components.Door](target_entity)
+			if target_ok == false {
+
+				link_err = fmt.Errorf("session.Session.ConfigureLevelEntities: Transport door %q links to missing door component %q", d.ID, d.Link)
+				return
+
+			}
+			if d.DestPos == nil {
+				if target.ExitPos != nil {
+
+					tp := *target.ExitPos
+					d.DestPos = &tp
+					d.DestYaw = target.ExitYaw
+
+				} else {
+
+					tp := target.Position
+					d.DestPos = &tp
+					d.DestYaw = target.Yaw
+
+				}
+			}
+
+		}
+		if d.DestPos == nil {
+
+			link_err = fmt.Errorf("session.Session.ConfigureLevelEntities: Transport door %q has no destination", d.ID)
+			return
+
+		}
+		if d.Cooldown < 0 {
+			d.Cooldown = 0
+		}
+
+	})
+	if link_err == nil {
+
+		if entry_spawn != "" {
+			for _, e := range level.Entities {
+				if e.ID == entry_spawn {
+
+					for _, a := range s.actorList() {
+						if a.Kind == KindKeen && a.Owner == 0 {
+
+							a.Position = e.Transform.Position.Vector()
+							a.Yaw = e.Transform.Rotation[1] * maths.DegToRad
+							a.Velocity = maths.Vec3{}
+							break
+
+						}
+					}
+					break
+
+				}
+			}
+		}
+		return nil
+
+	} else {
+		return link_err
+	}
+
+}
+
+// copyDoorRuntimeState preserves entry/cooldown state across live patches.
+func (s *Session) copyDoorRuntimeState(entity_id ecs.EntityID, door *components.Door) {
+
+	old, ok := s.ecs.Get[components.Door](entity_id)
+	if ok == false {
+		return
+	}
+	door.Inside = old.Inside
+	door.Cooldowns = old.Cooldowns
+
+}
+
+// Doors returns read-only transport/exit door state.
+func (s *Session) Doors() []DoorView {
+
+	out := make([]DoorView, 0)
+	if (s == nil || s.ecs == nil) == false {
+
+		s.ecs.Store[components.Door]().Each(func(entity_id ecs.EntityID, d *components.Door) {
+
+			var dest *maths.Vec3
+			if d.DestPos != nil {
+
+				v := *d.DestPos
+				dest = &v
+
+			}
+			out = append(out, DoorView{
+				ID: d.ID, Position: d.Position, Yaw: d.Yaw,
+				Volume: d.Volume, Radius: d.Radius, Link: d.Link,
+				DestPos: dest, DestYaw: d.DestYaw,
+			})
+
+		})
+		return out
+
+	} else {
+		return out
+	}
+
+}
+
+// TakeTransition returns and clears any pending level transition.
+func (s *Session) TakeTransition() *Transition {
+
+	if s.pendingTransit != nil {
+
+		t := *s.pendingTransit
+		s.pendingTransit = nil
+		return &t
+
+	} else {
+		return nil
+	}
+
+}
+
+// CheckpointID returns the active checkpoint entity ID for an actor, if any.
+func (s *Session) CheckpointID(actor ActorID) string {
+	return s.savedCheck[actor].ID
+}
+
+func (s *Session) clearDoorInsideFor(actor ActorID) {
+
+	if s.ecs == nil {
+		return
+	}
+	s.ecs.Store[components.Door]().Each(func(entity_id ecs.EntityID, d *components.Door) {
+		if d.Inside != nil {
+			delete(d.Inside, uint32(actor))
+		}
+	})
+
+}
+
+func (s *Session) updateLevelTriggers(dt float32) {
+
+	checkpoints := s.ecs.Store[components.Checkpoint]()
+	doors := s.ecs.Store[components.Door]()
+	switches := s.ecs.Store[components.Switch]()
+	if checkpoints.Len() == 0 && doors.Len() == 0 && switches.Len() == 0 {
+		return
+	}
+	// Advance per-door cooldown timers.
+	doors.Each(func(entity_id ecs.EntityID, d *components.Door) {
+		for actor_id, remaining := range d.Cooldowns {
+			if remaining -= dt; remaining <= 0 {
+				delete(d.Cooldowns, actor_id)
+			} else {
+				d.Cooldowns[actor_id] = remaining
+			}
+		}
+	})
+	switches.Each(func(entity_id ecs.EntityID, sw *components.Switch) {
+		if sw.CooldownTimer > 0 {
+
+			sw.CooldownTimer -= dt
+			if sw.CooldownTimer < 0 {
+				sw.CooldownTimer = 0
+			}
+
+		}
+	})
+	for _, a := range s.actorList() {
+
+		if a.Alive == false || a.Kind != KindKeen || a.Owner < 0 {
+			continue
+		}
+		point_hits := s.triggerPointEntities(a.Position)
+		has_physics := s.hasPhysicsTriggers()
+		// Checkpoints activate once per actor as they enter the volume.
+		checkpoints.Each(func(entity_id ecs.EntityID, cp *components.Checkpoint) {
+
+			if has_physics == true {
+				if point_hits[entity_id] == false {
+
+					return
+				}
+			} else if insideVolume(a.Position, cp.Position, cp.Volume, cp.Radius) == false {
+				return
+			}
+			if prev, ok := s.savedCheck[a.ID]; ok && prev.ID == cp.ID {
+				return
+			}
+			state := checkpointState{
+				ID: cp.ID, Position: cp.Position, Yaw: a.Yaw,
+				Health: a.Health, Magazine: a.Magazine, SaveState: cp.SaveState,
+			}
+			if s.sharedCheckpoints == true {
+				for _, teammate := range s.actorList() {
+
+					if teammate.Kind != KindKeen {
+
+						continue
+					}
+					shared := state
+					shared.Yaw = teammate.Yaw
+					shared.Health = teammate.Health
+					shared.Magazine = teammate.Magazine
+					s.savedCheck[teammate.ID] = shared
+
+				}
+			} else {
+				s.savedCheck[a.ID] = state
+			}
+			s.events = append(s.events, Event{
+				Tick: s.tick, Type: EventCheckpoint, Actor: a.ID, Slot: a.Owner,
+				Point: cp.Position,
+			})
+
+		})
+		doors.Each(func(entity_id ecs.EntityID, d *components.Door) {
+
+			inside := false
+			if d.Kind == components.DoorTransport {
+				inside = insideDoorTrigger(a.Position, d)
+			} else if has_physics == true {
+				inside = point_hits[entity_id]
+			} else {
+				inside = insideVolume(a.Position, d.Position, d.Volume, d.Radius)
+			}
+			if d.Inside == nil {
+				d.Inside = make(map[uint32]bool)
+			}
+			was := d.Inside[uint32(a.ID)]
+			d.Inside[uint32(a.ID)] = inside
+			if inside == false || was {
+				return
+			}
+			if d.Cooldowns != nil {
+				if cd := d.Cooldowns[uint32(a.ID)]; cd > 0 {
+					return
+				}
+			}
+			switch d.Kind {
+
+			case components.DoorLevelExit, components.DoorSublevel:
+				if s.pendingTransit != nil {
+					return
+				}
+				s.pendingTransit = &Transition{
+					Level: d.TargetLevel, Spawn: d.TargetSpawn,
+					Return: d.ReturnSpawn, Done: d.Kind == components.DoorLevelExit && d.TargetLevel == "",
+				}
+				s.events = append(s.events, Event{
+					Tick: s.tick, Type: EventLevelExit, Actor: a.ID, Slot: a.Owner, Point: d.Position,
+				})
+
+			case components.DoorTransport:
+				if d.DestPos == nil {
+					return
+				}
+				a.Position = *d.DestPos
+				a.Velocity = maths.Vec3{}
+				a.Momentum = maths.Vec3{}
+				a.SupportVelocity = maths.Vec3{}
+				out_dir := TransformPortalDirection(AimDirection(a.Yaw, 0), d.Yaw, d.DestYaw)
+				if out_dir.LengthSquared() < 1e-8 {
+					out_dir = AimDirection(d.DestYaw, 0)
+				}
+				a.Yaw = YawFromDirection(out_dir)
+				a.Pitch = 0
+				a.Grounded = false
+				s.clearDoorInsideFor(a.ID)
+				if d.Cooldowns == nil {
+					d.Cooldowns = make(map[uint32]float32)
+				}
+				cd := d.Cooldown
+				if cd <= 0 {
+					cd = 0.5
+				}
+				d.Cooldowns[uint32(a.ID)] = cd
+				s.events = append(s.events, Event{
+					Tick: s.tick, Type: EventTeleport, Actor: a.ID, Slot: a.Owner,
+					Point: a.Position, Direction: AimDirection(a.Yaw, 0),
+				})
+
+			}
+
+		})
+		switches.Each(func(entity_id ecs.EntityID, sw *components.Switch) {
+
+			inside := false
+			if has_physics == true {
+				inside = point_hits[entity_id]
+			} else {
+				inside = insideVolume(a.Position, sw.Position, sw.Volume, sw.Radius)
+			}
+			if sw.Inside == nil {
+				sw.Inside = make(map[uint32]bool)
+			}
+			was := sw.Inside[uint32(a.ID)]
+			sw.Inside[uint32(a.ID)] = inside
+			if inside == false || was || sw.CooldownTimer > 0 || (sw.Once && sw.Activated) {
+				return
+			}
+			sw.Activated = true
+			sw.CooldownTimer = sw.Cooldown
+			s.activateSwitch(sw, a)
+			s.events = append(s.events, Event{
+				Tick: s.tick, Type: EventSwitch, Actor: a.ID, Slot: a.Owner, Point: sw.Position,
+			})
+
+		})
+
+	}
+
+}
+
+// DefineObjective registers an objective component entity if not present.
+func (s *Session) DefineObjective(id, description string, is_shared bool) ecs.EntityID {
+
+	if (s == nil || id == "") == false {
+
+		if s.ecs == nil {
+
+			s.ecs = ecs.NewWorld()
+		}
+
+		if s.objectiveEntities == nil {
+
+			s.objectiveEntities = make(map[string]ecs.EntityID)
+		}
+
+		if existing, ok := s.objectiveEntities[id]; ok == false {
+
+			entity_id := s.ecs.Create()
+			s.objectiveEntities[id] = entity_id
+			completed := s.objectives != nil && s.objectives[id] == true
+			_ = s.ecs.Set(entity_id, components.Objective{
+				ID: id, Description: description, Shared: is_shared, Completed: completed,
+			})
+			if completed == false && description != "" {
+
+				// Keep order of defined objectives stable when queried.
+			}
+			return entity_id
+
+		} else {
+			return existing
+		}
+
+	} else {
+		return 0
+	}
+
+}
+
+// Objectives returns all level objectives with runtime completion state.
+func (s *Session) Objectives() []ObjectiveView {
+
+	if (s == nil || s.ecs == nil) == false {
+
+		var out []ObjectiveView
+		s.ecs.Store[components.Objective]().Each(func(entity_id ecs.EntityID, objective *components.Objective) {
+
+			completed := objective.Completed
+			if s.objectives != nil && s.objectives[objective.ID] {
+
+				completed = true
+			}
+			out = append(out, ObjectiveView{
+				ID: objective.ID, Description: objective.Description,
+				Shared: objective.Shared, Completed: completed,
+			})
+
+		})
+		return out
+
+	} else {
+		return nil
+	}
+
+}
+
+// PatchLevel atomically validates and applies a level document update to the
+// running authoritative session and its ECS/physics world. Unchanged entities
+// keep their runtime components; changed entities are rebuilt. Invalid patches
+// leave the session untouched.
+func (s *Session) PatchLevel(store *assets.Store, resolver levels.AssetResolver, registry *levels.Registry, next *levels.Level) (world.PatchResult, error) {
+
+	var result world.PatchResult
+	if (s == nil || s.levelWorld == nil || next == nil) == false {
+
+		plan, err := world.PlanPatch(store, s.levelWorld.Level, next, resolver, registry)
+		if err == nil {
+
+			result, err = s.levelWorld.ApplyPatch(plan)
+			if err == nil {
+
+				s.LevelID = next.ID
+				s.Mode = next.EffectiveMode()
+				if next.Rules != nil {
+
+					s.Rules = *next.Rules
+				}
+
+				if s.scriptSystem != nil {
+
+					s.scriptSystem.Engine = s.levelWorld.Scripts
+				}
+
+				if err := s.configureLevelEntities(next, ""); err == nil {
+					if err := s.configureKeenMechanics(next); err == nil {
+						return result, nil
+					} else {
+						return result, err
+					}
+				} else {
+					return result, err
+				}
+
+			} else {
+				return result, err
+			}
+
+		} else {
+			return result, err
+		}
+
+	} else {
+		return result, nil
+	}
+
+}
+
+// attachActorPhysicsBody creates the actor's capsule body in the level physics
+// world when one is available.
+func (s *Session) attachActorPhysicsBody(entity_id ecs.EntityID, actor *Actor) {
+
+	if s.levelWorld == nil || s.levelWorld.Physics == nil {
+
+		return
+	}
+	profile := actor.Profile()
+	body_id := s.levelWorld.Physics.AddBody(physics.Body{
+		Owner:    uint64(entity_id),
+		Motion:   physics.MotionDynamic,
+		Shape:    physics.ShapeCapsule,
+		Position: actor.Position,
+		Radius:   profile.Radius,
+		Height:   profile.Height,
+		Mass:     profile.Mass,
+		Layer:    physics.LayerActor,
+		Mask:     physics.LayerWorld | physics.LayerTrigger | physics.LayerKinematic,
+	})
+	_ = s.ecs.Set(entity_id, components.Collider{
+		Body: body_id, Radius: profile.Radius, Height: profile.Height,
+		Layer: physics.LayerActor, Mask: physics.LayerWorld | physics.LayerTrigger | physics.LayerKinematic,
+	})
+
+}
+
+// syncActorPhysicsBody keeps the actor body position/velocity aligned with the
+// authoritative actor state.
+func (s *Session) syncActorPhysicsBody(entity_id ecs.EntityID, actor *Actor) {
+
+	if s.levelWorld == nil || s.levelWorld.Physics == nil {
+
+		return
+	}
+	collider, ok := s.ecs.Get[components.Collider](entity_id)
+	if ok == false || collider.Body == 0 {
+
+		return
+	}
+	s.levelWorld.Physics.SetBodyPosition(collider.Body, actor.Position)
+	if body := s.levelWorld.Physics.Body(collider.Body); body != nil {
+
+		body.Velocity = actor.Velocity
+		body.SupportVelocity = actor.SupportVelocity
+
+	}
+
+}
+
+// attachElevatorPhysicsBody creates a kinematic box body for an elevator.
+func (s *Session) attachElevatorPhysicsBody(entity_id ecs.EntityID, elevator *components.Elevator) {
+
+	if s.levelWorld == nil || s.levelWorld.Physics == nil {
+
+		return
+	}
+	body_id := s.levelWorld.Physics.AddBody(physics.Body{
+		Owner:       uint64(entity_id),
+		Motion:      physics.MotionKinematic,
+		Shape:       physics.ShapeBox,
+		Position:    elevator.Position,
+		HalfExtents: elevator.Size.Scale(0.5),
+		Layer:       physics.LayerKinematic,
+		Mask:        physics.LayerWorld | physics.LayerActor,
+	})
+	_ = s.ecs.Set(entity_id, components.Collider{
+		Body: body_id, Height: elevator.Size.Y, Layer: physics.LayerKinematic, Mask: physics.LayerWorld | physics.LayerActor,
+	})
+
+}
+
+// syncElevatorPhysicsBody updates a moving platform body.
+func (s *Session) syncElevatorPhysicsBody(entity_id ecs.EntityID, elevator *components.Elevator) {
+
+	if s.levelWorld == nil || s.levelWorld.Physics == nil {
+
+		return
+	}
+	collider, ok := s.ecs.Get[components.Collider](entity_id)
+	if ok == false || collider.Body == 0 {
+
+		return
+	}
+	s.levelWorld.Physics.SetBodyPosition(collider.Body, elevator.Position)
+	if body := s.levelWorld.Physics.Body(collider.Body); body != nil {
+
+		body.Velocity = elevator.Velocity
+	}
+
+}
+
+// snapshotScriptState captures entity variables and tags keyed by stable source
+// IDs so snapshots do not depend on runtime ECS slot numbering.
+func (s *Session) snapshotScriptState() ([]ScriptVariableView, []ScriptTagView) {
+
+	if (s == nil || s.ecs == nil) == false {
+
+		var variables []ScriptVariableView
+		s.ecs.Store[components.Variables]().Each(func(entity_id ecs.EntityID, value *components.Variables) {
+
+			source_id := s.sourceIDForEntity(entity_id)
+			if source_id == "" {
+
+				return
+			}
+
+			names := make([]string, 0, len(value.Values))
+			for name := range value.Values {
+
+				names = append(names, name)
+			}
+			sort.Strings(names)
+			for _, name := range names {
+
+				variables = append(variables, ScriptVariableView{
+					Entity: source_id, Name: name, Value: value.Values[name],
+				})
+			}
+
+		})
+		sort.Slice(variables, func(i, j int) bool {
+
+			if variables[i].Entity == variables[j].Entity {
+				return variables[i].Name < variables[j].Name
+			} else {
+				return variables[i].Entity < variables[j].Entity
+			}
+
+		})
+
+		var tags []ScriptTagView
+		s.ecs.Store[components.Tags]().Each(func(entity_id ecs.EntityID, value *components.Tags) {
+
+			source_id := s.sourceIDForEntity(entity_id)
+			if source_id == "" {
+
+				return
+			}
+
+			for _, tag := range value.Values {
+
+				tags = append(tags, ScriptTagView{Entity: source_id, Tag: tag})
+			}
+
+		})
+		sort.Slice(tags, func(i, j int) bool {
+
+			if tags[i].Entity == tags[j].Entity {
+				return tags[i].Tag < tags[j].Tag
+			} else {
+				return tags[i].Entity < tags[j].Entity
+			}
+
+		})
+		return variables, tags
+
+	} else {
+		return nil, nil
+	}
+
+}
+
+// sourceIDForEntity returns the authored source ID for an entity.
+func (s *Session) sourceIDForEntity(entity_id ecs.EntityID) string {
+
+	if s.levelWorld != nil && s.levelWorld.Builder != nil {
+		for source_id, mapped := range s.levelWorld.Entities {
+			if mapped == entity_id {
+
+				return source_id
+			}
+		}
+	}
+	if identity, ok := s.ecs.Get[components.Identity](entity_id); ok == false {
+		return ""
+	} else {
+		return identity.SourceID
+	}
+
+}
+
+// ApplyScriptState replaces replicated script objectives, variables, and tags
+// in the session ECS world.
+func (s *Session) ApplyScriptState(snap Snapshot) {
+
+	if s == nil {
+
+		return
+	}
+	if s.ecs == nil {
+
+		s.ecs = ecs.NewWorld()
+	}
+	s.objectives = make(map[string]bool, len(snap.Objectives))
+	s.objectiveOrder = append([]string(nil), snap.Objectives...)
+	for _, id := range snap.Objectives {
+
+		s.objectives[id] = true
+		entity_id := s.DefineObjective(id, "", true)
+		if entity_id != 0 {
+			if objective, ok := s.ecs.Get[components.Objective](entity_id); ok == true {
+				objective.Completed = true
+			}
+		}
+
+	}
+	for _, variable := range snap.Variables {
+
+		entity_id := s.entityForSource(variable.Entity)
+		if variables, ok := s.ecs.Get[components.Variables](entity_id); ok == true {
+
+			variables.Set(variable.Name, variable.Value)
+		} else {
+
+			variables := components.Variables{}
+			variables.Set(variable.Name, variable.Value)
+			_ = s.ecs.Set(entity_id, variables)
+
+		}
+
+	}
+	// Clear existing tag components before applying the replicated tag set.
+	s.ecs.Store[components.Tags]().Each(func(entity_id ecs.EntityID, value *components.Tags) {
+		value.Values = nil
+	})
+	for _, tag := range snap.Tags {
+
+		entity_id := s.entityForSource(tag.Entity)
+		if tags, ok := s.ecs.Get[components.Tags](entity_id); ok == true {
+
+			tags.Add(tag.Tag)
+		} else {
+
+			tags := components.Tags{}
+			tags.Add(tag.Tag)
+			_ = s.ecs.Set(entity_id, tags)
+
+		}
+
+	}
+	s.ecs.Store[script.Timers]().Each(func(entity_id ecs.EntityID, timers *script.Timers) {
+		timers.Items = nil
+	})
+	for _, timer_view := range snap.Timers {
+
+		entity_id := s.entityForSource(timer_view.Entity)
+		var timer_args script.Args
+		if len(timer_view.ArgsJSON) > 0 {
+
+			var raw map[string]any
+			if json.Unmarshal(timer_view.ArgsJSON, &raw) == nil {
+
+				timer_args = script.Args(raw)
+			}
+
+		}
+		timer := script.Timer{
+			ID: timer_view.ID, Event: timer_view.Event, Args: timer_args,
+			Remaining: timer_view.Remaining, Repeat: timer_view.Repeat,
+		}
+		if timers, ok := s.ecs.Get[script.Timers](entity_id); ok == true {
+
+			timers.Add(timer)
+		} else {
+
+			timers := script.Timers{}
+			timers.Add(timer)
+			_ = s.ecs.Set(entity_id, timers)
+
+		}
+
+	}
+	s.applySpawnedEntities(snap.Spawned)
+
+}
+
+// snapshotScriptTimers captures scheduled script events by source ID.
+func (s *Session) snapshotScriptTimers() []ScriptTimerView {
+
+	if (s == nil || s.ecs == nil) == false {
+
+		var out []ScriptTimerView
+		s.ecs.Store[script.Timers]().Each(func(entity_id ecs.EntityID, timers *script.Timers) {
+
+			source_id := s.sourceIDForEntity(entity_id)
+			if source_id == "" {
+
+				return
+			}
+
+			for _, timer := range timers.Items {
+
+				var args_json []byte
+				if timer.Args != nil {
+
+					args_json, _ = json.Marshal(map[string]any(timer.Args))
+				}
+
+				out = append(out, ScriptTimerView{
+					Entity: source_id, ID: timer.ID, Event: timer.Event,
+					Remaining: timer.Remaining, Repeat: timer.Repeat, ArgsJSON: args_json,
+				})
+
+			}
+
+		})
+		sort.Slice(out, func(i, j int) bool {
+
+			if out[i].Entity == out[j].Entity {
+				return out[i].ID < out[j].ID
+			} else {
+				return out[i].Entity < out[j].Entity
+			}
+
+		})
+		return out
+
+	} else {
+		return nil
+	}
+
+}
+
+// snapshotSpawnedEntities captures runtime script-spawned prefab entities.
+func (s *Session) snapshotSpawnedEntities() []SpawnedEntityView {
+
+	if (s == nil || s.ecs == nil) == false {
+
+		var out []SpawnedEntityView
+		s.ecs.Store[components.Spawned]().Each(func(entity_id ecs.EntityID, spawned *components.Spawned) {
+
+			source_id := s.sourceIDForEntity(entity_id)
+			if source_id == "" {
+
+				return
+			}
+
+			transform := maths.Transform{Scale: maths.V3(1, 1, 1)}
+			if stored, ok := s.ecs.Get[components.Transform](entity_id); ok == true {
+
+				transform = stored.Value
+			}
+
+			out = append(out, SpawnedEntityView{
+				SourceID: source_id, Prefab: spawned.Prefab, Transform: transform,
+				Properties: append([]byte(nil), spawned.Properties...),
+			})
+
+		})
+		sort.Slice(out, func(i, j int) bool { return out[i].SourceID < out[j].SourceID })
+		return out
+
+	} else {
+		return nil
+	}
+
+}
+
+// applySpawnedEntities synchronizes runtime-spawned prefab entities with a
+// replicated snapshot, removing stale local spawns and creating/updating the
+// desired set idempotently.
+func (s *Session) applySpawnedEntities(views []SpawnedEntityView) {
+
+	if s == nil || s.ecs == nil {
+
+		return
+	}
+
+	desired := make(map[string]SpawnedEntityView, len(views))
+	for _, view := range views {
+
+		desired[view.SourceID] = view
+	}
+
+	type local_spawn struct {
+		entity_id ecs.EntityID
+		source_id string
+	}
+	var existing []local_spawn
+	s.ecs.Store[components.Spawned]().Each(func(entity_id ecs.EntityID, spawned *components.Spawned) {
+		existing = append(existing, local_spawn{entity_id: entity_id, source_id: s.sourceIDForEntity(entity_id)})
+	})
+	local_by_source := make(map[string]ecs.EntityID, len(existing))
+	for _, item := range existing {
+
+		if _, wanted := desired[item.source_id]; wanted == false {
+
+			s.destroyReplicatedEntity(item.entity_id)
+			continue
+
+		}
+
+		local_by_source[item.source_id] = item.entity_id
+
+	}
+	for source_id, view := range desired {
+
+		if entity_id, ok := local_by_source[source_id]; ok == true {
+
+			if transform, found := s.ecs.Get[components.Transform](entity_id); found == true {
+
+				transform.Reset(view.Transform)
+			}
+
+			_ = s.ecs.Set(entity_id, components.Spawned{
+				Prefab: view.Prefab, Properties: append([]byte(nil), view.Properties...),
+			})
+			continue
+
+		}
+
+		if s.levelWorld == nil || s.levelWorld.Builder == nil {
+
+			continue
+		}
+
+		var properties any
+		if len(view.Properties) > 0 {
+
+			registry := levels.BuiltinRegistry()
+			if registry.Has(view.Prefab) == true {
+
+				decoded, err := registry.Decode(view.Prefab, json.RawMessage(view.Properties))
+				if err == nil {
+
+					properties = decoded
+				}
+
+			}
+
+		}
+
+		created, err := s.levelWorld.Builder.Spawn(view.Prefab, scene.Placement{
+			ID: source_id, Prefab: view.Prefab, Transform: view.Transform, Properties: properties,
+		})
+		if err != nil || len(created) == 0 {
+
+			continue
+		}
+
+		_ = s.ecs.Set(created[0], components.Spawned{
+			Prefab: view.Prefab, Properties: append([]byte(nil), view.Properties...),
+		})
+
+	}
+
+}
+
+// destroyReplicatedEntity removes a spawned entity and its physics body.
+func (s *Session) destroyReplicatedEntity(entity_id ecs.EntityID) {
+
+	if collider, ok := s.ecs.Get[components.Collider](entity_id); ok == true && collider.Body != 0 && s.levelWorld != nil && s.levelWorld.Physics != nil {
+
+		s.levelWorld.Physics.RemoveBody(collider.Body)
+	}
+
+	s.ecs.Destroy(entity_id)
+
+}
+
+type Session struct {
+	LevelID         levels.LevelID
+	Rules           levels.Rules
+	Mode            levels.Mode
+	World           physics.Space
+	Config          Config
+	friendlyFire    bool
+	spawnProtection float32
+
+	tick     uint64
+	time     float32
+	nextID   ActorID
+	commands []Command
+	score    [3]int
+	winner   Team
+	events   []Event
+
+	savedCheck     map[ActorID]checkpointState
+	pendingTransit *Transition
+
+	ecs               *ecs.World
+	levelWorld        *world.LevelWorld
+	actorEntities     map[ActorID]ecs.EntityID
+	scriptSystem      *script.System
+	cameraRequests    []camera.Request
+	scriptEmitted     []script.Emitted
+	scriptsStarted    bool
+	objectives        map[string]bool
+	objectiveOrder    []string
+	objectiveEntities map[string]ecs.EntityID
+	sharedCheckpoints bool
+	scheduler         *ecs.Scheduler
+	tickState         tickState
+}
+
+// NewFromLevel builds a session from a validated level. Spawn markers are
+// read from entities named keen_spawn, yorp_spawn, garg_spawn, and vorticon_spawn.
+func NewFromLevel(level *levels.Level, physical_world *physics.Mesh, cfg Config) (*Session, error) {
+
+	if level == nil {
+		return nil, errors.New("nil level")
+	} else if level.Rules == nil {
+		return nil, fmt.Errorf("session.NewFromLevel: Level %q has no explicit rules", level.ID)
+	} else {
+
+		mode := level.EffectiveMode()
+		descriptor, has_mode := modes.BuiltinRegistry().Get(mode)
+		if has_mode == true {
+
+			if len(cfg.Players) > 0 {
+
+				if err := descriptor.ValidatePlayerCount(len(cfg.Players)); err == nil {
+					if mode != levels.ModeArena {
+						for i, player := range cfg.Players {
+							if player.Team == TeamAlien {
+								return nil, fmt.Errorf("session.NewFromLevel: Player %d: team alien is only supported in arena mode", i)
+							}
+						}
+					}
+				} else {
+					return nil, err
+				}
+
+			}
+			var markers []SpawnMarker
+			for _, e := range level.Entities {
+
+				var kind ActorKind
+				slot := 0
+				switch e.Type {
+
+				case "keen_spawn":
+					kind = KindKeen
+					props, perr := levels.DecodeEntityProps[levels.SpawnProps](e)
+					if perr == nil {
+						slot = props.Slot
+					} else {
+						return nil, fmt.Errorf("session.NewFromLevel: keen_spawn %q: %w", e.ID, perr)
+					}
+
+				case "yorp_spawn":
+					kind = KindYorp
+
+				case "garg_spawn":
+					kind = KindGarg
+
+				case "vorticon_spawn":
+					kind = KindVorticon
+
+				default:
+					continue
+
+				}
+				markers = append(markers, SpawnMarker{
+					Kind: kind, Position: e.Transform.Position.Vector(),
+					Yaw: e.Transform.Rotation[1] * maths.DegToRad, Slot: slot,
+				})
+
+			}
+			if level.Rules.FriendlyFire != nil {
+
+				cfg.FriendlyFire = *level.Rules.FriendlyFire
+			}
+			s, err := New(cfg, physical_world, *level.Rules, level.Spawn.Position.Vector(), markers)
+			if err == nil {
+
+				s.LevelID = level.ID
+				s.Mode = mode
+				if level.Rules.SharedCheckpoints != nil {
+					s.sharedCheckpoints = level.Rules.SharedCheckpointsEnabled()
+				} else {
+					s.sharedCheckpoints = modes.BuiltinRegistry().Resolve(mode).SharedCheckpoints
+				}
+				built, build_err := world.BuildEntities(level, physics.NewWorld(physical_world))
+				if build_err == nil {
+
+					s.attachLevelWorld(built)
+					s.World = built.Physics.FilteredSpace(physics.LayerWorld | physics.LayerKinematic)
+					if err := s.configureLevelEntities(level, cfg.EntrySpawn); err == nil {
+						if err := s.configureKeenMechanics(level); err == nil {
+
+							for _, objective := range level.Objectives {
+								s.DefineObjective(objective.ID, objective.Description, objective.Shared)
+							}
+							return s, nil
+
+						} else {
+							return nil, err
+						}
+					} else {
+						return nil, err
+					}
+
+				} else {
+					return nil, build_err
+				}
+
+			} else {
+				return nil, err
+			}
+
+		} else {
+			return nil, fmt.Errorf("session.NewFromLevel: Level %q has unsupported mode %q", level.ID, mode)
+		}
+
+	}
+
+}
+
+// New creates a session with all human slots and bots already spawned.
+func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallback_spawn maths.Vec3, markers []SpawnMarker) (*Session, error) {
+
+	for i := range cfg.Players {
+
+		if cfg.Players[i].Team == TeamNone {
+			cfg.Players[i].Team = TeamKeen
+		}
+		if (cfg.Players[i].Team != TeamKeen && cfg.Players[i].Team != TeamAlien) == false {
+			if cfg.Players[i].Name == "" {
+				cfg.Players[i].Name = fmt.Sprintf("Keen %d", i+1)
+			}
+		} else {
+			return nil, fmt.Errorf("session.New: Player %d: unsupported team %q", i, cfg.Players[i].Team)
+		}
+
+	}
+	if cfg.YorpCount < 0 {
+		cfg.YorpCount = 0
+	}
+	if cfg.GargCount < 0 {
+		cfg.GargCount = 0
+	}
+	if cfg.VorticonCount < 0 {
+		cfg.VorticonCount = 0
+	}
+	s := &Session{
+		Rules:           rules,
+		World:           world,
+		Config:          cfg,
+		commands:        make([]Command, len(cfg.Players)),
+		savedCheck:      make(map[ActorID]checkpointState),
+		objectives:      make(map[string]bool),
+		friendlyFire:    cfg.FriendlyFire || rules.FriendlyFireEnabled(),
+		spawnProtection: -1,
+		ecs:             ecs.NewWorld(),
+		actorEntities:   make(map[ActorID]ecs.EntityID),
+	}
+	if rules.SpawnProtection != nil {
+
+		s.spawnProtection = rules.SpawnProtectionDuration(0)
+	}
+	for _, m := range markers {
+		s.addSpawnMarkerEntity(m)
+	}
+	if len(s.spawnMarkersFor(KindKeen)) == 0 {
+		s.addSpawnMarkerEntity(SpawnMarker{Kind: KindKeen, Position: fallback_spawn})
+	}
+	nav_grids := make(sessionNavGrids)
+	if cfg.YorpCount > 0 || cfg.GargCount > 0 || cfg.VorticonCount > 0 {
+		for _, kind := range []ActorKind{KindYorp, KindGarg, KindVorticon} {
+
+			p := profiles[kind]
+			nav_grids[kind] = buildNavGrid(world, p)
+
+		}
+	}
+	s.ecs.SetResource(nav_grids)
+	s.ecs.SetResource(sessionBotCursor{values: make(map[ActorKind]int)})
+	for slot, pc := range cfg.Players {
+
+		marker := s.chooseSpawnMarker(KindKeen, pc.Team, slot, nil)
+		a := s.spawnActor(KindKeen, pc.Team, slot, pc.Name, marker.Position, true)
+		a.Yaw = marker.Yaw
+
+	}
+	for i := 0; i < cfg.YorpCount; i++ {
+
+		marker := s.chooseSpawnMarker(KindYorp, TeamAlien, -1, nil)
+		a := s.spawnActor(KindYorp, TeamAlien, -1, "Yorp", marker.Position, true)
+		a.Yaw = marker.Yaw
+
+	}
+	for i := 0; i < cfg.GargCount; i++ {
+
+		marker := s.chooseSpawnMarker(KindGarg, TeamAlien, -1, nil)
+		a := s.spawnActor(KindGarg, TeamAlien, -1, "Garg", marker.Position, true)
+		a.Yaw = marker.Yaw
+
+	}
+	for i := 0; i < cfg.VorticonCount; i++ {
+
+		marker := s.chooseSpawnMarker(KindVorticon, TeamAlien, -1, nil)
+		a := s.spawnActor(KindVorticon, TeamAlien, -1, "Vorticon", marker.Position, true)
+		a.Yaw = marker.Yaw
+
+	}
+	s.initSystems()
+	return s, nil
+
+}
+
+func (s *Session) spawnActor(kind ActorKind, team Team, owner int, name string, pos maths.Vec3, is_initial bool) *Actor {
+
+	p := profiles[kind]
+	a := &Actor{
+		ID: s.nextID, Kind: kind, Team: team, Owner: owner, Name: name,
+		Position: pos, Alive: true, Health: p.MaxHealth, MaxHealth: p.MaxHealth,
+		Charge: ChargeNone,
+	}
+	s.nextID++
+	if kind == KindKeen {
+
+		a.Weapon = rifle
+		a.Magazine = rifle.Magazine
+		a.Ammo = -1 // practice reserve; the HUD renders -1 as infinite
+		a.SpawnProtection = s.spawnProtectionFor(1.5)
+		a.Yaw = 0
+
+	} else {
+
+		a.SpawnProtection = s.spawnProtectionFor(1.0)
+		a.Yaw = float32(math.Pi)
+		a.VoiceCooldown = 2.5 + float32((uint32(a.ID)*37)%45)/10
+
+	}
+	s.attachActorEntity(a)
+	ev_type := EventSpawn
+	if is_initial == false {
+		ev_type = EventRespawn
+	}
+	s.events = append(s.events, Event{
+		Tick: s.tick, Type: ev_type, Actor: a.ID, Slot: owner, Team: team,
+		Point: pos,
+	})
+	return a
+
+}
+
+func (s *Session) chooseSpawn(kind ActorKind, team Team, slot int, exclude *Actor) maths.Vec3 {
+	return s.chooseSpawnMarker(kind, team, slot, exclude).Position
+}
+
+func (s *Session) chooseSpawnMarker(kind ActorKind, team Team, slot int, exclude *Actor) SpawnMarker {
+
+	list := s.spawnMarkersFor(kind)
+	if kind == KindKeen {
+
+		if len(list) != 0 {
+			// Explicit slot properties (1..4) take priority over list order.
+			want_slot := slot + 1
+			if slot >= 0 {
+				for _, marker := range list {
+					if marker.Slot == want_slot {
+						return marker
+					}
+				}
+			}
+			idx := slot
+			if idx < 0 {
+				idx = int(s.nextID)
+			}
+			if idx < 0 {
+				idx = -idx
+			}
+			return list[idx%len(list)]
+
+		} else {
+			return SpawnMarker{Kind: KindKeen}
+		}
+
+	}
+	if len(list) == 0 {
+		// Fall back to the far end of the Keen spawn list or the level spawn.
+		keens := s.spawnMarkersFor(KindKeen)
+		if len(keens) <= 0 {
+			return SpawnMarker{Kind: kind}
+		} else {
+			return keens[len(keens)-1]
+		}
+
+	}
+	if len(list) != 1 {
+		// Rotate through the authored spawn markers so nest, side-tunnel, and
+		// central-tunnel entrances all feed the arena. Skip a marker that would
+		// drop a bot almost on top of an enemy; if every marker is that close,
+		// take the next one in rotation anyway.
+		safe_radius := float32(9)
+		if kind == KindGarg {
+			safe_radius = 12
+		}
+		cursor, _ := s.ecs.Resource[sessionBotCursor]()
+		if cursor == nil {
+
+			cursor = &sessionBotCursor{values: make(map[ActorKind]int)}
+			s.ecs.SetResource(*cursor)
+
+		}
+		start := cursor.values[kind] % len(list)
+		for offset := 0; offset < len(list); offset++ {
+
+			idx := (start + offset) % len(list)
+			candidate := list[idx]
+			too_close := false
+			for _, a := range s.actorList() {
+
+				if a.Alive == false || a.Team != team.EnemyTeam() || a == exclude {
+					continue
+				}
+				if candidate.Position.Sub(a.Position).Length() < safe_radius {
+
+					too_close = true
+					break
+
+				}
+
+			}
+			if too_close == true {
+				continue
+			}
+			cursor.values[kind] = idx + 1
+			return candidate
+
+		}
+		cursor.values[kind] = start + 1
+		return list[start]
+
+	} else {
+		return list[0]
+	}
+
+}
+
+func (s *Session) SetCommand(slot int, cmd Command) {
+
+	if slot < 0 || slot >= len(s.commands) {
+		return
+	}
+	if cmd.Pitch > 1.5 {
+		cmd.Pitch = 1.5
+	}
+	if cmd.Pitch < -1.5 {
+		cmd.Pitch = -1.5
+	}
+	s.commands[slot] = cmd
+
+}
+
+func (s *Session) ActorByOwner(slot int) *Actor {
+
+	for _, a := range s.actorList() {
+		if a.Owner == slot && a.Kind == KindKeen {
+			return a
+		}
+	}
+	return nil
+
+}
+
+func (s *Session) Actor(id ActorID) *Actor {
+
+	if s == nil {
+		return nil
+	}
+	if entity_id, ok := s.actorEntities[id]; ok == true {
+		if actor, found := s.ecs.Get[*Actor](entity_id); found == true {
+			return *actor
+		}
+	}
+	for _, a := range s.actorList() {
+		if a.ID == id {
+			return a
+		}
+	}
+	return nil
+
+}
+
+// Actors returns a copy of the actor pointer slice. The actors themselves are
+// owned by the session ECS world and must be treated as read-only by callers.
+func (s *Session) Actors() []*Actor {
+	return append([]*Actor(nil), s.actorList()...)
+}
+
+func (s *Session) Tick() uint64 { return s.tick }
+
+func (s *Session) Time() float32 { return s.time }
+
+func (s *Session) Winner() Team { return s.winner }
+
+func (s *Session) Score(team Team) int {
+
+	if int(team) < len(s.score) {
+		return s.score[team]
+	} else {
+		return 0
+	}
+
+}
+
+func (s *Session) Snapshot() Snapshot {
+
+	snap := Snapshot{Tick: s.tick, Time: s.time, Score: s.score, Winner: s.winner, Elevators: s.Elevators()}
+	snap.Objectives = append([]string(nil), s.objectiveOrder...)
+	snap.Variables, snap.Tags = s.snapshotScriptState()
+	snap.Timers = s.snapshotScriptTimers()
+	snap.Spawned = s.snapshotSpawnedEntities()
+	actors := s.actorList()
+	snap.Actors = make([]Actor, len(actors))
+	for i, a := range actors {
+
+		snap.Actors[i] = *a
+		snap.Actors[i].path = nil
+
+	}
+	return snap
+
+}
+
+// Step advances the simulation by dt seconds and returns the events emitted
+// during the tick. Behaviors run as deterministic ECS systems.
+func (s *Session) Step(dt float32) []Event {
+
+	if dt > 0 {
+
+		if dt > 0.1 {
+			dt = 0.1
+		}
+		s.events = s.events[:0]
+		s.tickState.dt = dt
+		if s.scheduler != nil {
+			if err := s.scheduler.Step(s.ecs, dt); err != nil {
+				s.events = append(s.events, Event{Tick: s.tick, Type: "system_error", Point: maths.Vec3{}})
+			}
+		}
+		s.tick++
+		s.time += dt
+		return append([]Event(nil), s.events...)
+
+	} else {
+		return nil
+	}
+
+}
+
+// AddSystem appends an additional deterministic system to the session
+// scheduler. Systems run in ascending Order after the built-in phases.
+func (s *Session) AddSystem(system ecs.System) {
+
+	if s == nil || system == nil || s.scheduler == nil {
+
+		return
+	}
+
+	s.scheduler.Add(system)
+
+}
+
+func (s *Session) moveActor(a *Actor, cmd Command, dt float32, is_pole_active bool) bool {
+
+	forward := maths.V3(float32(math.Sin(float64(cmd.Yaw))), 0, -float32(math.Cos(float64(cmd.Yaw)))).Normalize()
+	right := forward.Cross(maths.V3(0, 1, 0)).Normalize()
+	wish := forward.Scale(cmd.Forward).Add(right.Scale(cmd.Strafe))
+	if wish.LengthSquared() > 1 {
+		wish = wish.Normalize()
+	}
+	charging := a.Kind == KindGarg && a.Charge == ChargeDashing
+	prev_y := a.Position.Y
+	blocked := stepActorMovementMode(s.World, a, wish, cmd.Jump, charging, dt, cmd.Climb, is_pole_active)
+	s.applyElevatorSupport(a, prev_y)
+	return blocked
+
+}
+
+func (s *Session) resolveActorCollisions() {
+
+	actors := s.actorList()
+	if s.hasPhysicsTriggers() == true && s.levelWorld.Physics != nil {
+
+		for _, actor := range actors {
+
+			if actor.Alive == false {
+				continue
+			}
+			if entity_id, ok := s.actorEntities[actor.ID]; ok == true {
+				s.syncActorPhysicsBody(entity_id, actor)
+			}
+
+		}
+		s.levelWorld.Physics.SeparateDynamicBodies(physics.LayerActor, 3)
+		for _, actor := range actors {
+
+			if actor.Alive == false {
+				continue
+			}
+			entity_id, ok := s.actorEntities[actor.ID]
+			if ok == false {
+				continue
+			}
+			collider, found := s.ecs.Get[components.Collider](entity_id)
+			if found == false || collider.Body == 0 {
+				continue
+			}
+			body := s.levelWorld.Physics.Body(collider.Body)
+			if body != nil {
+				actor.Position = body.Position
+			}
+
+		}
+		return
+
+	}
+	alive := make([]int, 0, len(actors))
+	for i, a := range actors {
+		if a.Alive == true {
+			alive = append(alive, i)
+		}
+	}
+	for iter := 0; iter < 3; iter++ {
+
+		any_pushed := false
+		for ii := 0; ii < len(alive); ii++ {
+
+			a := actors[alive[ii]]
+			pa := profiles[a.Kind]
+			for jj := ii + 1; jj < len(alive); jj++ {
+
+				b := actors[alive[jj]]
+				pb := profiles[b.Kind]
+				// Ignore pairs whose vertical spans do not overlap; a character
+				// jumping over another should not be shoved sideways.
+				if a.Position.Y+pa.Height <= b.Position.Y+0.02 || b.Position.Y+pb.Height <= a.Position.Y+0.02 {
+					continue
+				}
+				dx := a.Position.X - b.Position.X
+				dz := a.Position.Z - b.Position.Z
+				min_dist := pa.Radius + pb.Radius
+				dist_sq := dx*dx + dz*dz
+				if dist_sq >= min_dist*min_dist {
+					continue
+				}
+				var nx, nz float32
+				dist := float32(math.Sqrt(float64(dist_sq)))
+				if dist > 1e-4 {
+					nx, nz = dx/dist, dz/dist
+				} else {
+					// Deterministic fallback for perfectly overlapping spawns.
+					if a.ID < b.ID {
+						nx = 1
+					} else {
+						nx = -1
+					}
+				}
+				pen := min_dist - dist
+				inv_a, inv_b := 1/pa.Mass, 1/pb.Mass
+				total := inv_a + inv_b
+				if total <= 0 {
+					continue
+				}
+				move_a := pen * (inv_a / total)
+				move_b := pen * (inv_b / total)
+				a.Position.X += nx * move_a
+				a.Position.Z += nz * move_a
+				b.Position.X -= nx * move_b
+				b.Position.Z -= nz * move_b
+				any_pushed = true
+
+			}
+
+		}
+		// Keep any actor pushed by another actor out of static geometry.
+		for _, idx := range alive {
+
+			a := actors[idx]
+			if s.World == nil {
+				continue
+			}
+			p := profiles[a.Kind]
+			capsule, hit := s.World.ResolveCapsule(profileCapsule(p, a.Position))
+			if hit == true {
+				a.Position = capsule.A.Sub(mathsV3(0, p.Radius, 0))
+			}
+
+		}
+		if any_pushed == false {
+			break
+		}
+
+	}
+
+}
+
+func (s *Session) endCharge(a *Actor) {
+
+	if a.Charge != ChargeDashing {
+		return
+	}
+	a.Charge = ChargeRecover
+	a.ChargeTimer = GargChargeRecover
+	a.Velocity.X = 0
+	a.Velocity.Z = 0
+	s.events = append(s.events, Event{Tick: s.tick, Type: EventChargeEnd, Actor: a.ID})
+
+}
+
+// initSystems registers the built-in simulation phases.
+func (s *Session) initSystems() {
+
+	s.scheduler = ecs.NewScheduler()
+	s.scheduler.Add(&TimersSystem{session: s})
+	s.scheduler.Add(&AmbientSystem{session: s})
+	s.scheduler.Add(&CommandSystem{session: s})
+	s.scheduler.Add(&ElevatorSystem{session: s})
+	s.scheduler.Add(&MovementSystem{session: s})
+	s.scheduler.Add(&CombatSystem{session: s})
+	s.scheduler.Add(&TriggerSystem{session: s})
+	s.scheduler.Add(&ScriptSystem{session: s})
+	s.scheduler.Add(&FinalizeSystem{session: s})
+
+}
+
+// stepElevators advances kinematic platforms.
+func (s *Session) stepElevators(dt float32) error {
+
+	s.updateElevators(dt)
+	return nil
+
+}
+
+// stepTimers ticks cooldowns, reload timers, and respawns.
+func (s *Session) stepTimers(dt float32) error {
+
+	for _, a := range s.actorList() {
+
+		if a.FireCooldown > 0 {
+			a.FireCooldown -= dt
+		}
+		if a.AttackCooldown > 0 {
+			a.AttackCooldown -= dt
+		}
+		if a.SpawnProtection > 0 {
+			a.SpawnProtection -= dt
+		}
+		if a.HitFlash > 0 {
+			a.HitFlash -= dt
+		}
+		if a.Reloading == true {
+
+			a.ReloadTimer -= dt
+			if a.ReloadTimer <= 0 {
+
+				a.Reloading = false
+				a.ReloadTimer = 0
+				s.fillMagazine(a)
+				s.events = append(s.events, Event{Tick: s.tick, Type: EventReloadDone, Actor: a.ID, Slot: a.Owner})
+
+			}
+
+		}
+		if a.Alive == false {
+
+			a.RespawnTimer -= dt
+			if a.RespawnTimer <= 0 {
+
+				marker := s.chooseSpawnMarker(a.Kind, a.Team, a.Owner, a)
+				if a.Kind == KindKeen {
+					marker = s.chooseSpawnMarker(KindKeen, a.Team, a.Owner, a)
+				}
+				pos := marker.Position
+				yaw := marker.Yaw
+				health := a.MaxHealth
+				magazine := a.Weapon.Magazine
+				if a.Kind == KindKeen {
+					if cp, ok := s.savedCheck[a.ID]; ok == true {
+
+						pos = cp.Position
+						yaw = cp.Yaw
+						if cp.SaveState == true {
+
+							health = cp.Health
+							magazine = cp.Magazine
+
+						}
+
+					}
+				}
+				a.Position = pos
+				a.Velocity = maths.Vec3{}
+				a.Momentum = maths.Vec3{}
+				a.SupportVelocity = maths.Vec3{}
+				a.Yaw = yaw
+				a.Alive = true
+				a.Health = health
+				a.Grounded = false
+				a.Reloading = false
+				a.ReloadTimer = 0
+				a.FireCooldown = 0
+				a.AttackCooldown = 0
+				a.Charge = ChargeNone
+				a.ChargeTimer = 0
+				a.ChargeHit = false
+				a.Focus = 0
+				a.path = nil
+				a.repathTimer = 0
+				a.SpawnProtection = s.spawnProtectionFor(1.5)
+				s.clearDoorInsideFor(a.ID)
+				if a.Kind != KindKeen {
+					a.SpawnProtection = s.spawnProtectionFor(1.0)
+				}
+				if a.Kind == KindKeen {
+					a.Magazine = magazine
+				} else {
+					a.VoiceCooldown = 2.5 + float32((uint32(a.ID)*37)%45)/10
+				}
+				s.events = append(s.events, Event{
+					Tick: s.tick, Type: EventRespawn, Actor: a.ID, Slot: a.Owner,
+					Team: a.Team, Point: pos,
+				})
+
+			}
+
+		}
+
+	}
+	return nil
+
+}
+
+// stepAmbient clears stale focus targets and emits alien vocalizations.
+func (s *Session) stepAmbient(dt float32) error {
+
+	for _, a := range s.actorList() {
+
+		if a.Focus == 0 {
+			continue
+		}
+		var target *Actor
+		for _, t := range s.actorList() {
+			if t.ID == a.Focus {
+
+				target = t
+				break
+
+			}
+		}
+		if target == nil || target.Alive == false {
+			a.Focus = 0
+		}
+
+	}
+	for _, a := range s.actorList() {
+
+		if a.Alive == false || a.Owner >= 0 || a.Kind == KindKeen {
+			continue
+		}
+		a.VoiceCooldown -= dt
+		if a.VoiceCooldown > 0 {
+			continue
+		}
+		a.VoiceCooldown = 5.5 + float32((uint32(a.ID)*17+uint32(s.tick))%50)/10
+		target := s.nearestEnemy(a)
+		if target == nil || target.Position.Distance(a.Position) > 48 {
+			continue
+		}
+		ev_type := EventYorpVoice
+		if a.Kind == KindGarg {
+			ev_type = EventGargVoice
+		}
+		s.events = append(s.events, Event{
+			Tick: s.tick, Type: ev_type, Actor: a.ID, Target: target.ID, Team: a.Team,
+			Amount: int(a.Kind), Point: a.Position,
+		})
+
+	}
+	return nil
+
+}
+
+// stepCommands converts human input and bot brains into commands.
+func (s *Session) stepCommands(dt float32) error {
+
+	actors := s.actorList()
+	n := len(actors)
+	if cap(s.tickState.cmds) < n {
+
+		s.tickState.cmds = make([]Command, n)
+		s.tickState.firing = make([]bool, n)
+		s.tickState.reload = make([]bool, n)
+
+	} else {
+
+		s.tickState.cmds = s.tickState.cmds[:n]
+		s.tickState.firing = s.tickState.firing[:n]
+		s.tickState.reload = s.tickState.reload[:n]
+
+	}
+	for i, a := range actors {
+
+		if a.Alive == false {
+
+			s.tickState.cmds[i] = Command{}
+			s.tickState.firing[i] = false
+			s.tickState.reload[i] = false
+			continue
+
+		}
+		if a.Owner >= 0 {
+
+			cmd := s.commands[a.Owner]
+			s.tickState.cmds[i] = cmd
+			s.tickState.firing[i] = cmd.Fire
+			s.tickState.reload[i] = cmd.Reload
+			a.Yaw = cmd.Yaw
+			a.Pitch = cmd.Pitch
+
+		} else {
+
+			s.tickState.cmds[i] = s.botCommand(a, dt)
+			a.Yaw = s.tickState.cmds[i].Yaw
+
+		}
+
+	}
+	return nil
+
+}
+
+// stepMovement moves actors, resolves doors/hazards/actor separation, and
+// updates charge state.
+func (s *Session) stepMovement(dt float32) error {
+
+	actors := s.actorList()
+	n := len(actors)
+	if cap(s.tickState.blockedCharge) < n {
+
+		s.tickState.blockedCharge = make([]bool, n)
+		s.tickState.prevPositions = make([]maths.Vec3, n)
+
+	} else {
+
+		s.tickState.blockedCharge = s.tickState.blockedCharge[:n]
+		s.tickState.prevPositions = s.tickState.prevPositions[:n]
+
+	}
+	for i, a := range actors {
+		s.tickState.prevPositions[i] = a.Position
+	}
+	for i, a := range actors {
+
+		if a.Alive == false {
+
+			s.tickState.blockedCharge[i] = false
+			continue
+
+		}
+		pole_active := s.actorOnPole(a)
+		s.tickState.blockedCharge[i] = s.moveActor(a, s.tickState.cmds[i], dt, pole_active)
+
+	}
+	s.resolveKeyDoorBlocking(s.tickState.prevPositions)
+	s.applyHazardTiles()
+	s.resolveActorCollisions()
+	for i, a := range actors {
+		if a.Alive && a.Kind == KindGarg && a.Charge == ChargeDashing && s.tickState.blockedCharge[i] {
+			s.endCharge(a)
+		}
+	}
+	return nil
+
+}
+
+// stepCombat handles human weapons and alien attacks.
+func (s *Session) stepCombat(dt float32) error {
+
+	_ = dt
+	for i, a := range s.actorList() {
+
+		if a.Alive == false || a.Kind != KindKeen || a.Owner < 0 {
+			continue
+		}
+		s.updateHumanWeapon(a, s.tickState.firing[i], s.tickState.reload[i])
+
+	}
+	s.resolveAlienAttacks()
+	return nil
+
+}
+
+// stepTriggers updates level triggers and pickups.
+func (s *Session) stepTriggers(dt float32) error {
+
+	s.updateLevelTriggers(dt)
+	s.updatePickups()
+	return nil
+
+}
+
+// stepScripts dispatches events and ticks script components.
+func (s *Session) stepScripts(dt float32) error {
+
+	if s.scriptSystem != nil {
+
+		for _, a := range s.actorList() {
+			s.syncActorEntity(a)
+		}
+		if s.scriptsStarted == false {
+
+			s.scriptsStarted = true
+			if err := s.scriptSystem.Dispatch(s.ecs, "level_start", script.Args{
+				"level": string(s.LevelID), "mode": string(s.Mode),
+			}); err != nil {
+				s.events = append(s.events, Event{Tick: s.tick, Type: "script_error", Name: err.Error()})
+			}
+
+		}
+		pre_script_events := append([]Event(nil), s.events...)
+		if err := s.scriptSystem.Step(s.ecs, dt); err != nil {
+			s.events = append(s.events, Event{Tick: s.tick, Type: "script_error", Name: err.Error()})
+		}
+		for _, ev := range pre_script_events {
+			_ = s.scriptSystem.Dispatch(s.ecs, string(ev.Type), scriptEventArgs(ev))
+		}
+		for _, a := range s.actorList() {
+			s.applyActorComponents(a)
+		}
+		return nil
+
+	} else {
+		return nil
+	}
+
+}
+
+// stepFinalize handles world falls and synchronizes ECS actor components.
+func (s *Session) stepFinalize(dt float32) error {
+
+	_ = dt
+	for _, a := range s.actorList() {
+		if a.Alive && a.Position.Y < -60 {
+
+			a.Alive = false
+			a.RespawnTimer = 0.5
+
+		}
+	}
+	for _, a := range s.actorList() {
+		s.syncActorEntity(a)
+	}
+	return nil
+
+}
+
+// spawnProtectionFor returns configured spawn protection or the kind fallback.
+func (s *Session) spawnProtectionFor(fallback float32) float32 {
+
+	if (s != nil && s.spawnProtection >= 0) == false {
+		return fallback
+	} else {
+		return s.spawnProtection
+	}
+
+}
+
+// hasPhysicsTriggers reports whether the level physics world is available.
+func (s *Session) hasPhysicsTriggers() bool {
+	return s != nil && s.levelWorld != nil && s.levelWorld.Physics != nil
+}
+
+// triggerPointEntities returns entities whose physics trigger volume contains
+// the world point.
+func (s *Session) triggerPointEntities(point maths.Vec3) map[ecs.EntityID]bool {
+
+	out := make(map[ecs.EntityID]bool)
+	if s.hasPhysicsTriggers() == true {
+
+		for _, body_id := range s.levelWorld.Physics.OverlapTriggersPoint(point, physics.LayerTrigger) {
+
+			body := s.levelWorld.Physics.Body(body_id)
+			if body == nil || body.Owner == 0 {
+
+				continue
+			}
+
+			out[ecs.EntityID(body.Owner)] = true
+
+		}
+		return out
+
+	} else {
+		return out
+	}
+
+}
+
+// triggerCapsuleEntities returns entities whose physics trigger volume
+// overlaps the actor capsule.
+func (s *Session) triggerCapsuleEntities(actor *Actor) map[ecs.EntityID]bool {
+
+	out := make(map[ecs.EntityID]bool)
+	if (actor == nil || s.hasPhysicsTriggers() == false) == false {
+
+		capsule := profileCapsule(actor.Profile(), actor.Position)
+		for _, body_id := range s.levelWorld.Physics.OverlapTriggers(capsule, physics.LayerTrigger) {
+
+			body := s.levelWorld.Physics.Body(body_id)
+			if body == nil || body.Owner == 0 {
+
+				continue
+			}
+
+			out[ecs.EntityID(body.Owner)] = true
+
+		}
+		return out
+
+	} else {
+		return out
+	}
+
+}

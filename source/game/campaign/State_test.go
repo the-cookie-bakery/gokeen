@@ -1,10 +1,10 @@
 package campaign
 
-import "testing"
 import maths "gokeen/engine/mathematics"
 import "gokeen/engine/physics"
 import "gokeen/game/session"
 import "gokeen/levels"
+import "testing"
 
 func TestCampaignState_SaveLoadAndProgress(t *testing.T) {
 

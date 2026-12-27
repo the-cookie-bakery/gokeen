@@ -1,18 +1,16 @@
 package main
 
-import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
-
-	"gokeen/assets"
-)
+import "crypto/sha256"
+import "encoding/hex"
+import "encoding/json"
+import "gokeen/assets"
+import "os"
+import "path/filepath"
+import "strings"
+import "testing"
 
 func TestAssetconv_GoldenPackHash(t *testing.T) {
+
 	pack_dir := filepath.Join("..", "..", "source", "assets", "pack")
 	data, err := os.ReadFile(filepath.Join(pack_dir, "gokeen.gkp"))
 	if err != nil {
@@ -33,9 +31,11 @@ func TestAssetconv_GoldenPackHash(t *testing.T) {
 
 		t.Fatalf("pack hash %s does not match golden %s", got, want)
 	}
+
 }
 
 func TestAssetconv_SourceManifestRoundTripAndDeterminism(t *testing.T) {
+
 	pack := assets.NewPack()
 	pack.Styles["arena"] = assets.Style{ID: "arena", Name: "Arena"}
 	pack.Styles["shared"] = assets.Style{ID: "shared", Name: "Shared"}
@@ -87,9 +87,11 @@ func TestAssetconv_SourceManifestRoundTripAndDeterminism(t *testing.T) {
 
 		t.Fatal("source manifest output is not deterministic")
 	}
+
 }
 
 func TestAssetconv_ReportDeterminism(t *testing.T) {
+
 	report := assetReport{Assets: []reportAsset{
 		{ID: "shared/mesh/item/gun", Source: "items/gun/gun.blend", Meshes: 1, Vertices: 10, Triangles: 4, Materials: 1, Textures: 1},
 		{ID: "arena/mesh/block/floor", Source: "arena/blocks/floor/floor.blend", Meshes: 1, Vertices: 24, Triangles: 12, Materials: 1, Textures: 1},
@@ -134,4 +136,5 @@ func TestAssetconv_ReportDeterminism(t *testing.T) {
 
 		t.Fatalf("decoded report entries = %d", len(decoded.Assets))
 	}
+
 }

@@ -1,7 +1,7 @@
 package modes
 
-import "testing"
 import "gokeen/levels"
+import "testing"
 
 func TestRegistry_BuiltinModes(t *testing.T) {
 

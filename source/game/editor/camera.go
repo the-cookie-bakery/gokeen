@@ -13,11 +13,13 @@ type camera struct {
 
 // forward returns the normalized view direction.
 func (c *camera) forward() maths.Vec3 {
+
 	cy := float32(math.Cos(float64(c.yaw)))
 	sy := float32(math.Sin(float64(c.yaw)))
 	cp := float32(math.Cos(float64(c.pitch)))
 	sp := float32(math.Sin(float64(c.pitch)))
 	return maths.V3(sy*cp, sp, -cy*cp).Normalize()
+
 }
 
 // right returns the horizontal right vector.
@@ -27,6 +29,7 @@ func (c *camera) right() maths.Vec3 {
 
 // update moves the fly camera from held keys.
 func (c *camera) update(dt float32, keys map[int]bool) {
+
 	speed := c.speed
 	if keys[1073742049] || keys[1073742053] {
 
@@ -56,12 +59,12 @@ func (c *camera) update(dt float32, keys map[int]bool) {
 		move = move.Add(right)
 	}
 
-	if keys[int('q')] {
+	if keys[int('q')] == true {
 
 		move = move.Sub(maths.V3(0, 1, 0))
 	}
 
-	if keys[int('e')] {
+	if keys[int('e')] == true {
 
 		move = move.Add(maths.V3(0, 1, 0))
 	}
@@ -71,40 +74,26 @@ func (c *camera) update(dt float32, keys map[int]bool) {
 		c.position = c.position.Add(move.Normalize().Scale(speed * dt))
 	}
 
-	if keys[int('j')] {
+	if keys[int('j')] == true {
 
 		c.yaw += 1.5 * dt
 	}
 
-	if keys[int('l')] {
+	if keys[int('l')] == true {
 
 		c.yaw -= 1.5 * dt
 	}
 
-	if keys[int('i')] {
+	if keys[int('i')] == true {
 
 		c.pitch += 1.0 * dt
 	}
 
-	if keys[int('k')] {
+	if keys[int('k')] == true {
 
 		c.pitch -= 1.0 * dt
 	}
 
 	c.pitch = clamp(c.pitch, -1.4, 1.4)
-}
 
-// clamp restricts value to [minimum, maximum].
-func clamp(value, minimum, maximum float32) float32 {
-	if value < minimum {
-
-		return minimum
-	}
-
-	if value > maximum {
-
-		return maximum
-	}
-
-	return value
 }

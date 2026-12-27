@@ -1,13 +1,11 @@
 package menu
 
-import (
-	"testing"
-
-	"gokeen/assets"
-	"gokeen/levels"
-)
+import "gokeen/assets"
+import "gokeen/levels"
+import "testing"
 
 func TestAvailableLevelStylesOrder(t *testing.T) {
+
 	pack := assets.NewPack()
 	pack.Styles["shared"] = assets.Style{FormatVersion: assets.StyleFormatVersion, ID: "shared", Name: "Shared", Series: "gokeen"}
 	pack.Styles["arena"] = assets.Style{FormatVersion: assets.StyleFormatVersion, ID: "arena", Name: "Practice Arena", Series: "gokeen", FallbackStyle: "shared"}
@@ -25,12 +23,14 @@ func TestAvailableLevelStylesOrder(t *testing.T) {
 			seenShared = true
 		}
 	}
-	if seenShared {
+	if seenShared == true {
 		t.Fatal("shared style should not be offered for new levels")
 	}
+
 }
 
 func TestBlankLevelForStyle(t *testing.T) {
+
 	lvl := blankLevelForStyle("tutorial_01", "Tutorial 01", "arena")
 	if lvl.Style != "arena" || lvl.ID != "tutorial_01" || lvl.Name != "Tutorial 01" {
 		t.Fatalf("blank level header = %+v", lvl)
@@ -44,4 +44,5 @@ func TestBlankLevelForStyle(t *testing.T) {
 	if lvl.Rules == nil || lvl.Rules.Runtime != levels.RuntimeSession {
 		t.Fatalf("blank level rules = %+v", lvl.Rules)
 	}
+
 }

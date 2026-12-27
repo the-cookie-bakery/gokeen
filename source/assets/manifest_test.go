@@ -3,6 +3,7 @@ package assets
 import "testing"
 
 func TestSourceManifestRoundTrip(t *testing.T) {
+
 	m := &SourceManifest{
 		FormatVersion: SourceManifestVersion,
 		Style:         "arena",
@@ -27,9 +28,11 @@ func TestSourceManifestRoundTrip(t *testing.T) {
 	if len(got.Assets) != 1 || got.Assets[0].MeshID != "arena/mesh/block/floor" {
 		t.Fatalf("manifest: %+v", got)
 	}
+
 }
 
 func TestSourceManifestRejectsDuplicates(t *testing.T) {
+
 	m := &SourceManifest{
 		FormatVersion: SourceManifestVersion,
 		Style:         "shared",
@@ -41,9 +44,11 @@ func TestSourceManifestRejectsDuplicates(t *testing.T) {
 	if err := m.Validate(); err == nil {
 		t.Fatal("expected duplicate error")
 	}
+
 }
 
 func TestSourceManifestRejectsOldFlatIDs(t *testing.T) {
+
 	m := &SourceManifest{
 		FormatVersion: SourceManifestVersion,
 		Style:         "shared",
@@ -54,4 +59,5 @@ func TestSourceManifestRejectsOldFlatIDs(t *testing.T) {
 	if err := m.Validate(); err == nil {
 		t.Fatal("expected invalid asset id error")
 	}
+
 }

@@ -1,19 +1,17 @@
 package levels
 
-import (
-	"encoding/json"
-	"testing"
-
-	maths "gokeen/engine/mathematics"
-)
+import maths "gokeen/engine/mathematics"
+import "encoding/json"
+import "testing"
 
 func TestKeenTileKindsBuildVisualCollisionAndVolumes(t *testing.T) {
+
 	level := &Level{
 		FormatVersion: FormatVersion,
 		ID:            "keen_tiles",
 		Name:          "Keen Tiles",
 		Style:         "test",
-		Environment:   Environment{Ambient: RGB{}},
+		Environment:   Environment{Ambient: RGBColor{}},
 		Rules:         &Rules{PogoAllowed: false, Runtime: RuntimeSession},
 		Spawn:         Spawn{Position: Vec3{0, 1, 0}},
 		Entities:      []EntitySpec{},
@@ -32,7 +30,7 @@ func TestKeenTileKindsBuildVisualCollisionAndVolumes(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Hazard and pole are visual-only; only floor and platform contribute collision.
-	if !hasTiles || len(visual.Vertices) == 0 || len(collision.Indices) != 72 {
+	if hasTiles == false || len(visual.Vertices) == 0 || len(collision.Indices) != 72 {
 		t.Fatalf("tile meshes: has=%v visual=%d collisionIndices=%d", hasTiles, len(visual.Vertices), len(collision.Indices))
 	}
 	// Hazard full cell and platform slab must render.
@@ -42,11 +40,13 @@ func TestKeenTileKindsBuildVisualCollisionAndVolumes(t *testing.T) {
 	sawPlatformSlab := false
 	for _, v := range collision.Vertices {
 		if v.Position.X >= 4 && v.Position.X <= 5 && v.Position.Y >= 0.74 && v.Position.Y <= 1.0 {
+
 			sawPlatformSlab = true
 			break
+
 		}
 	}
-	if !sawPlatformSlab {
+	if sawPlatformSlab == false {
 		t.Fatal("platform collision does not occupy the thin top slab")
 	}
 	hazards := HazardTileVolumes(level)
@@ -57,16 +57,18 @@ func TestKeenTileKindsBuildVisualCollisionAndVolumes(t *testing.T) {
 	if len(poles) != 1 || poles[0].ID != "pole" || poles[0].Min != (maths.Vec3{X: 6, Y: 0, Z: 0}) || poles[0].Max != (maths.Vec3{X: 7, Y: 1, Z: 1}) {
 		t.Fatalf("pole volumes = %+v", poles)
 	}
+
 }
 
 func TestKeenEntityValidation(t *testing.T) {
+
 	base := func(entities []EntitySpec) *Level {
 		return &Level{
 			FormatVersion: FormatVersion,
 			ID:            "keen_entities",
 			Name:          "Keen Entities",
 			Style:         "keen1",
-			Environment:   Environment{Ambient: RGB{}},
+			Environment:   Environment{Ambient: RGBColor{}},
 			Rules:         &Rules{PogoAllowed: true, Runtime: RuntimeSession},
 			Spawn:         Spawn{Position: Vec3{0, 1, 0}},
 			Entities:      entities,
@@ -74,12 +76,14 @@ func TestKeenEntityValidation(t *testing.T) {
 		}
 	}
 	entity := func(id, typ string, props any) EntitySpec {
+
 		raw, _ := json.Marshal(props)
 		return EntitySpec{
 			ID: id, Type: typ,
 			Transform:  TransformSpec{Position: Vec3{2, 0, 0}, Rotation: Euler{}},
 			Properties: json.RawMessage(raw),
 		}
+
 	}
 	valid := base([]EntitySpec{
 		entity("door_1", "key_door", KeyDoorProps{VolumeProps: VolumeProps{Size: &Vec3{1, 3, 1}}, Key: "blue"}),
@@ -114,4 +118,5 @@ func TestKeenEntityValidation(t *testing.T) {
 	if err := badElevator.Validate(fakeResolver{}, BuiltinRegistry()); err == nil {
 		t.Fatal("off-grid elevator target accepted")
 	}
+
 }

@@ -1,19 +1,18 @@
 package viewmodel
 
-import (
-	"math"
-	"testing"
-
-	maths "gokeen/engine/mathematics"
-)
+import maths "gokeen/engine/mathematics"
+import "math"
+import "testing"
 
 func TestViewmodelSpringsSettleAfterKick(t *testing.T) {
+
 	vm := NewState()
 	in := Input{Yaw: 0, Pitch: 0, Alive: true, Grounded: true, ReloadTime: 1.4}
 	vm.Update(1.0/60.0, in)
 	vm.Kick()
 	peakBack, peakPitch := float32(0), float32(0)
 	for i := 0; i < 180; i++ {
+
 		vm.Update(1.0/60.0, in)
 		if vm.kickBack.x > peakBack {
 			peakBack = vm.kickBack.x
@@ -21,6 +20,7 @@ func TestViewmodelSpringsSettleAfterKick(t *testing.T) {
 		if vm.kickPitch.x > peakPitch {
 			peakPitch = vm.kickPitch.x
 		}
+
 	}
 	if peakBack <= 0 || peakPitch <= 0 {
 		t.Fatalf("recoil did not move gun: back=%f pitch=%f", peakBack, peakPitch)
@@ -28,9 +28,11 @@ func TestViewmodelSpringsSettleAfterKick(t *testing.T) {
 	if math.Abs(float64(vm.kickBack.x)) > 0.02 || math.Abs(float64(vm.kickPitch.x)) > 0.02 {
 		t.Fatalf("recoil spring did not settle: back=%f pitch=%f", vm.kickBack.x, vm.kickPitch.x)
 	}
+
 }
 
 func TestViewmodelTransformAndReload(t *testing.T) {
+
 	vm := NewState()
 	in := Input{Yaw: 0, Pitch: 0, Alive: true, Grounded: true}
 	vm.Update(1.0/60.0, in)
@@ -65,4 +67,5 @@ func TestViewmodelTransformAndReload(t *testing.T) {
 	if math.Abs(float64(vm.dip.x)) > 0.05 {
 		t.Fatalf("landing dip did not settle: %f", vm.dip.x)
 	}
+
 }
