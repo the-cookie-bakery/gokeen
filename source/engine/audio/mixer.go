@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"gokeen/assets"
 	maths "gokeen/engine/mathematics"
 )
 
@@ -72,7 +71,7 @@ type voice struct {
 
 type Mixer struct {
 	mu       sync.Mutex
-	clips    map[assets.AudioClipID]*clipData
+	clips    map[ClipID]*clipData
 	voices   []voice
 	nextID   uint64
 	now      float32
@@ -97,9 +96,9 @@ type Mixer struct {
 	running    bool
 }
 
-func NewMixer(clips map[assets.AudioClipID]assets.AudioClip, out Output) *Mixer {
+func NewMixer(clips map[ClipID]Clip, out Output) *Mixer {
 	m := &Mixer{
-		clips:       make(map[assets.AudioClipID]*clipData, len(clips)),
+		clips:       make(map[ClipID]*clipData, len(clips)),
 		lastPlay:    make(map[string]float32),
 		masterVol:   1,
 		sfxVol:      1,
@@ -223,7 +222,7 @@ func (m *Mixer) SetListener(position, forward maths.Vec3) {
 	m.mu.Unlock()
 }
 
-func (m *Mixer) Play(id assets.AudioClipID, p Params) bool {
+func (m *Mixer) Play(id ClipID, p Params) bool {
 	if m == nil {
 		return false
 	}
@@ -328,7 +327,7 @@ func (m *Mixer) StopTag(tag string) {
 }
 
 // PlayUI is a convenience wrapper for non-spatial menu sounds.
-func (m *Mixer) PlayUI(id assets.AudioClipID, volume float32) bool {
+func (m *Mixer) PlayUI(id ClipID, volume float32) bool {
 	return m.Play(id, Params{Volume: volume, Bus: BusUI, Priority: 20})
 }
 

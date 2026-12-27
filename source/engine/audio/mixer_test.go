@@ -5,18 +5,17 @@ import (
 	"math"
 	"testing"
 
-	"gokeen/assets"
 	maths "gokeen/engine/mathematics"
 )
 
-func testClip(seconds float32, freq float64) assets.AudioClip {
+func testClip(seconds float32, freq float64) Clip {
 	n := int(seconds * MixRate)
 	pcm := make([]byte, n*2)
 	for i := 0; i < n; i++ {
 		v := int16(math.Sin(2*math.Pi*freq*float64(i)/MixRate) * 14000)
 		binary.LittleEndian.PutUint16(pcm[i*2:], uint16(v))
 	}
-	return assets.AudioClip{ID: "test", Name: "test", Channels: 1, Rate: MixRate, PCM: pcm}
+	return Clip{ID: "test", Name: "test", Channels: 1, Rate: MixRate, PCM: pcm}
 }
 
 func channelRMS(buf []byte) (float64, float64) {
@@ -35,7 +34,7 @@ func channelRMS(buf []byte) (float64, float64) {
 }
 
 func TestMixerPlaysAndClamps(t *testing.T) {
-	clips := map[assets.AudioClipID]assets.AudioClip{"tone": testClip(0.2, 440)}
+	clips := map[ClipID]Clip{"tone": testClip(0.2, 440)}
 	m := NewMixer(clips, nil)
 	if !m.Play("tone", Params{Volume: 1}) {
 		t.Fatal("play failed")
@@ -55,7 +54,7 @@ func TestMixerPlaysAndClamps(t *testing.T) {
 }
 
 func TestMixerSpatialPanningAndAttenuation(t *testing.T) {
-	clips := map[assets.AudioClipID]assets.AudioClip{"tone": testClip(0.3, 500)}
+	clips := map[ClipID]Clip{"tone": testClip(0.3, 500)}
 	m := NewMixer(clips, nil)
 	m.SetListener(maths.V3(0, 0, 0), maths.V3(0, 0, -1)) // right is +X
 	m.Play("tone", Params{Volume: 1, Spatial: true, Position: maths.V3(12, 0, 0), MaxDistance: 40})
@@ -71,7 +70,7 @@ func TestMixerSpatialPanningAndAttenuation(t *testing.T) {
 }
 
 func TestMixerVoiceCapAndCoalescing(t *testing.T) {
-	clips := map[assets.AudioClipID]assets.AudioClip{"tone": testClip(0.5, 300)}
+	clips := map[ClipID]Clip{"tone": testClip(0.5, 300)}
 	m := NewMixer(clips, nil)
 	for i := 0; i < 80; i++ {
 		m.Play("tone", Params{Volume: 0.1, Priority: i % 5})

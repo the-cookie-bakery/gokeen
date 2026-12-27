@@ -281,69 +281,6 @@
       "category": "audio",
       "group": "weapon",
       "path": "items/gun/reload_start.wav"
-    },
-    {
-      "id": "shared/mesh/character/keen",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "character",
-      "group": "keen",
-      "path": "characters/keen/keen.gltf",
-      "mesh_id": "shared/mesh/character/keen"
-    },
-    {
-      "id": "shared/mesh/item/gun",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "item",
-      "group": "gun",
-      "path": "items/gun/gun.gltf",
-      "mesh_id": "shared/mesh/item/gun"
-    },
-    {
-      "id": "shared/mesh/item/key",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "item",
-      "group": "key",
-      "path": "items/key/key.gltf",
-      "mesh_id": "shared/mesh/item/key"
-    },
-    {
-      "id": "shared/mesh/item/pizza",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "item",
-      "group": "pizza",
-      "path": "items/pizza/pizza.gltf",
-      "mesh_id": "shared/mesh/item/pizza"
-    },
-    {
-      "id": "shared/mesh/item/pogo",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "item",
-      "group": "pogo",
-      "path": "items/pogo/pogo.gltf",
-      "mesh_id": "shared/mesh/item/pogo"
-    },
-    {
-      "id": "shared/mesh/item/soda",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "item",
-      "group": "soda",
-      "path": "items/soda/soda.gltf",
-      "mesh_id": "shared/mesh/item/soda"
-    },
-    {
-      "id": "shared/mesh/prop/exit_sign",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "prop",
-      "group": "exit_sign",
-      "path": "props/exit_sign/exit_sign.gltf",
-      "mesh_id": "shared/mesh/prop/exit_sign"
     }
   ]
 }

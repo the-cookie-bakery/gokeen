@@ -58,13 +58,41 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 			errs = append(errs, errors.New("fog range is invalid"))
 		}
 	}
+	if l.Mode != "" && !ValidMode(l.Mode) {
+		errs = append(errs, fmt.Errorf("level mode %q is invalid (want %q, %q, or %q)", l.Mode, ModeArena, ModeCoop, ModeCampaign))
+	}
+	if l.View != nil {
+		if l.View.Default != "" && !ValidViewMode(l.View.Default) {
+			errs = append(errs, fmt.Errorf("view.default %q is invalid", l.View.Default))
+		}
+		for _, allowed := range l.View.Allowed {
+			if !ValidViewMode(allowed) {
+				errs = append(errs, fmt.Errorf("view.allowed contains invalid mode %q", allowed))
+			}
+		}
+		if l.View.Default != "" && len(l.View.Allowed) > 0 {
+			found := false
+			for _, allowed := range l.View.Allowed {
+				if allowed == l.View.Default {
+					found = true
+					break
+				}
+			}
+			if !found {
+				errs = append(errs, fmt.Errorf("view.default %q is not listed in view.allowed", l.View.Default))
+			}
+		}
+	}
 	if l.Rules == nil {
 		errs = append(errs, errors.New("rules block is required"))
 	} else {
 		switch l.Rules.Runtime {
-		case RuntimeSession, RuntimeLegacy:
+		case RuntimeSession:
 		default:
-			errs = append(errs, fmt.Errorf("rules.runtime %q is invalid (want %q or %q)", l.Rules.Runtime, RuntimeSession, RuntimeLegacy))
+			errs = append(errs, fmt.Errorf("rules.runtime %q is invalid (want %q)", l.Rules.Runtime, RuntimeSession))
+		}
+		if l.Rules.SpawnProtection != nil && (!finite32(*l.Rules.SpawnProtection) || *l.Rules.SpawnProtection < 0) {
+			errs = append(errs, fmt.Errorf("rules.spawn_protection must be a finite non-negative number"))
 		}
 	}
 
@@ -136,6 +164,54 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 			errs = append(errs, fmt.Errorf("entity %q transform is not finite", e.ID))
 		} else if !GridVec3World(e.Transform.Position) {
 			errs = append(errs, fmt.Errorf("entity %q position %v is not on the %.2fm grid", e.ID, e.Transform.Position, GridSize))
+		}
+	}
+	scriptIDs := make(map[string]bool, len(l.Scripts))
+	for _, spec := range l.Scripts {
+		if spec.ID == "" {
+			errs = append(errs, errors.New("script has empty id"))
+			continue
+		}
+		if scriptIDs[spec.ID] {
+			errs = append(errs, fmt.Errorf("duplicate script id %q", spec.ID))
+			continue
+		}
+		scriptIDs[spec.ID] = true
+		var parsed struct {
+			ID string `json:"id"`
+		}
+		if len(spec.Module) == 0 || json.Unmarshal(spec.Module, &parsed) != nil {
+			errs = append(errs, fmt.Errorf("script %q module is not valid JSON", spec.ID))
+		} else if parsed.ID != spec.ID {
+			errs = append(errs, fmt.Errorf("script %q module id is %q", spec.ID, parsed.ID))
+		}
+	}
+	for _, e := range l.Entities {
+		if e.Script != "" && !scriptIDs[e.Script] {
+			errs = append(errs, fmt.Errorf("entity %q references missing script %q", e.ID, e.Script))
+		}
+	}
+	objectiveIDs := make(map[string]bool, len(l.Objectives))
+	for _, objective := range l.Objectives {
+		if objective.ID == "" {
+			errs = append(errs, errors.New("objective has empty id"))
+			continue
+		}
+		if objectiveIDs[objective.ID] {
+			errs = append(errs, fmt.Errorf("duplicate objective id %q", objective.ID))
+			continue
+		}
+		objectiveIDs[objective.ID] = true
+	}
+	if l.EffectiveMode() == ModeCampaign {
+		keenSpawns := 0
+		for _, e := range l.Entities {
+			if e.Type == "keen_spawn" {
+				keenSpawns++
+			}
+		}
+		if keenSpawns > 1 {
+			errs = append(errs, fmt.Errorf("campaign mode supports one keen_spawn, got %d", keenSpawns))
 		}
 	}
 	for id, props := range transportProps {

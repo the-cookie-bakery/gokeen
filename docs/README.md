@@ -1,36 +1,41 @@
 # GoKeen Documentation
 
-GoKeen is a Linux-first Go game built on SDL2 and Vulkan. It combines a
-first-person session simulation (solo play, LAN multiplayer, editor playtest),
-a level editor, portal and moving-platform mechanics, procedural audio/FX, a
-legacy third-person Keen mode, and offline legacy-asset conversion tools.
+GoKeen is a Linux-first Go game built on SDL2 and Vulkan. It combines an
+ECS-based first-person/third-person session simulation (solo play, LAN
+multiplayer, editor playtest), a separate reusable level editor, portal and
+moving-platform mechanics, scripted cameras/events, procedural audio/FX, and a
+Blender-only offline asset pipeline.
 
 ## Quick Start
 
 From `source/`:
 
 ```sh
-make generate      # regenerate assets, shaders, and embedded pack data
-make test          # go test ./...
+make generate      # rebuild pack + audio/level sources from raw assets/*.blend
+make test          # go test ./... and toolchain tests
 make vet           # go vet ./...
 make build         # binaries in source/build/
+make check         # generate, tests, vet, build, lint, asset/level/pack checks
 make run           # open the main menu
 ```
 
-Direct game runs bypass the menu:
+Raw editable assets live under repository `assets/` as `.blend` files. The
+embedded runtime pack is generated at `source/assets/pack/gokeen.gkp`; no
+glTF/bin/PNG mirrors are checked into `source/assets/`.
+
+Direct game runs bypass the menu. The editor is a separate binary:
 
 ```sh
-go run ./cmd/gokeen -level arena -yorps 6 -gargs 2
-go run ./cmd/gokeen -level portal_test -yorps 0 -gargs 0
-go run ./cmd/gokeen -level elevator_test -yorps 0 -gargs 0
-go run ./cmd/gokeen -level level1             # legacy third-person path
-go run ./cmd/gokeen -level map -fly           # free-fly level viewer
-go run ./cmd/gokeen -level level1 -pogo -autofire
+go run ./cmds/gokeen -level arena -yorps 6 -gargs 2
+go run ./cmds/gokeen -level portal_test -yorps 0 -gargs 0
+go run ./cmds/gokeen -level elevator_test -yorps 0 -gargs 0
+go run ./cmds/gokeen -level campaign_test
+go run ./cmds/gokeen-editor -level arena       # separate level editor
 ```
 
 ## Controls
 
-### First-person session / arena
+### First-person / third-person session
 
 | Input | Action |
 |---|---|
@@ -39,6 +44,7 @@ go run ./cmd/gokeen -level level1 -pogo -autofire
 | `Space` | Jump (or pogo bounce when enabled) |
 | `F` / left mouse | Fire pulse rifle |
 | `R` | Reload |
+| `V` | Toggle first-person / third-person camera |
 | `Escape` | Pause overlay |
 
 ### Editor (`-edit` or Levels / Editor)
@@ -55,20 +61,11 @@ go run ./cmd/gokeen -level level1 -pogo -autofire
 | `R` | Edit selected entity properties |
 | `C` / `Backspace` | Clone at cursor / delete selected |
 | `Ctrl+S` / `Ctrl+Z` / `Ctrl+Y` | Save / undo / redo |
-| `P` | Playtest in first-person session mode |
+| `M` / `V` | Cycle level mode / default camera view |
+| `J` | Edit embedded level script modules |
+| `O` | Edit level objectives |
+| `P` / `Shift+P` | Toggle live in-process playtest view / stop playtest |
 | `Escape` | Editor pause menu |
-
-### Legacy third-person levels
-
-| Input | Action |
-|---|---|
-| `W`, `A`, `S`, `D` | Move |
-| Mouse | Look |
-| `Space` | Jump / pogo bounce while deployed |
-| `Ctrl` | Deploy or retract pogo (once owned) |
-| `F` / left mouse | Fire projectile laser |
-| `K` | Debug kill/respawn |
-| `Escape` | Quit |
 
 ## Documentation Map
 
@@ -77,18 +74,31 @@ go run ./cmd/gokeen -level level1 -pogo -autofire
 | `architecture.md` | Package layout, engine subsystems, runtime flow, tools, and constraints |
 | `gameplay.md` | Level schema, entity/tile mechanics, elevators, portals, shooting, LAN, editor |
 | `rendering.md` | Vulkan renderer, post/lighting/shadow pipelines, recursive portal rendering, FX, UI |
-| `assets.md` | Asset sets, styles, manifests, pack generation, validation |
+| `assets.md` | Raw Blender layout, generalized asset manifests, pack generation, validation |
 | `lessons-learned.md` | Current implementation pitfalls and conventions worth preserving |
 
 ## Verification
 
 ```sh
 cd source
-go test ./...
-go vet ./...
-go run ./cmd/gokeen-levelcheck
-go run ./cmd/gokeen-assetcheck
+make check
 ```
 
-`gokeen-levelcheck` validates every level JSON in the level directory, including
-`arena`, `portal_test`, and `elevator_test`.
+Individual checks are also available:
+
+```sh
+cd source
+make test vet build assetlint assetcheck levelcheck packcheck lint
+```
+
+- `assetcheck` verifies the embedded pack's golden SHA-256, raw source manifests
+  and `.blend` coverage, generated audio sources, absence of generated mirrors,
+  and every level document.
+- `levelcheck` validates every JSON file in `levels/data/`.
+- `lint` runs `gorify` directly on `source` and `toolchain`; any diagnostic
+  makes the target fail with the reported errors.
+- `make ci` runs `make check`.
+
+The same full gate is defined for CI in `.github/workflows/ci.yml` (install
+Go, Blender, SDL2/Vulkan build dependencies, and `gorify`, then run
+`make -C source check`).

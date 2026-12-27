@@ -56,7 +56,7 @@ frame fence and draws with the final sRGB UI pipeline.
 
 Portal rendering lives in `portal.go` with shaders `shaders/portal.*` and
 `shaders/shimmer.*`; door view graph construction lives in
-`cmd/gokeen/arena_mechanics.go`.
+`source/game/shell/arena_mechanics.go`.
 
 ### Definitions
 
@@ -196,3 +196,11 @@ Rendering is paired with:
   - right-side spawn-room portal (self + gunfire beams/decals),
   - nested views at diagonal angles,
   - depth/budget exhaustion shimmer planes.
+
+## Render backend boundary
+
+`engine/render` defines backend-neutral resource and scene contracts
+(`Mesh`, `Material`, `Texture`, `Scene`, `Resources`). `game/presentation`
+adapts asset-pack content and level geometry/tiles/lights into those contracts,
+while `engine/renderers/vulkan` depends only on `engine/render`, mathematics,
+animations, and shaders.

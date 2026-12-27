@@ -2,258 +2,318 @@
 
 ## Overview
 
-GoKeen is organized as a reusable engine layer, a headless authoritative
-session simulation, typed level/content data, Vulkan/SDL2 presentation in
-`cmd/gokeen`, and offline conversion/validation tools.
+GoKeen is split into a reusable engine framework, a game layer, thin
+application entry points, and an offline toolchain module.
 
 ```text
-cmd/gokeen
-  ├─ menu/settings/editor/legacy runtime
-  ├─ first-person arena host runtime       (gameplay/session)
-  ├─ first-person arena LAN client runtime (gameplay/netplay + Predictor)
-  ├─ Vulkan renderer + recursive portals   (engine/renderers/vulkan)
-  ├─ SDL2 window/input/audio               (engine/platforms/sdl2)
-  ├─ procedural/session FX + audio         (engine/fx, engine/audio)
-  └─ embedded/source assets + levels       (assets, levels)
+source/cmds/gokeen          thin game launcher
+source/cmds/gokeen-editor   reusable level editor launcher
 
-gameplay/session
-  ├─ actors, movement, weapons, bots, navigation
-  ├─ levels/entities/checkpoints/doors
-  ├─ elevators, switches, key doors, pickups, hazards, poles
-  ├─ portal-aware hitscan and teleport direction transforms
-  └─ snapshots used by LAN replication and client prediction
+source/engine/              framework/library layer
+  ecs/                      generational ECS world, typed stores, queries, commands
+  scene/                    world definitions, prefab registry, stable source IDs
+  physics/                  static BVH + bodies/triggers/queries/character mover
+  script/                   deterministic script modules, actions, conditions, commands
+  camera/                   camera state, projections, timed transitions
+  runtime/                  fixed-step update loop, render loop, scene lifecycle
+  render/                   backend-neutral resources/scene contracts
+  renderers/vulkan/         Vulkan implementation of engine/render
+  platforms/sdl2/ audio/ animations/ fx/ ui/ mathematics/ core/
 
-engine/
-  mathematics, core, physics, animations, audio, fx, ui,
-  platforms/sdl2, renderers/vulkan
+source/game/                game layer
+  components/               reusable gameplay ECS components
+  world/                    level prefabs + ECS/physics world builder
+  modes/                    arena/coop/campaign descriptors and rules
+  scripting/                game script actions/conditions (entity/camera/events)
+  camera/                   first-person/third-person rigs and camera controller
+  presentation/             asset/level adapters, HUD, and viewmodel state
+  settings/                 persisted user preferences
+  session/                  authoritative fixed-step simulation facade over ECS
+  netplay/                  LAN host/client protocol and snapshots
+  editor/                   level editing model/palette/overlays + runtime scene
+  shell/                    game shell: menu, arena host/client, settings, audio/FX/UI
 
-assets/ + levels/ + tools/
-  asset store/pack/styles, level format/registry/library/validation,
-  legacy B3D/3DS/level.dat conversion and generators
+source/content packages     assets/ (pack/store/styles), levels/ (JSON schema/library)
+source/levels/data/         editable level JSON
+assets/                     raw editable Blender sources (currently enemies; migration ongoing)
+toolchain/                  separate Go module: assetconv/assetimport/assetcheck/levelcheck + internal
+
 ```
 
-Windows/macOS builds, GPU/device portability, and renderer backend abstraction
-are not implemented; the executable targets Linux with cgo, SDL2, and Vulkan.
+Dependency rules:
 
-## Engine Packages
+- `source/engine/**` imports only `source/engine/**` and the standard library.
+- `source/game/**` imports engine and content packages, never `cmds/**`.
+- Reusable `game/presentation/**`, `game/scenes/**`, and `game/editor` packages do not import `game/shell` or app globals; they depend on their small Host interfaces instead.
+- `source/cmds/**` only parse flags and assemble game/shell entry points.
+- Runtime code never imports `toolchain/**`.
 
-### `engine/mathematics`
+## Engine packages
 
-- Right-handed, Y-up, `-Z` forward, metres.
-- `Vec2`, `Vec3`, `Vec4`, `Quat`, `Mat4`, `AABB`, `Ray`, `Transform`.
-- Column-major Vulkan matrices, `LookAtRH`, `PerspectiveRH`, `OrthographicRH`.
-- Yaw convention: forward = `(sin(yaw), 0, -cos(yaw))`; right = forward × up.
+### `engine/ecs`
 
-### `engine/core`
+- Generational `EntityID` handles with deterministic allocation/reuse.
+- Typed component stores (`Store[T]`), `Each1`/`Each2`/`Each3` queries.
+- Deferred `CommandQueue` for safe mutation during iteration and scripting.
+- `System`/`Scheduler` interfaces for deterministic fixed-step ordering.
 
-- Wall clock and fixed-step clock. The first-person loops accumulate frame time
-  and step the session at 120 Hz.
+### `engine/scene`
+
+- `Placement`/`Definition` describe authored entity instances.
+- `Prefab` spawns ECS entities; optional `Linker` resolves cross-entity IDs.
+- `Builder` binds stable source IDs to entity handles and applies deferred commands.
 
 ### `engine/physics`
 
-- Triangle soup + BVH.
-- `Raycast`, `OverlapSphere`, capsule/triangle contacts, conservative substepped
-  `MoveCapsule`, iterative `ResolveCapsule`.
-- The static world is built from level geometry/visible tiles by
-  `session.WorldFromLevel`; moving elevators and actors use dynamic separation
-  and session-level resolution.
+- Static triangle mesh + BVH with ray/overlap/capsule queries.
+- `World` adds static/kinematic/dynamic/trigger bodies, layer masks, raycasts,
+  body/trigger overlap, point trigger queries, dynamic-body separation, and
+  capsule move/depenetration. ECS worlds can also hold typed singleton
+  resources (`SetResource` / `Resource[T]`).
+- `Space` is the common collision query interface.
 
-### `engine/platforms/sdl2`
+### `engine/script`
 
-- Window/surface creation and Vulkan extensions.
-- Keyboard/mouse/wheel/resize events, relative mouse mode, text input events.
-- Queued 48 kHz signed 16-bit stereo PCM audio device; failure disables sound
-  gracefully.
-- Window title and cursor release/re-center handling.
+- JSON script modules with events, conditions, and named actions.
+- Actions receive a sandboxed `Context` (world queries, deferred queue, resolve,
+  emit event, camera request, time) and never mutate raw state directly.
+- `Component` attaches a module to an entity; `System` runs tick handlers.
+- Script state is serializable; initial implementation is declarative rules with
+  an extension point for a future embedded VM.
 
-### `engine/renderers/vulkan`
+### `engine/camera`
 
-See `rendering.md`. The renderer is a direct cgo Vulkan implementation with
-static/skinned pipelines, HDR scene/post passes, bloom, FXAA, cascaded shadows,
-SSAO, sky, FX/blood/UI pipelines, and recursive portal-view targets. It exposes
-imperative methods used by `cmd/gokeen` rather than a backend-neutral renderer
-interface.
+- Perspective/orthographic projections, pose interpolation, and timed
+  cut/blend transitions with easing.
+- `Rig` interface implemented by game camera rigs.
 
-### `engine/animations`
+### `engine/runtime`
 
-- Skeleton/clip types and sampling.
-- Pose blending/cross-fades.
-- `LocomotionRig`: distance-driven procedural feet/knees/ankles IK, body bob,
-  lean, arm balance, jump phases, and secondary eye/head motion for Keen, Yorp,
-  and Garg.
+- `Runtime` owns the fixed-step update loop and variable-rate render loop.
+- `Scene` exposes separate `Step(dt)` and `Render(alpha, frameTime)` phases.
+- `Driver` abstracts platform polling/presentation/pacing; scene switches happen
+  at safe frame boundaries; `Stop()` enables clean shutdown.
+- The editor, main menu scene, arena host/solo scene, arena LAN client, and live playtest all run on this loop through `game/scenes/*` and small Host interfaces.
 
-### `engine/fx`
+### `engine/render` and `engine/renderers/vulkan`
 
-- CPU particle/decal/beam/light/decal system with a generated sprite atlas.
-- Separate blood/stain system with its own lit decal atlas/pipeline.
-- FX are built into view-specific vertex streams for the main camera and each
-  portal destination view.
+- `render.Mesh/Material/Texture/Scene/Resources` are backend-neutral contracts.
+- Vulkan imports `engine/render` only; it no longer imports asset-pack or level
+  packages. `game/presentation` adapts content assets and level data.
 
-### `engine/audio`
+### Other engine packages
 
-- Software spatial mixer over SDL queued PCM.
-- Master/SFX/UI/ambience buses, voice limits and coalescing, attenuation,
-  stereo panning, pitch variation, soft clipping.
-- Clip playback is primarily driven by session events.
+- `mathematics`: right-handed Y-up `-Z` forward maths.
+- `animations`: skeletons, clips, blending, locomotion rig.
+- `audio`: engine-neutral PCM clip IDs and software spatial mixer.
+- `fx`, `ui`: CPU FX/blood systems and immediate-mode 2D batch.
+- `platforms/sdl2`: window/input/audio platform.
 
-### `engine/ui`
+## Game layer
 
-- Immediate-mode 2D batch: filled rectangles, outlines, lines, quads, text.
-- Procedural 5×7 bitmap font atlas.
-- Pixel-space top-left coordinates converted to Vulkan NDC by the renderer.
+### World, prefabs, and ECS session
 
-### `entities`
+`game/world` builds static collision and an ECS world from a level:
 
-- Typed generational ECS scaffolding with stores and queries.
-- The active gameplay runtime uses `gameplay/session` and plain controller
-  structs, not the ECS, for simulation state.
+- geometry instances and tiles become world entities,
+- built-in level entity types spawn components (`SpawnPoint`, `TriggerVolume`,
+  `GeometryRef`, `TileRef`, `EntityKind`, etc.),
+- embedded level scripts are loaded into the script runtime and attached via
+  `script.Component`,
+- session actors are registered as ECS entities with `Transform`,
+  `CharacterBody`, `Health`, a physics capsule body/collider, and their
+  `*session.Actor` component,
+- trigger volumes create physics trigger bodies, and elevators bind kinematic
+  box bodies in the same `physics.World`.
 
-## Assets
+`game/session` remains the authoritative fixed-step simulation facade over the
+ECS world. Its tick is an `ecs.Scheduler` pipeline of explicit system types
+(`TimersSystem`, `AmbientSystem`, `CommandSystem`, `ElevatorSystem`,
+`MovementSystem`, `CombatSystem`, `TriggerSystem`, `ScriptSystem`,
+`FinalizeSystem`); extra systems can be registered with `Session.AddSystem`.
+Actors are owned by ECS `*Actor` components (no parallel actor slice), spawn
+markers are ECS entities with `SpawnPoint` components, and derived navigation
+grids plus bot spawn cursors are stored as ECS world resources. Doors, checkpoints,
+pickups, key doors, switches, elevators, hazards, and poles are
+component-backed entities (`components.*`) rather than parallel session slices;
+portal, bot, weapon, prediction, and netplay APIs continue to use snapshot
+views over those components. Movement, ground checks, navigation
+line checks, hitscan, and elevator carry validation use a filtered
+`physics.World` space containing static geometry and kinematic world bodies
+while excluding actor bodies and triggers. Entity trigger volumes (checkpoints,
+doors, switches, pickups, key doors, hazards, poles) are queried through
+physics trigger bodies (`OverlapTriggersPoint` / `OverlapTriggers`) with portal
+aperture crossing kept as gameplay geometry. Actor-vs-actor separation runs
+through `physics.World.SeparateDynamicBodies` using actor capsule bodies and
+then re-projects against static/kinematic geometry.
 
-`assets` owns typed IDs, pack reading/writing, manifests, style fallback
-chains, store lookups, and validation. Source assets live under
-`source/assets/{common,arena,keen1}`; the embedded runtime pack is
-`source/assets/pack/gokeen.gkp`. See `assets.md` for conventions.
+### Level modes
 
-## Levels
+The editable test levels now include `arena_duel_test` (two-team arena duel
+with bot spawn), `coop_test` (two-player shared objectives/checkpoint and
+script), and `campaign_test` (single-player third-person default with a
+scripted camera cutscene) in addition to `arena`, `portal_test`, and
+`elevator_test`.
 
-A level is a strict JSON document (`format_version: 3`) containing:
+Mode-specific runtime behavior:
+- Arena LAN lobbies support `coop` vs `pvp` team mode and auto-balancing (`T`
+  and `B` in the lobby). Manual assignment is available through
+  `Host.SetPlayerTeam`; PvP player teams replicate through lobby rosters and
+  become Keen/Alien session teams.
+- Arena levels can be driven by host/level spawn configuration or authored
+  spawn markers according to the mode descriptor (`SpawnerFromMarkers`).
+- `rules.friendly_fire` and `rules.spawn_protection` are optional level rules
+  (with mode defaults) applied to hitscan/team damage and respawn protection.
+- Co-op mode enables shared checkpoints (`SharedCheckpoints`) and shared
+  objective components (`components.Objective`) with HUD objective tracking.
+- Campaign mode enforces a single `keen_spawn`, tracks objectives/cutscenes,
+  and persists carry-over health/ammo/score/lives/pogo/keys/objectives through
+  `game/campaign.State` (`GOKEEN_CAMPAIGN_PATH` overrides the save path). The
+  legacy third-person controller and `RuntimeLegacy` path have been retired.
+- `levels.Level` supports optional `objectives` definitions (id, description,
+  shared); script `objective_complete` marks components/events and completion
+  state replicates to LAN clients.
 
-- style, metadata, environment, explicit `rules` (`pogo_allowed`, `runtime`).
-- geometry instances referencing meshes.
-- grid `tiles` (solid, hazard, platform, pole, light variants).
-- spawn, entities, lights, and triggers.
 
-`levels.BuiltinRegistry()` defines entity types and typed properties shared by
-the loader, levelcheck, editor, and session. `levels.Library` resolves disk
-files in `levels/data` with embedded fallback and supports create/duplicate/
-rename/delete/save for the menu and editor. Validation enforces the 1 m global
-grid, known fields, finite transforms, asset references, entity links, and
-portal exit requirements.
+`levels.Mode` supports:
 
-`gokeen-levelcheck` validates both backport-manifest levels and every JSON file
-in the level directory.
+- `arena`: multiplayer battles (TeamKeen vs TeamAlien human slots supported)
+  and/or spawning alien entities; non-arena modes reject human TeamAlien slots.
+- `coop`: multiplayer cooperative puzzle platforming.
+- `campaign`: single-player platforming.
 
-## Session Simulation
+Mode descriptors in `game/modes` define player limits, hostile spawn support,
+spawner/checkpoint behavior, and default view behavior. Levels without `mode`
+infer arena. Mode validation is shared by session and editor. All levels run on
+the `rules.runtime: "session"` runtime.
 
-`gameplay/session` is the authoritative fixed-step simulation used by solo
-mode, editor playtest, LAN hosts, and (for prediction) LAN clients.
+### Camera views
 
-- `Session` owns actors, commands, teams, score, events, doors, checkpoints,
-  switches, key doors, elevators, pickups, hazards, and poles.
-- Actors use profiles for collision dimensions, speed, acceleration, air
-  control, jump speed, gravity, drag/friction, health, and model hints.
-- Commands carry movement axes, yaw/pitch, jump, fire, reload, and pole climb.
-- Movement uses the shared capsule kernel plus dynamic elevator support,
-  carrying, inherited momentum, and elevator box collision.
-- Hitscan shots trace world geometry, enemy capsules/heads, and portal
-  apertures; portal shots continue with transformed direction and offset.
-- Elevators are route state machines with support velocity and rider transfer.
-- Portals use aperture-plane entry, per-door exit gateways, and directional
-  portal transforms shared with rendering.
-- Bots use collision-derived navigation grids and A* for Yorp/Garg movement,
-  with Garg charge states and melee/ranged rules.
-- Events carry simulation results for FX, audio, UI, and LAN replication.
-- `Snapshot()` returns actors, scores, events, and elevator presentation state.
-- `Predictor` runs the same movement kernel for a client's local actor,
-  including replicated elevator positions/velocities and inherited momentum.
+- Every mode supports first-person and third-person perspectives.
+- Levels may declare `view.default`, `view.allowed`, and toggle metadata.
+- `game/camera` implements `FirstPersonRig`, `ThirdPersonRig`, and a
+  `Controller` supporting toggling, cuts, timed blends, scripted projection
+  changes (perspective/orthographic/FOV), decaying camera shake, and
+  third-person occlusion pull-in through a physics raycast space.
+- Prediction mirrors the host's filtered physics layer mask and creates
+  kinematic elevator bodies from replicated `ElevatorView` state.
+- The `V` key toggles first/third person in arena host/solo and LAN client
+  sessions. Scripts can request camera changes via `camera_set_mode` and
+  `camera_project` actions; requests are routed through session to the camera
+  controller.
 
-## Application Runtime (`cmd/gokeen`)
+### Scripting
 
-`cmd/gokeen` starts either the menu or a direct level/editor/debug mode.
+- Level JSON supports `scripts` modules and per-entity `script` references.
+- Built-in actions: `emit_event`, `objective_complete`, `entity_spawn`,
+  `entity_destroy`, `entity_set_position`, `entity_set_rotation`,
+  `entity_set_scale`, `entity_set_velocity`, `entity_set_health`,
+  `entity_apply_damage`, `entity_add_tag`, `entity_remove_tag`,
+  `variable_set`, `variable_add`, `schedule_event`, `cancel_timer`,
+  `entity_set_parent`, `entity_set_owner`, `checkpoint_save`,
+  `level_transition`, `camera_set_mode`, `camera_project`, `camera_cut`,
+  `camera_blend`, `camera_follow`, `camera_shake`.
+- Built-in conditions: `entity_alive`, `time_after`, `entity_has_tag`,
+  `health_below`, `distance_below`, `variable_at_least`, `variable_equals`,
+  `arg_at_least`, `arg_equals`.
+- Actions and condition arguments support event-argument references (`$key`
+  typed references and `$key`/`${key}` inline string interpolation) plus
+  typed vector/list helpers and dotted path lookup.
+- Scheduled events (`schedule_event`/`cancel_timer`) run through the ECS
+  `script.Timers` component with one-shot or repeating delays.
+- `Engine.Validate` reports diagnostics with module/rule/event/action/condition
+  source locations; editor validation uses the built-in action registry.
+- Multiplayer scripts are host-authoritative for gameplay simulation; clients
+  apply replicated objectives/variables/tags/timers/spawned entities and
+  replicate script events (`EventScript`) for presentation. Client-local
+  presentation logic subscribes to replicated events rather than mutating
+  authoritative gameplay state.
+- Script `objective_complete` emissions are recorded as session objectives and
+  surfaced as `session.EventObjectiveComplete` events; `CompletedObjectives()`
+  and `ObjectiveCompleted(id)` expose objective state.
+- Script-emitted events are collected by `Session.TakeScriptEvents()`.
+- Scripts receive `level_start`, `tick`, and dispatched gameplay events
+  (`pickup`, `switch`, `door_open`, `hit`, `kill`, `teleport`, etc.).
+- `entity_spawn` instantiates a registered world prefab through
+  `scene.Builder.Spawn`, resolving its authored ID for later script actions.
+- Script arguments support `$key` typed references and `$key`/`${key}` inline
+  interpolation from event arguments.
+- `objective_complete` emissions mark session objectives and append
+  `session.EventObjectiveComplete`; objectives are queryable through
+  `CompletedObjectives()` / `ObjectiveCompleted(id)`.
+- Session snapshots include completed objectives, entity variables/tags,
+  scheduled timers, and runtime script-spawned prefab entities keyed by
+  authored source IDs. The LAN snapshot protocol carries this script state
+  (protocol version 6); objective and generic script events (`EventScript`)
+  are replicated, and clients apply state idempotently through
+  `Session.ApplyScriptState` (updating/removing replicated spawns and timers).
+- First-person viewmodel state lives in `game/presentation/viewmodel`.
+- Scripts execute in the fixed update phase; entity mutations flow through the
+  ECS command queue.
+- Editor keys `M` and `V` cycle the level mode and default camera view;
+  `P` starts/toggles the live playtest view and `Shift+P` stops it;
+  entity properties expose an optional script module binding, and `J` opens a
+  script browser/editor modal for selecting slots (`[`/`]`), creating,
+  renaming (updates entity references), formatting JSON, deleting, and
+  validating embedded modules with module/rule/action diagnostics. The modal
+  shows registered action/condition reference lists and commits atomically
+  with undo/redo support.
 
-### Menu and application shell
+### Editor and shell
 
-- Main menu: Solo, Levels/Editor, Host LAN, Join LAN, Options, Quit.
-- Level dialog: list/play/edit/new style template/duplicate/rename/delete.
-- Host setup, LAN discovery/join, lobby, start game.
-- Options: audio buses, gore, mouse sensitivity, exposure, bloom, FXAA, sun
-  shadows, SSAO; persisted under the user config directory.
-- Mouse capture/cursor release lifecycle and signal handling.
+- `source/cmds/gokeen-editor` is a separate program using the same engine
+  runtime, renderer, asset store, level library, and world prefabs.
+- `game/editor` separates editor state, palette, properties, overlays, and
+  modal handling from the shell. It runs on `engine/runtime` with separate
+  `Step`/`Render` phases and reuses `game/scenes/arena` + presentation through
+  the editor Host contract rather than importing shell code.
+- Live playtest starts in-process through `editor.Host.StartPlaytest` and a
+  `PlaytestSession` interface, removing the blocking playtest callback. `P`
+  toggles between playtest view and editor view while the session stays live;
+  `Shift+P` stops it. Edits apply live via `PlaytestSession.ApplyLevel`: entity
+  and script-only changes patch the running session in place, while static
+  geometry/tile/light edits validate first, rebuild the render scene, and
+  transfer actor and script state.
+- `game/world.PlanPatch`/`ApplyPatch` provides transactional authored-ID diffing
+  and patching (added/moved/updated/removed, script engine validation, static
+  mesh rebuild, physics body cleanup, preserved state on unchanged entities).
+  `Session.PatchLevel` wires validated patches into active simulation systems
+  while preserving actor/mechanic state where compatible.
+- `source/cmds/gokeen` only parses flags and calls `game/shell.Run`.
+- All gameplay uses the ECS session runtime; the former `game/legacy/*`
+  third-person controllers, `RuntimeLegacy`, and `toolchain/internal/legacy`
+  importers have been removed.
 
-### First-person runtime
+## Asset pipeline and migration state
 
-- Builds static collision from geometry/tiles via `session.WorldFromLevel`.
-- Renders level geometry, skinned actors, local portal-only Keen body/gun,
-  elevators, portal frames/surfaces, FX, blood, UI/HUD, and viewmodel.
-- Uses fixed 120 Hz session ticks.
-- Registers door portal links with the renderer each frame; the renderer builds
-  the recursive portal view graph and per-view FX streams.
-- Processes session events for hits, teleports, elevation/portal visuals, FX,
-  audio, HUD feedback, and level transitions.
-
-### LAN client runtime
-
-- Loads the host-provided level JSON document, builds the same collision world
-  and static mechanics definitions.
-- Predicts local movement with `session.Predictor`, reconciles with snapshots,
-  replays unacknowledged inputs, and smooths small corrections.
-- Interpolates remote actors with a short snapshot history and renders portal
-  views/mechanics from replicated state.
-- Handles replicated events for tracers, beams, hit markers, audio/FX, teleport
-  facing/camera reset, respawn, and match state.
-
-### Editor
-
-- First-person noclip grid editor with entity/tile palette and ghost preview.
-- Entity property modal covers all built-in entity types, including portal
-  links/exit gateways and elevator waypoint lists/activation/mode.
-- World-projected trigger volumes, entity markers, elevator path lines, and
-  portal exit/target guides.
-- Undo/redo, save to `levels/data`, live scene updates, in-memory playtest.
-- Grid size is fixed at 1 m.
-
-### Legacy third-person path
-
-`level1` and related imported levels can still run through the legacy
-controllers in `gameplay/players`, `gameplay/enemies`, `gameplay/pickups`,
-`gameplay/weapons`, `gameplay/triggers`, and `gameplay/cameras`:
-
-- third-person skinned Keen, pogo, moving projectile laser, Yorp stun,
-  pickups, death/respawn, exit transitions, and persistent state across levels.
-- This path does not use the session entity mechanics or portal/elevator
-  rendering.
-
-## LAN Multiplayer
-
-`gameplay/netplay` provides a listen-server LAN implementation:
-
-- UDP discovery beacons + deduplication and TCP lobby/control channel.
-- Host-authoritative fixed-step session.
-- UDP input packets (token, sequence, axes, action flags including climb).
-- Compact snapshots with actors, momentum/shared state, scores, winner,
-  elevator views, acknowledged input sequence, and recent events.
-- Events include shots, shot-beam continuation segments, teleports (with
-  arrival point/direction), hits, kills, pickups, doors, switches, hazards,
-  charge, voice, respawn, and match results.
-- Client prediction/reconciliation, remote-actor interpolation, event-driven
-  FX/audio.
-- Host sends the level JSON document at game start. No join-in-progress,
-  reconnect, host migration, or dedicated-server mode.
-
-## Offline Tools
-
-- `cmd/gokeen-assetconv`: rebuilds procedural sources/arena/audio, exports glTF
-  sources, writes manifests/levels, and generates the deterministic pack.
-- `cmd/gokeen-assetcheck`: validates pack round-trip, manifests, paths, glTF
-  buffers/geometry/textures, audio, and level references.
-- `cmd/gokeen-levelcheck`: validates manifest levels and all level JSONs in the
-  selected level directory.
-- `tools/legacy`: B3D/3DS/level.dat/texture importers, glTF export, coordinate
-  conversion, and verification.
-- `tools/content/arena`: first-party arena brush compiler.
-- `tools/content/sfx`: deterministic procedural sound synthesis.
-
-## Testing and Constraints
-
-- Unit/integration tests live beside packages and cover math, physics,
-  assets, level validation, session mechanics, portal movement/shooting,
-  prediction, netplay protocol/round-trip, UI batches, FX, animations, audio,
-  and generators.
-- Renderer behavior and visual portal/editor flows are verified by smoke runs
-  and manual inspection; there is no automated pixel-comparison test.
-- The legacy runtime is Linux/cgo/SDL2/Vulkan only.
-- Portal views omit main-view sun shadow cascades; portal rendering is bounded
-  by 12 view targets and submitted children-first with explicit synchronization.
-- The legacy `.dat` format and legacy asset path remain partially decoded; the
-  session runtime is the primary gameplay path for new content.
+- Raw authored assets live under repository `assets/` as editable `.blend`
+  files: enemies, Keen character parts/clips, items, props, arena blocks/props,
+  keen1 blocks/specials, and debug/effect meshes.
+- `toolchain/assetconv` starts from an empty pack, loads styles from
+  `source/assets/<style>/style.json`, compiles every raw `.blend` asset through
+  `toolchain/internal/blenderasset`, adds the procedural arena collision/layout
+  and deterministic synthesized audio, writes raw source manifests under
+  `assets/manifests/`, writes the generated audio manifest under
+  `source/assets/common/assets.json`, and atomically writes the pack, golden
+  SHA-256 hash, and asset report.
+- `source/assets/<style>/` contains only `style.json`; generated audio WAVs live
+  under `source/assets/common/`; no `.gltf`, `.bin`, loose PNG, or `textures/`
+  mirrors remain.
+- `assetcheck` validates the golden pack hash, raw manifests/`.blend` coverage,
+  audio manifests, absence of generated mirrors, and all levels. `packcheck`
+  rebuilds into a temporary directory and byte-compares the pack and report.
+- `engine/runtime` scenes all use separate `Step`/`Render` phases. Arena
+  visuals, rigs, camera setup, mechanics/portal presentation, FX/audio event
+  mapping, and HUD state handling live in `game/presentation/arena`; host/solo,
+  LAN client, and live playtest scenes live in `game/scenes/arena`; the menu
+  lives in `game/scenes/menu`. `game/shell` contains only application bootstrap
+  and shared service wiring implementing the scene Host interfaces.
+- `game/editor` reuses the arena scene/presentation through its `editor.Host`
+  and `PlaytestSession` contracts without importing `game/shell` or app globals.
+  Dependency boundary tests enforce engine/content/game layering: engine imports
+  no game/content/toolchain packages, content imports no game/cmds/toolchain
+  packages, and reusable `game/**` packages never import `game/shell` or
+  `cmds/**`.
+- Gorify quality gate: `make lint` runs `gorify` directly against `source` and
+  `toolchain` and fails on any diagnostic. `make check` includes the lint
+  target.

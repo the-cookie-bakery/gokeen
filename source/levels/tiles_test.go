@@ -65,7 +65,7 @@ func TestKeenEntityValidation(t *testing.T) {
 			FormatVersion: FormatVersion,
 			ID:            "keen_entities",
 			Name:          "Keen Entities",
-			Style:         "legacy64",
+			Style:         "keen1",
 			Environment:   Environment{Ambient: RGB{}},
 			Rules:         &Rules{PogoAllowed: true, Runtime: RuntimeSession},
 			Spawn:         Spawn{Position: Vec3{0, 1, 0}},

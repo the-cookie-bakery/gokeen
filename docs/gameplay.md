@@ -10,12 +10,16 @@ Top-level fields:
 - `id`, `name`, `style`: identity and asset style.
 - `metadata`: optional author/notes/tags.
 - `environment`: ambient color, optional sun, optional fog.
-- `rules`: required; `pogo_allowed` and `runtime` (`session` or `legacy`) are
-  both mandatory.
+- `rules`: required; `pogo_allowed` and `runtime` (currently `session`) are
+  both mandatory. Optional `friendly_fire`, `spawn_protection`, and
+  `shared_checkpoints` rules tune mode behavior.
 - `geometry`: mesh instances with transforms and optional visibility/collision.
 - `tiles`: optional 1 m grid building/gameplay tiles.
 - `spawn`: fallback/player spawn position and rotation.
+- `mode`: optional level mode (`arena`, `coop`, `campaign`; defaults to arena).
+- `view`: optional default/allowed camera perspectives (`first_person`, `third_person`).
 - `entities`: typed gameplay objects.
+- `scripts`: optional embedded script modules referenced by entities.
 - `lights`, `triggers`: static light/trigger definitions.
 
 All spatial data use the global 1 m grid (`levels.GridSize = 1.0`). Positions,
@@ -161,7 +165,7 @@ Behaviour:
 
 ### Other entities
 
-- `yorp`: legacy Yorp placement with optional patrol points.
+- `yorp`: Yorp placement with optional patrol points.
 - Trigger metadata, light definitions, etc. are validated by the loader.
 
 ## Projectile/Shooting Mechanics
@@ -181,8 +185,6 @@ The session pulse rifle is hitscan with magazine/reload/cooldown:
   destination.
 - Both event types are LAN-replicated.
 
-The legacy third-person path uses `gameplay/weapons` moving projectile lasers
-against static geometry/Yorps and does not share session portal traversal.
 
 ## Session Rules and Events
 
@@ -213,6 +215,7 @@ and LAN replication.
 
 ## Test Levels
 
+- **`arena_duel_test`** — two-team arena duel scenario with PvP rules and bot spawner.
 - **`portal_test`** — two sealed rooms separated by a dividing wall, 4 m tall
   portal doors, 5 m walls. Front pair: `door_a` ↔ `door_b` connects room 1 and
   room 2. Spawn-room pair: `door_c` behind spawn ↔ `door_d` on the right wall at
@@ -224,6 +227,10 @@ and LAN replication.
   inherited momentum.
 - **`arena`** — symmetric first-party arena with generated geometry, spawn
   markers, lights, and cover/tunnels for solo/LAN combat.
+- **`coop_test`** — two-player co-op smoke level with shared objectives,
+  checkpoint, and embedded script.
+- **`campaign_test`** — single-player campaign smoke level with objective,
+  third-person default view, and scripted camera flow.
 
 ## Editor
 
@@ -256,12 +263,12 @@ and LAN replication.
   climb flags.
 - No join-in-progress, reconnect, host migration, or dedicated-server mode.
 
-## Legacy Third-Person Path
+## Level Modes, Views, and Scripting
 
-Imported levels with `rules.runtime: "legacy"` use the older controller path:
-
-- third-person skinned Keen, camera orbit, gravity, jumping, pogo bounce,
-  projectile laser, Yorp stun, pickups, death/respawn, exit transitions.
-- Keeps persistent health, ammo, score, lives, key, pogo state across levels.
-- Uses `gameplay/players`, `gameplay/enemies`, `gameplay/pickups`,
-  `gameplay/weapons`, `gameplay/triggers`, `gameplay/cameras`.
+- `mode`: `arena` (multiplayer battles/spawning aliens), `coop` (multiplayer
+  cooperative puzzle levels), or `campaign` (single-player platformer).
+- `view`: `default`, `allowed`, optional `toggle`. All modes support both
+  first-person and third-person perspectives; `V` toggles at runtime and
+  scripts can request cuts, blends, and projection changes.
+- `scripts`: embedded modules with `id` and `module` JSON (`rules` with events,
+  conditions, actions). Entities reference modules through `script`.

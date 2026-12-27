@@ -14,7 +14,7 @@ func TestLibrarySaveListLoadRenameDelete(t *testing.T) {
 		FormatVersion: FormatVersion,
 		ID:            "level1",
 		Name:          "Level 1",
-		Style:         "legacy64",
+		Style:         "keen1",
 		Environment:   Environment{Ambient: RGB{0.1, 0.2, 0.3}},
 		Rules:         &Rules{PogoAllowed: true, Runtime: RuntimeSession},
 		Geometry:      []GeometryInstance{},

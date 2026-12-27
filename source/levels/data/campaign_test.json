@@ -1,0 +1,332 @@
+{
+	"format_version": 3,
+	"id": "campaign_test",
+	"name": "Campaign Platformer Test",
+	"style": "arena",
+	"mode": "campaign",
+	"metadata": {
+		"author": "gokeen",
+		"notes": "Single-player campaign smoke level with third-person default view and scripted boss camera.",
+		"tags": [
+			"test",
+			"campaign",
+			"camera"
+		]
+	},
+	"environment": {
+		"ambient": [
+			0.3,
+			0.32,
+			0.38
+		],
+		"sun": {
+			"direction": [
+				-0.4,
+				-0.7,
+				0.3
+			],
+			"color": [
+				1,
+				0.9,
+				0.75
+			],
+			"intensity": 0.85
+		}
+	},
+	"view": {
+		"default": "third_person",
+		"allowed": [
+			"first_person",
+			"third_person"
+		],
+		"toggle": true
+	},
+	"rules": {
+		"pogo_allowed": true,
+		"runtime": "session"
+	},
+	"geometry": [],
+	"tiles": [
+		{
+			"id": "floor_0",
+			"kind": "floor",
+			"position": [
+				0,
+				-1,
+				0
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_1",
+			"kind": "floor",
+			"position": [
+				1,
+				-1,
+				0
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_2",
+			"kind": "floor",
+			"position": [
+				2,
+				-1,
+				0
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_3",
+			"kind": "floor",
+			"position": [
+				0,
+				-1,
+				1
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_4",
+			"kind": "floor",
+			"position": [
+				1,
+				-1,
+				1
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_5",
+			"kind": "floor",
+			"position": [
+				2,
+				-1,
+				1
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_6",
+			"kind": "floor",
+			"position": [
+				0,
+				-1,
+				2
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_7",
+			"kind": "floor",
+			"position": [
+				1,
+				-1,
+				2
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_8",
+			"kind": "floor",
+			"position": [
+				2,
+				-1,
+				2
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		}
+	],
+	"spawn": {
+		"position": [
+			1,
+			0,
+			1
+		],
+		"rotation": [
+			0,
+			0,
+			0
+		]
+	},
+	"entities": [
+		{
+			"id": "keenspawn",
+			"type": "keen_spawn",
+			"transform": {
+				"position": [
+					1,
+					0,
+					1
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {
+				"slot": 1
+			}
+		},
+		{
+			"id": "camera_director",
+			"type": "checkpoint",
+			"transform": {
+				"position": [
+					8,
+					0,
+					8
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"script": "boss_camera"
+		},
+		{
+			"id": "level_end",
+			"type": "exit",
+			"transform": {
+				"position": [
+					1,
+					0,
+					2
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {
+				"target_level": ""
+			}
+		}
+	],
+	"scripts": [
+		{
+			"id": "boss_camera",
+			"module": {
+				"id": "boss_camera",
+				"rules": [
+					{
+						"event": "level_start",
+						"actions": [
+							{
+								"action": "schedule_event",
+								"args": {
+									"id": "boss_intro",
+									"event": "boss_intro",
+									"delay": 0.5
+								}
+							},
+							{
+								"action": "schedule_event",
+								"args": {
+									"id": "boss_shake",
+									"event": "boss_shake",
+									"delay": 1.0
+								}
+							}
+						]
+					},
+					{
+						"event": "boss_intro",
+						"actions": [
+							{
+								"action": "camera_blend",
+								"args": {
+									"eye_x": 8,
+									"eye_y": 5,
+									"eye_z": 8,
+									"target_x": 1,
+									"target_y": 1,
+									"target_z": 1,
+									"duration": 1.5,
+									"fov": 1.1
+								}
+							},
+							{
+								"action": "objective_complete",
+								"args": {
+									"id": "boss_intro_seen"
+								}
+							},
+							{
+								"action": "entity_spawn",
+								"args": {
+									"prefab": "pickup",
+									"id": "boss_drop",
+									"x": 1,
+									"y": 1,
+									"z": 2,
+									"properties": "{\"item\":\"pizza\"}"
+								}
+							}
+						]
+					},
+					{
+						"event": "boss_shake",
+						"actions": [
+							{
+								"action": "camera_shake",
+								"args": {
+									"amplitude": 0.15
+								}
+							}
+						]
+					}
+				]
+			}
+		}
+	],
+	"lights": [],
+	"triggers": [],
+	"objectives": [
+		{
+			"id": "boss_intro_seen",
+			"description": "Trigger the boss camera intro",
+			"shared": false
+		}
+	]
+}

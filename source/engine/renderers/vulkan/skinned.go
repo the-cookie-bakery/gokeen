@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"unsafe"
 
-	"gokeen/assets"
 	"gokeen/engine/animations"
 	maths "gokeen/engine/mathematics"
+	"gokeen/engine/render"
 )
 
 const maxBones = 64
@@ -87,18 +87,18 @@ func (s *SkinnedInstance) beginFade(fade float32) {
 	s.fadeTimer = fade
 }
 
-func (r *Renderer) AddSkinnedInstance(store *assets.Store, meshID assets.MeshID, clipIDs map[string]animations.ClipID) (*SkinnedInstance, error) {
+func (r *Renderer) AddSkinnedInstance(resources render.Resources, meshID render.MeshID, clipIDs map[string]animations.ClipID) (*SkinnedInstance, error) {
 	if r.bonePool == nil || r.skinnedPipeline == nil {
 		return nil, fmt.Errorf("skinned renderer is not initialized")
 	}
-	mesh, err := store.Mesh(meshID)
+	mesh, err := resources.Mesh(meshID)
 	if err != nil {
 		return nil, err
 	}
 	if mesh.Skeleton == "" {
 		return nil, fmt.Errorf("mesh %q has no skeleton", meshID)
 	}
-	skeleton, err := store.Skeleton(mesh.Skeleton)
+	skeleton, err := resources.Skeleton(mesh.Skeleton)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func (r *Renderer) AddSkinnedInstance(store *assets.Store, meshID assets.MeshID,
 		}
 	}
 	for name, id := range clipIDs {
-		clip, err := store.Clip(id)
+		clip, err := resources.Clip(id)
 		if err != nil {
 			return nil, err
 		}
@@ -146,9 +146,9 @@ func (r *Renderer) AddSkinnedInstance(store *assets.Store, meshID assets.MeshID,
 		}
 		var mat *gpuMaterial
 		if sub.Material == "" {
-			mat, err = r.ensureDefaultMaterial(store)
+			mat, err = r.ensureDefaultMaterial()
 		} else {
-			mat, err = r.ensureMaterial(store, sub.Material)
+			mat, err = r.ensureMaterial(resources, sub.Material)
 		}
 		if err != nil {
 			return nil, err

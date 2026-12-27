@@ -5,15 +5,15 @@ import "testing"
 func TestSourceManifestRoundTrip(t *testing.T) {
 	m := &SourceManifest{
 		FormatVersion: SourceManifestVersion,
-		Style:         "legacy64",
+		Style:         "arena",
 		Assets: []SourceAsset{{
-			ID:       "legacy64/mesh/level/level1_visual",
+			ID:       "arena/mesh/block/floor",
 			Kind:     "mesh",
-			Style:    "legacy64",
-			Category: "level",
-			Group:    "level1",
-			Path:     "levels/level1/visual.gltf",
-			MeshID:   "legacy64/mesh/level/level1_visual",
+			Style:    "arena",
+			Category: "block",
+			Group:    "floor",
+			Path:     "arena/blocks/floor/floor.blend",
+			MeshID:   "arena/mesh/block/floor",
 		}},
 	}
 	data, err := m.Marshal()
@@ -24,7 +24,7 @@ func TestSourceManifestRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Assets) != 1 || got.Assets[0].MeshID != "legacy64/mesh/level/level1_visual" {
+	if len(got.Assets) != 1 || got.Assets[0].MeshID != "arena/mesh/block/floor" {
 		t.Fatalf("manifest: %+v", got)
 	}
 }

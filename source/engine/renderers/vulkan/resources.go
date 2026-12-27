@@ -15,9 +15,8 @@ import (
 	"math"
 	"unsafe"
 
-	"gokeen/assets"
 	"gokeen/engine/mathematics"
-	"gokeen/levels"
+	"gokeen/engine/render"
 	"gokeen/shaders"
 )
 
@@ -233,16 +232,16 @@ func (r *Renderer) createWhiteTexture() error {
 	return nil
 }
 
-func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
+func (r *Renderer) UploadScene(scene render.Scene) error {
 	if r.descriptorPool != nil {
 		C.vkDeviceWaitIdle(r.device)
 		r.destroyScene()
 		C.vkDestroyDescriptorPool(r.device, r.descriptorPool, nil)
 		r.descriptorPool = nil
 	}
-	r.meshes = make(map[assets.MeshID]*gpuMesh)
-	r.materials = make(map[assets.MaterialID]*gpuMaterial)
-	r.textures = make(map[assets.TextureID]*gpuTexture)
+	r.meshes = make(map[render.MeshID]*gpuMesh)
+	r.materials = make(map[render.MaterialID]*gpuMaterial)
+	r.textures = make(map[render.TextureID]*gpuTexture)
 	r.draws = nil
 	r.instances = nil
 	r.skinnedInstances = nil
@@ -253,69 +252,58 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 	if err := r.createWhiteTexture(); err != nil {
 		return err
 	}
-	materialSet := make(map[assets.MaterialID]bool)
+	resources := scene.Resources
+	if resources == nil {
+		return fmt.Errorf("scene has no resource provider")
+	}
+	materialSet := make(map[render.MaterialID]bool)
 	type pendingMaterial struct {
-		id  assets.MaterialID
-		mat assets.Material
+		id  render.MaterialID
+		mat render.Material
 	}
 	var pending []pendingMaterial
-	type sceneMeshEntry struct {
-		mesh  assets.Mesh
-		model maths.Mat4
-	}
-	var sceneMeshes []sceneMeshEntry
-	for _, geometry := range level.Geometry {
-		if geometry.Visible != nil && !*geometry.Visible {
+	uploadedMeshes := make(map[render.MeshID]bool)
+	for _, draw := range scene.Draws {
+		if draw.IndexCount == 0 {
 			continue
 		}
-		mesh, err := store.Mesh(assets.MeshID(geometry.Mesh))
-		if err != nil {
-			return err
-		}
-		sceneMeshes = append(sceneMeshes, sceneMeshEntry{
-			mesh: mesh, model: geometry.Transform.Transform().Matrix(),
-		})
-	}
-	if tileVisual, _, hasTiles, err := levels.BuildTileMeshes(level, store.Pack()); err != nil {
-		return err
-	} else if hasTiles {
-		sceneMeshes = append(sceneMeshes, sceneMeshEntry{mesh: tileVisual, model: maths.M4Identity()})
-	}
-	for _, entry := range sceneMeshes {
-		mesh := entry.mesh
-		gpu, err := r.uploadMesh(mesh)
-		if err != nil {
-			return err
-		}
-		model := entry.model
-		for _, sub := range mesh.Submeshes {
-			if sub.IndexCount == 0 {
-				continue
+		if !uploadedMeshes[draw.Mesh] {
+			mesh, err := resources.Mesh(draw.Mesh)
+			if err != nil {
+				return err
 			}
-			var material *gpuMaterial
-			matID := sub.Material
-			if matID == "" {
-				if fallback, ok := store.Pack().TileMaterial(level.Style, levels.TileFloor); ok {
-					matID = fallback
-				} else {
-					matID = "shared/material/debug/default"
-				}
+			if _, err := r.uploadMesh(mesh); err != nil {
+				return err
 			}
-			if !materialSet[matID] {
-				mat, err := store.Material(matID)
+			uploadedMeshes[draw.Mesh] = true
+		}
+		gpu := r.meshes[draw.Mesh]
+		matID := draw.Material
+		if matID == "" {
+			matID = scene.FallbackMaterial
+		}
+		if matID == "" {
+			matID = "__default__"
+		}
+		if !materialSet[matID] {
+			var mat render.Material
+			var err error
+			if matID == "__default__" {
+				mat = render.Material{ID: matID, BaseColor: [4]float32{1, 1, 1, 1}, Shininess: 16}
+			} else {
+				mat, err = resources.Material(matID)
 				if err != nil {
 					return err
 				}
-				pending = append(pending, pendingMaterial{id: matID, mat: mat})
-				r.materials[matID] = &gpuMaterial{}
-				materialSet[matID] = true
 			}
-			material = r.materials[matID]
-			r.draws = append(r.draws, drawItem{
-				mesh: gpu, material: material, model: model,
-				indexStart: sub.IndexStart, indexCount: sub.IndexCount,
-			})
+			pending = append(pending, pendingMaterial{id: matID, mat: mat})
+			r.materials[matID] = &gpuMaterial{}
+			materialSet[matID] = true
 		}
+		r.draws = append(r.draws, drawItem{
+			mesh: gpu, material: r.materials[matID], model: draw.Model,
+			indexStart: draw.IndexStart, indexCount: draw.IndexCount,
+		})
 	}
 	maxSets := len(pending) + 128
 	if maxSets == 0 {
@@ -337,7 +325,7 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 			gm.baseColor = item.mat.BaseColor
 			gm.parameters = [4]float32{0, item.mat.Shininess, 0, 1}
 			gm.emissive = [4]float32{item.mat.Emissive[0], item.mat.Emissive[1], item.mat.Emissive[2], 1}
-			base, lightmap, textureMode, err := r.materialTextures(store, item.mat)
+			base, lightmap, textureMode, err := r.materialTextures(resources, item.mat)
 			if err != nil {
 				return err
 			}
@@ -353,15 +341,13 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 				sv[0], ss[0], sv[1], ss[1], sv[2], ss[2])
 		}
 	}
-	// Draw items without a material still need a descriptor set. Use the first
-	// material if present; otherwise keep a default material with white textures.
 	if len(pending) == 0 {
 		fallback := &gpuMaterial{baseColor: [4]float32{1, 1, 1, 1}, parameters: [4]float32{0, 16, 0, 1}}
 		fallback.baseView, fallback.baseSampler = r.whiteTexture.view, r.whiteTexture.sampler
 		fallback.lightmapView, fallback.lightmapSampler = r.whiteTexture.view, r.whiteTexture.sampler
 		sets := make([]C.VkDescriptorSet, 1)
 		if res := C.gk_vk_allocate_descriptor_sets(r.device, pool, r.descriptorLayout, 1, &sets[0]); res != 0 {
-			return fmt.Errorf("allocate fallback descriptor set: %d", res)
+			return fmt.Errorf("allocate fallback descriptor set: %d", int(res))
 		}
 		fallback.descriptorSet = sets[0]
 		sv, ss := r.shadowDescriptorViews()
@@ -373,28 +359,26 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 		}
 		r.materials[""] = fallback
 	}
-	if level.Environment.Sun != nil {
-		d := level.Environment.Sun.Direction.Vector()
+	if scene.Environment.Sun != nil {
+		d := scene.Environment.Sun.Direction
 		if d.LengthSquared() < 1e-8 {
 			d = maths.V3(0, -1, 0)
 		}
 		d = d.Normalize()
-		c := level.Environment.Sun.Color
-		intensity := level.Environment.Sun.Intensity
+		c := scene.Environment.Sun.Color
+		intensity := scene.Environment.Sun.Intensity
 		r.lightDirection = [4]float32{d.X, d.Y, d.Z, 0}
 		r.lightColor = [4]float32{c[0] * intensity, c[1] * intensity, c[2] * intensity, 1}
 	} else {
 		r.lightDirection = [4]float32{0, -1, 0, 0}
 		r.lightColor = [4]float32{1, 1, 1, 1}
 	}
-	a := level.Environment.Ambient
+	a := scene.Environment.Ambient
 	r.ambientColor = [4]float32{a[0], a[1], a[2], 1}
-	// Fog and sky colors. When a level has no fog, use a subtle deep-space
-	// horizon so the sky is still more interesting than a flat clear color.
 	fogCol := [3]float32{0.10, 0.11, 0.22}
 	r.fogParams = [4]float32{80, 400, 0, 0}
-	if level.Environment.Fog != nil {
-		f := level.Environment.Fog
+	if scene.Environment.Fog != nil {
+		f := scene.Environment.Fog
 		fogCol = [3]float32{f.Color[0], f.Color[1], f.Color[2]}
 		r.fogParams = [4]float32{f.Start, f.End, 0, 1}
 	}
@@ -403,41 +387,31 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 	r.skyGround = [4]float32{fogCol[0] * 0.35, fogCol[1] * 0.35, fogCol[2] * 0.4, 1}
 	r.skyZenith = [4]float32{fogCol[0]*0.22 + 0.015, fogCol[1]*0.24 + 0.022, fogCol[2]*0.4 + 0.065, 1}
 	r.levelLights = r.levelLights[:0]
-	addPointLight := func(pos maths.Vec3, col levels.RGB, intensity, radius float32) {
-		if radius <= 0 {
-			radius = 18
-		}
+	for _, spec := range scene.Lights {
 		if len(r.levelLights) >= maxSceneLights {
-			return
+			break
 		}
-		r.levelLights = append(r.levelLights, gpuLight{
-			PosRadius:      [4]float32{pos.X, pos.Y, pos.Z, radius},
-			ColorIntensity: [4]float32{col[0] * intensity, col[1] * intensity, col[2] * intensity, 1},
-			DirType:        [4]float32{0, 0, 0, 0},
-		})
-	}
-	for _, spec := range level.Lights {
-		var l gpuLight
-		pos := spec.Transform.Position.Vector()
-		dir := spec.Transform.Rotation.Quaternion().Rotate(maths.V3(0, 0, -1))
-		if dir.LengthSquared() < 1e-6 {
-			dir = maths.V3(0, -1, 0)
-		}
-		dir = dir.Normalize()
-		col := spec.Color
-		intensity := spec.Intensity
 		radius := spec.Range
 		if radius <= 0 {
 			radius = 18
 		}
+		pos := spec.Position
+		col := spec.Color
+		intensity := spec.Intensity
+		var l gpuLight
 		switch spec.Type {
-		case levels.LightPoint:
+		case render.LightPoint:
 			l = gpuLight{
 				PosRadius:      [4]float32{pos.X, pos.Y, pos.Z, radius},
 				ColorIntensity: [4]float32{col[0] * intensity, col[1] * intensity, col[2] * intensity, 1},
 				DirType:        [4]float32{0, 0, 0, 0},
 			}
-		case levels.LightSpot:
+		case render.LightSpot:
+			dir := spec.Direction
+			if dir.LengthSquared() < 1e-6 {
+				dir = maths.V3(0, -1, 0)
+			}
+			dir = dir.Normalize()
 			inner := float32(20) * maths.DegToRad
 			outer := float32(35) * maths.DegToRad
 			if spec.InnerCone > 0 {
@@ -459,18 +433,15 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 			r.levelLights = append(r.levelLights, l)
 		}
 	}
-	for _, src := range levels.TileLightSources(level) {
-		addPointLight(src.Position, src.Light.Color, src.Light.Intensity, src.Light.Range)
-	}
 	r.dynamicLights = nil
 	return nil
 }
 
-func (r *Renderer) AddMeshInstance(store *assets.Store, meshID assets.MeshID) (*MeshInstance, error) {
+func (r *Renderer) AddMeshInstance(resources render.Resources, meshID render.MeshID) (*MeshInstance, error) {
 	if r.descriptorPool == nil {
 		return nil, fmt.Errorf("scene must be uploaded before adding mesh instances")
 	}
-	mesh, err := store.Mesh(meshID)
+	mesh, err := resources.Mesh(meshID)
 	if err != nil {
 		return nil, err
 	}
@@ -485,9 +456,9 @@ func (r *Renderer) AddMeshInstance(store *assets.Store, meshID assets.MeshID) (*
 		}
 		var mat *gpuMaterial
 		if sub.Material == "" {
-			mat, err = r.ensureDefaultMaterial(store)
+			mat, err = r.ensureDefaultMaterial()
 		} else {
-			mat, err = r.ensureMaterial(store, sub.Material)
+			mat, err = r.ensureMaterial(resources, sub.Material)
 		}
 		if err != nil {
 			return nil, err
@@ -509,7 +480,7 @@ func (r *Renderer) AddSolidBoxInstance(color [4]float32, emissive [3]float32) (*
 	if r.descriptorPool == nil {
 		return nil, fmt.Errorf("scene must be uploaded before adding solid instances")
 	}
-	const meshID assets.MeshID = "runtime/solid_box"
+	const meshID render.MeshID = "runtime/solid_box"
 	mesh, err := r.uploadMesh(unitBoxMesh(meshID))
 	if err != nil {
 		return nil, err
@@ -542,7 +513,7 @@ func (r *Renderer) AddSolidBoxInstance(color [4]float32, emissive [3]float32) (*
 	return inst, nil
 }
 
-func unitBoxMesh(id assets.MeshID) assets.Mesh {
+func unitBoxMesh(id render.MeshID) render.Mesh {
 	faces := []struct {
 		normal  maths.Vec3
 		corners [4]maths.Vec3
@@ -554,23 +525,23 @@ func unitBoxMesh(id assets.MeshID) assets.Mesh {
 		{maths.V3(0, 1, 0), [4]maths.Vec3{maths.V3(-.5, .5, .5), maths.V3(.5, .5, .5), maths.V3(.5, .5, -.5), maths.V3(-.5, .5, -.5)}},
 		{maths.V3(0, -1, 0), [4]maths.Vec3{maths.V3(-.5, -.5, -.5), maths.V3(.5, -.5, -.5), maths.V3(.5, -.5, .5), maths.V3(-.5, -.5, .5)}},
 	}
-	mesh := assets.Mesh{ID: id, Name: "Runtime Solid Box"}
+	mesh := render.Mesh{ID: id, Name: "Runtime Solid Box"}
 	uvs := [4]maths.Vec2{maths.V2(0, 1), maths.V2(1, 1), maths.V2(1, 0), maths.V2(0, 0)}
 	for _, f := range faces {
 		base := uint32(len(mesh.Vertices))
 		for i, c := range f.corners {
-			mesh.Vertices = append(mesh.Vertices, assets.Vertex{
+			mesh.Vertices = append(mesh.Vertices, render.Vertex{
 				Position: c, Normal: f.normal, UV0: uvs[i], UV1: uvs[i],
 				Color: [4]uint8{255, 255, 255, 255},
 			})
 		}
 		mesh.Indices = append(mesh.Indices, base, base+1, base+2, base, base+2, base+3)
 	}
-	mesh.Submeshes = []assets.Submesh{{IndexStart: 0, IndexCount: uint32(len(mesh.Indices))}}
+	mesh.Submeshes = []render.Submesh{{IndexStart: 0, IndexCount: uint32(len(mesh.Indices))}}
 	return mesh
 }
 
-func (r *Renderer) ensureDefaultMaterial(store *assets.Store) (*gpuMaterial, error) {
+func (r *Renderer) ensureDefaultMaterial() (*gpuMaterial, error) {
 	if mat, ok := r.materials[""]; ok && mat.descriptorSet != nil {
 		return mat, nil
 	}
@@ -594,11 +565,11 @@ func (r *Renderer) ensureDefaultMaterial(store *assets.Store) (*gpuMaterial, err
 	return fallback, nil
 }
 
-func (r *Renderer) ensureMaterial(store *assets.Store, id assets.MaterialID) (*gpuMaterial, error) {
+func (r *Renderer) ensureMaterial(resources render.Resources, id render.MaterialID) (*gpuMaterial, error) {
 	if mat, ok := r.materials[id]; ok && mat.descriptorSet != nil {
 		return mat, nil
 	}
-	src, err := store.Material(id)
+	src, err := resources.Material(id)
 	if err != nil {
 		return nil, err
 	}
@@ -606,7 +577,7 @@ func (r *Renderer) ensureMaterial(store *assets.Store, id assets.MaterialID) (*g
 	if gm.parameters[1] < 1 {
 		gm.parameters[1] = 16
 	}
-	base, lightmap, textureMode, err := r.materialTextures(store, src)
+	base, lightmap, textureMode, err := r.materialTextures(resources, src)
 	if err != nil {
 		return nil, err
 	}
@@ -629,16 +600,16 @@ func (r *Renderer) ensureMaterial(store *assets.Store, id assets.MaterialID) (*g
 // materialTextures resolves the material's two texture slots. mode is 0 for
 // no second texture, 1 for a legacy lightmap sampled at UV1, and 2 for a
 // packed PBR surface map sampled at UV0.
-func (r *Renderer) materialTextures(store *assets.Store, mat assets.Material) (*gpuTexture, *gpuTexture, int, error) {
+func (r *Renderer) materialTextures(resources render.Resources, mat render.Material) (*gpuTexture, *gpuTexture, int, error) {
 	var base, second *gpuTexture
 	mode := 0
 	baseIndex := -1
 	for i, layer := range mat.Layers {
-		if layer.Texture == "" || layer.Flags&assets.MaterialLayerFlagSurface != 0 {
+		if layer.Texture == "" || layer.Flags&render.MaterialLayerFlagSurface != 0 {
 			continue
 		}
 		if layer.UVSet == 0 && baseIndex < 0 {
-			tex, err := r.getTexture(store, layer.Texture)
+			tex, err := r.getTexture(resources, layer.Texture)
 			if err != nil {
 				return nil, nil, 0, err
 			}
@@ -650,8 +621,8 @@ func (r *Renderer) materialTextures(store *assets.Store, mat assets.Material) (*
 		if layer.Texture == "" || i == baseIndex {
 			continue
 		}
-		if layer.Flags&assets.MaterialLayerFlagSurface != 0 {
-			tex, err := r.getTexture(store, layer.Texture)
+		if layer.Flags&render.MaterialLayerFlagSurface != 0 {
+			tex, err := r.getTexture(resources, layer.Texture)
 			if err != nil {
 				return nil, nil, 0, err
 			}
@@ -665,8 +636,8 @@ func (r *Renderer) materialTextures(store *assets.Store, mat assets.Material) (*
 			if layer.Texture == "" || i == baseIndex {
 				continue
 			}
-			if layer.UVSet == 1 || layer.Blend == assets.BlendMultiply || layer.Blend == assets.BlendMultiply2 {
-				tex, err := r.getTexture(store, layer.Texture)
+			if layer.UVSet == 1 || layer.Blend == render.BlendMultiply || layer.Blend == render.BlendMultiply2 {
+				tex, err := r.getTexture(resources, layer.Texture)
 				if err != nil {
 					return nil, nil, 0, err
 				}
@@ -685,23 +656,23 @@ func (r *Renderer) materialTextures(store *assets.Store, mat assets.Material) (*
 	return base, second, mode, nil
 }
 
-func (r *Renderer) getTexture(store *assets.Store, id assets.TextureID) (*gpuTexture, error) {
+func (r *Renderer) getTexture(resources render.Resources, id render.TextureID) (*gpuTexture, error) {
 	if id == "" {
 		return r.whiteTexture, nil
 	}
 	if tex, ok := r.textures[id]; ok {
 		return tex, nil
 	}
-	tex, err := store.Texture(id)
+	tex, err := resources.Texture(id)
 	if err != nil {
 		return nil, err
 	}
 	var pixels []byte
 	width, height := int(tex.Width), int(tex.Height)
 	switch tex.Format {
-	case assets.TextureFormatRGBA8:
+	case render.TextureFormatRGBA8:
 		pixels = tex.Data
-	case assets.TextureFormatPNG:
+	case render.TextureFormatPNG:
 		img, err := png.Decode(bytes.NewReader(tex.Data))
 		if err != nil {
 			return nil, fmt.Errorf("decode texture %q: %w", id, err)
@@ -737,18 +708,18 @@ func (r *Renderer) uploadTexturePixels(width, height int, pixels []byte) (*gpuTe
 	return &gpuTexture{image: imageHandle, memory: memory, view: view, sampler: sampler}, nil
 }
 
-func (r *Renderer) uploadMesh(mesh assets.Mesh) (*gpuMesh, error) {
+func (r *Renderer) uploadMesh(mesh render.Mesh) (*gpuMesh, error) {
 	if existing, ok := r.meshes[mesh.ID]; ok {
 		return existing, nil
 	}
 	if len(mesh.Vertices) == 0 || len(mesh.Indices) == 0 {
 		return nil, fmt.Errorf("mesh %q is empty", mesh.ID)
 	}
-	if unsafe.Sizeof(assets.Vertex{}) != 64 {
-		return nil, fmt.Errorf("unexpected vertex size %d", unsafe.Sizeof(assets.Vertex{}))
+	if unsafe.Sizeof(render.Vertex{}) != 64 {
+		return nil, fmt.Errorf("unexpected vertex size %d", unsafe.Sizeof(render.Vertex{}))
 	}
 	gpu := &gpuMesh{indexCount: uint32(len(mesh.Indices))}
-	vertexBytes := unsafe.Slice((*byte)(unsafe.Pointer(&mesh.Vertices[0])), len(mesh.Vertices)*int(unsafe.Sizeof(assets.Vertex{})))
+	vertexBytes := unsafe.Slice((*byte)(unsafe.Pointer(&mesh.Vertices[0])), len(mesh.Vertices)*int(unsafe.Sizeof(render.Vertex{})))
 	if err := r.uploadBuffer(vertexBytes, C.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, &gpu.vertexBuffer, &gpu.vertexMemory); err != nil {
 		return nil, fmt.Errorf("mesh %q vertices: %w", mesh.ID, err)
 	}

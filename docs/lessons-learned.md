@@ -121,12 +121,13 @@ changing the engine without reintroducing known failures.
   be linked/edited afterward.
 - Level library resolves `levels/data` (or `GOKEEN_LEVELS_DIR`) first, embedded
   copies second; filenames and level IDs must match and use lowercase names.
-- Test levels currently cover arena, portal doors, and elevator momentum;
-  `gokeen-levelcheck` scans every JSON in the level directory.
+- Test levels cover arena/arena_duel_test, co-op, campaign, portal doors, and
+  elevator momentum; `gokeen-levelcheck` scans every JSON in the level
+  directory.
 
 ## LAN and Snapshots
 
-- Protocol changes affect `gameplay/netplay/protocol.go` encode + decode +
+- Protocol changes affect `game/netplay/protocol.go` encode + decode +
   event type code + vector count symmetrically. Snapshot layout:
   header/scores → actors → elevators → events.
 - Snapshot actors carry momentum/shared fields needed for prediction; elevator
@@ -142,15 +143,23 @@ changing the engine without reintroducing known failures.
 
 ## Assets and Audio
 
-- Legacy B3D/3DS are little-endian; 3DS main chunk is `4D 4D` + little-endian
-  length.
-- B3D material assignment is per `TRIS` via brush IDs, not just mesh-level.
-- Lightmaps use UV1 / multiply blend layers; preserve submesh/material splitting.
-- Imported meshes are snapped/compacted to the 1 m grid, which can remove
-  degenerate/detail triangles.
-- Keen/Yorp/Garg skins are pack-only; static glTF export does not include skins.
+- All authored geometry is sourced from raw `.blend` files under repository
+  `assets/`; `source/assets/` contains style JSON, generated audio WAV sources,
+  and the embedded pack only. Never add loose glTF/bin/PNG/texture mirrors.
+- `toolchain/assetconv` builds the pack from an empty `assets.Pack`; `assetconv`,
+  `assetimport`, and `blenderasset` enforce asset-class lint profiles
+  (enemy/character/item/prop/block) and manifest IDs/metadata.
+- `source/assets/pack/gokeen.sha256` is the golden pack hash checked by tests
+  and `assetcheck`; `make packcheck` rebuilds and byte-compares the pack.
+- `make lint` runs gorify directly and fails on any diagnostic; there is no
+  baseline bypass.
+- `source/assets/<style>/assets.json` is generated for audio sources only; raw
+  `.blend` source manifests are generated under `assets/manifests/`.
 - Skinned clips/rigs are applied through `engine/animations`; locomotion rigs
   derive foot planting/body motion from speed and phase.
+- Material runtime IDs referenced by style files (for example
+  `arena/material/tile/floor` and keen1 style materials) are preserved via
+  explicit manifest `id` fields.
 - Runtime-generated solid boxes for doors/elevators and compiled tile meshes
   are separate from pack assets; don't expect them in manifests.
 - FX atlas/blood atlas are generated in `engine/fx`, not pack textures.

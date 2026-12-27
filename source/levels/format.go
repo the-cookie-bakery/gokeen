@@ -11,11 +11,10 @@ import (
 
 const FormatVersion = 3
 
-// Level runtime modes. New editor-authored levels use the first-person
-// session runtime; imported legacy levels keep their third-person controller.
+// Level runtime mode. All levels run on the session runtime; the legacy
+// third-person controller has been retired.
 const (
 	RuntimeSession = "session"
-	RuntimeLegacy  = "legacy"
 )
 
 type LevelID string
@@ -25,14 +24,48 @@ type LevelID string
 // defaults. Custom unmarshalling rejects missing keys instead of silently
 // treating them as false or guessing a runtime.
 type Rules struct {
-	PogoAllowed bool   `json:"pogo_allowed"`
-	Runtime     string `json:"runtime"`
+	PogoAllowed       bool     `json:"pogo_allowed"`
+	Runtime           string   `json:"runtime"`
+	FriendlyFire      *bool    `json:"friendly_fire,omitempty"`
+	SpawnProtection   *float32 `json:"spawn_protection,omitempty"`
+	SharedCheckpoints *bool    `json:"shared_checkpoints,omitempty"`
+}
+
+// FriendlyFireEnabled reports the explicit friendly-fire rule.
+func (r Rules) FriendlyFireEnabled() bool {
+	return r.FriendlyFire != nil && *r.FriendlyFire == true
+}
+
+// SpawnProtectionDuration returns the configured respawn protection or fallback.
+func (r Rules) SpawnProtectionDuration(fallback float32) float32 {
+	if r.SpawnProtection == nil {
+		return fallback
+	}
+	if *r.SpawnProtection < 0 {
+		return 0
+	}
+	return *r.SpawnProtection
+}
+
+// SharedCheckpointsEnabled reports the explicit shared-checkpoint rule.
+func (r Rules) SharedCheckpointsEnabled() bool {
+	return r.SharedCheckpoints != nil && *r.SharedCheckpoints == true
+}
+
+// ObjectiveSpec defines one level objective shown in HUD/editor.
+type ObjectiveSpec struct {
+	ID          string `json:"id"`
+	Description string `json:"description,omitempty"`
+	Shared      bool   `json:"shared,omitempty"`
 }
 
 func (r *Rules) UnmarshalJSON(data []byte) error {
 	var raw struct {
-		PogoAllowed *bool   `json:"pogo_allowed"`
-		Runtime     *string `json:"runtime"`
+		PogoAllowed       *bool    `json:"pogo_allowed"`
+		Runtime           *string  `json:"runtime"`
+		FriendlyFire      *bool    `json:"friendly_fire"`
+		SpawnProtection   *float32 `json:"spawn_protection"`
+		SharedCheckpoints *bool    `json:"shared_checkpoints"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
@@ -47,6 +80,9 @@ func (r *Rules) UnmarshalJSON(data []byte) error {
 	}
 	r.PogoAllowed = *raw.PogoAllowed
 	r.Runtime = *raw.Runtime
+	r.FriendlyFire = raw.FriendlyFire
+	r.SpawnProtection = raw.SpawnProtection
+	r.SharedCheckpoints = raw.SharedCheckpoints
 	return nil
 }
 
@@ -200,7 +236,14 @@ type EntitySpec struct {
 	Type       string          `json:"type"`
 	Transform  TransformSpec   `json:"transform"`
 	Properties json.RawMessage `json:"properties,omitempty"`
+	Script     string          `json:"script,omitempty"`
 	Editor     *EditorMeta     `json:"editor,omitempty"`
+}
+
+// ScriptSpec embeds one script module document (id + rules) in a level.
+type ScriptSpec struct {
+	ID     string          `json:"id"`
+	Module json.RawMessage `json:"module"`
 }
 
 type EditorMeta struct {
@@ -246,6 +289,8 @@ type Level struct {
 	ID            LevelID            `json:"id"`
 	Name          string             `json:"name"`
 	Style         string             `json:"style"`
+	Mode          Mode               `json:"mode,omitempty"`
+	View          *ViewSpec          `json:"view,omitempty"`
 	Metadata      Metadata           `json:"metadata,omitempty"`
 	Environment   Environment        `json:"environment"`
 	Rules         *Rules             `json:"rules"`
@@ -253,6 +298,8 @@ type Level struct {
 	Tiles         []TileSpec         `json:"tiles,omitempty"`
 	Spawn         Spawn              `json:"spawn"`
 	Entities      []EntitySpec       `json:"entities"`
+	Objectives    []ObjectiveSpec    `json:"objectives,omitempty"`
+	Scripts       []ScriptSpec       `json:"scripts,omitempty"`
 	Lights        []LightSpec        `json:"lights"`
 	Triggers      []TriggerSpec      `json:"triggers"`
 }

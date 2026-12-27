@@ -1,4 +1,4 @@
-.PHONY: generate test vet build run check assetcheck assetlint levelcheck
+.PHONY: generate test toolchain-test vet build run check ci assetcheck assetlint levelcheck packcheck lint
 
 REPO_ROOT := $(shell git rev-parse --show-toplevel)
 RAW_ASSETS := $(REPO_ROOT)/assets
@@ -8,27 +8,49 @@ generate:
 
 test:
 	go test ./...
+	go test -C ../toolchain ./...
+
+toolchain-test:
+	go test -C ../toolchain ./...
 
 vet:
 	go vet ./...
 
 build:
-	go build -o build/gokeen ./cmd/gokeen
-	go build -o build/gokeen-assetconv ./cmd/gokeen-assetconv
-	go build -o build/gokeen-assetimport ./cmd/gokeen-assetimport
-	go build -o build/gokeen-assetcheck ./cmd/gokeen-assetcheck
-	go build -o build/gokeen-levelcheck ./cmd/gokeen-levelcheck
+	go build -o build/gokeen ./cmds/gokeen
+	go build -o build/gokeen-editor ./cmds/gokeen-editor
+	go build -C ../toolchain -o ../source/build/gokeen-assetconv ./assetconv
+	go build -C ../toolchain -o ../source/build/gokeen-assetimport ./assetimport
+	go build -C ../toolchain -o ../source/build/gokeen-assetcheck ./assetcheck
+	go build -C ../toolchain -o ../source/build/gokeen-levelcheck ./levelcheck
 
 run:
-	go run ./cmd/gokeen
+	go run ./cmds/gokeen
+
+run-editor:
+	go run ./cmds/gokeen-editor
 
 assetcheck:
-	go run ./cmd/gokeen-assetcheck
+	go run -C ../toolchain ./assetcheck -pack ../source/assets/pack/gokeen.gkp -levels ../source/levels/data -sources ../source/assets
 
 assetlint:
-	go run ./cmd/gokeen-assetimport lint --blender blender $(RAW_ASSETS)/enemies/*/*.blend
+	go run -C ../toolchain ./assetimport lint --blender blender $(shell find $(RAW_ASSETS) -name '*.blend' | sort)
 
 levelcheck:
-	go run ./cmd/gokeen-levelcheck
+	go run -C ../toolchain ./levelcheck -pack ../source/assets/pack/gokeen.gkp -levels ../source/levels/data
 
-check: generate test vet build assetlint assetcheck levelcheck
+packcheck:
+	@tmp=$$(mktemp -d); \
+	go run -C ../toolchain ./assetconv -pack $$tmp/gokeen.gkp -levels $$tmp/levels -sources ../source/assets -raw ../assets -blender blender -report $$tmp/asset-report.json; \
+	cmp -s $$tmp/gokeen.gkp ../source/assets/pack/gokeen.gkp || { echo "pack rebuild is not deterministic"; rm -rf $$tmp; exit 1; }; \
+	cmp -s $$tmp/asset-report.json ../source/build/asset-report.json || { echo "asset report rebuild is not deterministic"; rm -rf $$tmp; exit 1; }; \
+	rm -rf $$tmp
+	echo "pack rebuild matches committed pack"
+
+lint:
+	gorify .
+	cd ../toolchain && gorify .
+
+check: generate test vet build assetlint assetcheck levelcheck packcheck lint
+
+ci: check

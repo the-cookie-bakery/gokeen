@@ -13,9 +13,9 @@ import (
 	"fmt"
 	"unsafe"
 
-	"gokeen/assets"
 	"gokeen/engine/mathematics"
 	"gokeen/engine/platforms/sdl2"
+	"gokeen/engine/render"
 )
 
 type Renderer struct {
@@ -63,9 +63,9 @@ type Renderer struct {
 	uniformMemory         C.VkDeviceMemory
 	uniformMapped         unsafe.Pointer
 	whiteTexture          *gpuTexture
-	meshes                map[assets.MeshID]*gpuMesh
-	materials             map[assets.MaterialID]*gpuMaterial
-	textures              map[assets.TextureID]*gpuTexture
+	meshes                map[render.MeshID]*gpuMesh
+	materials             map[render.MaterialID]*gpuMaterial
+	textures              map[render.TextureID]*gpuTexture
 	draws                 []drawItem
 	instances             []*MeshInstance
 	skinnedInstances      []*SkinnedInstance
@@ -130,9 +130,9 @@ func New(window *sdl2.Window, width, height int) (*Renderer, error) {
 		r.Destroy()
 		return nil, err
 	}
-	r.meshes = make(map[assets.MeshID]*gpuMesh)
-	r.materials = make(map[assets.MaterialID]*gpuMaterial)
-	r.textures = make(map[assets.TextureID]*gpuTexture)
+	r.meshes = make(map[render.MeshID]*gpuMesh)
+	r.materials = make(map[render.MaterialID]*gpuMaterial)
+	r.textures = make(map[render.TextureID]*gpuTexture)
 	if err := r.createSwapchain(); err != nil {
 		r.Destroy()
 		return nil, err

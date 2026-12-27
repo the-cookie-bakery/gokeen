@@ -1,0 +1,370 @@
+{
+	"format_version": 3,
+	"id": "coop_test",
+	"name": "Co-op Puzzle Test",
+	"style": "arena",
+	"mode": "coop",
+	"metadata": {
+		"author": "gokeen",
+		"notes": "Cooperative puzzle platforming smoke level with embedded scripting and toggleable camera views.",
+		"tags": [
+			"test",
+			"coop",
+			"script"
+		]
+	},
+	"environment": {
+		"ambient": [
+			0.3,
+			0.32,
+			0.38
+		],
+		"sun": {
+			"direction": [
+				-0.4,
+				-0.7,
+				0.3
+			],
+			"color": [
+				1,
+				0.9,
+				0.75
+			],
+			"intensity": 0.85
+		}
+	},
+	"view": {
+		"default": "first_person",
+		"allowed": [
+			"first_person",
+			"third_person"
+		],
+		"toggle": true
+	},
+	"rules": {
+		"pogo_allowed": false,
+		"runtime": "session"
+	},
+	"geometry": [],
+	"tiles": [
+		{
+			"id": "floor_0",
+			"kind": "floor",
+			"position": [
+				0,
+				-1,
+				0
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_1",
+			"kind": "floor",
+			"position": [
+				1,
+				-1,
+				0
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_2",
+			"kind": "floor",
+			"position": [
+				2,
+				-1,
+				0
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_3",
+			"kind": "floor",
+			"position": [
+				0,
+				-1,
+				1
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_4",
+			"kind": "floor",
+			"position": [
+				1,
+				-1,
+				1
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_5",
+			"kind": "floor",
+			"position": [
+				2,
+				-1,
+				1
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_6",
+			"kind": "floor",
+			"position": [
+				0,
+				-1,
+				2
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_7",
+			"kind": "floor",
+			"position": [
+				1,
+				-1,
+				2
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		},
+		{
+			"id": "floor_8",
+			"kind": "floor",
+			"position": [
+				2,
+				-1,
+				2
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			]
+		}
+	],
+	"spawn": {
+		"position": [
+			1,
+			0,
+			1
+		],
+		"rotation": [
+			0,
+			0,
+			0
+		]
+	},
+	"entities": [
+		{
+			"id": "spawn_p1",
+			"type": "keen_spawn",
+			"transform": {
+				"position": [
+					1,
+					0,
+					1
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {
+				"slot": 1
+			}
+		},
+		{
+			"id": "spawn_p2",
+			"type": "keen_spawn",
+			"transform": {
+				"position": [
+					0,
+					0,
+					1
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {
+				"slot": 2
+			}
+		},
+		{
+			"id": "shared_pickup",
+			"type": "pickup",
+			"transform": {
+				"position": [
+					2,
+					0,
+					1
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {
+				"item": "pizza"
+			},
+			"script": "coop_puzzle"
+		},
+		{
+			"id": "goal_exit",
+			"type": "exit",
+			"transform": {
+				"position": [
+					1,
+					0,
+					2
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {
+				"target_level": ""
+			}
+		},
+		{
+			"id": "coop_checkpoint",
+			"type": "checkpoint",
+			"transform": {
+				"position": [
+					1,
+					0,
+					2
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {
+				"size": [
+					2,
+					3,
+					2
+				]
+			},
+			"script": "coop_puzzle"
+		}
+	],
+	"scripts": [
+		{
+			"id": "coop_puzzle",
+			"module": {
+				"id": "coop_puzzle",
+				"rules": [
+					{
+						"event": "level_start",
+						"actions": [
+							{
+								"action": "schedule_event",
+								"args": {
+									"id": "coop_hint",
+									"event": "coop_hint",
+									"delay": 0.25
+								}
+							}
+						]
+					},
+					{
+						"event": "coop_hint",
+						"actions": [
+							{
+								"action": "emit_event",
+								"args": {
+									"event": "coop_hint_shown"
+								}
+							}
+						]
+					},
+					{
+						"event": "pickup",
+						"actions": [
+							{
+								"action": "variable_add",
+								"args": {
+									"id": "shared_pickup",
+									"name": "collected",
+									"amount": 1
+								}
+							},
+							{
+								"action": "objective_complete",
+								"args": {
+									"id": "coop_shared_pickup"
+								}
+							}
+						]
+					},
+					{
+						"event": "checkpoint",
+						"actions": [
+							{
+								"action": "objective_complete",
+								"args": {
+									"id": "coop_checkpoint"
+								}
+							}
+						]
+					}
+				]
+			}
+		}
+	],
+	"lights": [],
+	"triggers": [],
+	"objectives": [
+		{
+			"id": "coop_shared_pickup",
+			"description": "Collect the shared pizza",
+			"shared": true
+		},
+		{
+			"id": "coop_checkpoint",
+			"description": "Reach the co-op checkpoint",
+			"shared": true
+		}
+	]
+}

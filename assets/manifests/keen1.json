@@ -1,0 +1,276 @@
+{
+  "format_version": 2,
+  "style": "keen1",
+  "assets": [
+    {
+      "id": "keen1/mesh/block/blue_column_2x2",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "blue_column_2x2",
+      "path": "keen1/blocks/blue_column_2x2/blue_column_2x2.blend",
+      "mesh_id": "keen1/mesh/block/blue_column_2x2"
+    },
+    {
+      "id": "keen1/mesh/block/blue_platform",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "blue_platform",
+      "path": "keen1/blocks/blue_platform/blue_platform.blend",
+      "mesh_id": "keen1/mesh/block/blue_platform"
+    },
+    {
+      "id": "keen1/mesh/block/level0",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level0",
+      "path": "keen1/blocks/level0/level0.blend",
+      "mesh_id": "keen1/mesh/block/level0"
+    },
+    {
+      "id": "keen1/mesh/block/level1_blockblue",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_blockblue",
+      "path": "keen1/blocks/level1_blockblue/level1_blockblue.blend",
+      "mesh_id": "keen1/mesh/block/level1_blockblue"
+    },
+    {
+      "id": "keen1/mesh/block/level1_column_pyramid",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_column_pyramid",
+      "path": "keen1/blocks/level1_column_pyramid/level1_column_pyramid.blend",
+      "mesh_id": "keen1/mesh/block/level1_column_pyramid"
+    },
+    {
+      "id": "keen1/mesh/block/level1_exit_blue",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_exit_blue",
+      "path": "keen1/blocks/level1_exit_blue/level1_exit_blue.blend",
+      "mesh_id": "keen1/mesh/block/level1_exit_blue"
+    },
+    {
+      "id": "keen1/mesh/block/level1_exit_purple",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_exit_purple",
+      "path": "keen1/blocks/level1_exit_purple/level1_exit_purple.blend",
+      "mesh_id": "keen1/mesh/block/level1_exit_purple"
+    },
+    {
+      "id": "keen1/mesh/block/level1_funkyblue",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_funkyblue",
+      "path": "keen1/blocks/level1_funkyblue/level1_funkyblue.blend",
+      "mesh_id": "keen1/mesh/block/level1_funkyblue"
+    },
+    {
+      "id": "keen1/mesh/block/level1_funkyred",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_funkyred",
+      "path": "keen1/blocks/level1_funkyred/level1_funkyred.blend",
+      "mesh_id": "keen1/mesh/block/level1_funkyred"
+    },
+    {
+      "id": "keen1/mesh/block/level1_mars1a",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_mars1a",
+      "path": "keen1/blocks/level1_mars1a/level1_mars1a.blend",
+      "mesh_id": "keen1/mesh/block/level1_mars1a"
+    },
+    {
+      "id": "keen1/mesh/block/level1_octpurple",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_octpurple",
+      "path": "keen1/blocks/level1_octpurple/level1_octpurple.blend",
+      "mesh_id": "keen1/mesh/block/level1_octpurple"
+    },
+    {
+      "id": "keen1/mesh/block/level1_pillar",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_pillar",
+      "path": "keen1/blocks/level1_pillar/level1_pillar.blend",
+      "mesh_id": "keen1/mesh/block/level1_pillar"
+    },
+    {
+      "id": "keen1/mesh/block/level1_pillar_platform",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_pillar_platform",
+      "path": "keen1/blocks/level1_pillar_platform/level1_pillar_platform.blend",
+      "mesh_id": "keen1/mesh/block/level1_pillar_platform"
+    },
+    {
+      "id": "keen1/mesh/block/level1_platform_1",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_platform_1",
+      "path": "keen1/blocks/level1_platform_1/level1_platform_1.blend",
+      "mesh_id": "keen1/mesh/block/level1_platform_1"
+    },
+    {
+      "id": "keen1/mesh/block/level1_platform_1a",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_platform_1a",
+      "path": "keen1/blocks/level1_platform_1a/level1_platform_1a.blend",
+      "mesh_id": "keen1/mesh/block/level1_platform_1a"
+    },
+    {
+      "id": "keen1/mesh/block/level1_platform_2",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_platform_2",
+      "path": "keen1/blocks/level1_platform_2/level1_platform_2.blend",
+      "mesh_id": "keen1/mesh/block/level1_platform_2"
+    },
+    {
+      "id": "keen1/mesh/block/level1_platform_3",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_platform_3",
+      "path": "keen1/blocks/level1_platform_3/level1_platform_3.blend",
+      "mesh_id": "keen1/mesh/block/level1_platform_3"
+    },
+    {
+      "id": "keen1/mesh/block/level1_purple1",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_purple1",
+      "path": "keen1/blocks/level1_purple1/level1_purple1.blend",
+      "mesh_id": "keen1/mesh/block/level1_purple1"
+    },
+    {
+      "id": "keen1/mesh/block/level1_redtile",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_redtile",
+      "path": "keen1/blocks/level1_redtile/level1_redtile.blend",
+      "mesh_id": "keen1/mesh/block/level1_redtile"
+    },
+    {
+      "id": "keen1/mesh/block/level1_shine1",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_shine1",
+      "path": "keen1/blocks/level1_shine1/level1_shine1.blend",
+      "mesh_id": "keen1/mesh/block/level1_shine1"
+    },
+    {
+      "id": "keen1/mesh/block/level1_shinepurple2",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_shinepurple2",
+      "path": "keen1/blocks/level1_shinepurple2/level1_shinepurple2.blend",
+      "mesh_id": "keen1/mesh/block/level1_shinepurple2"
+    },
+    {
+      "id": "keen1/mesh/block/level1_shoe",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_shoe",
+      "path": "keen1/blocks/level1_shoe/level1_shoe.blend",
+      "mesh_id": "keen1/mesh/block/level1_shoe"
+    },
+    {
+      "id": "keen1/mesh/block/level1_water",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level1_water",
+      "path": "keen1/blocks/level1_water/level1_water.blend",
+      "mesh_id": "keen1/mesh/block/level1_water"
+    },
+    {
+      "id": "keen1/mesh/block/level3_platform_2",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "level3_platform_2",
+      "path": "keen1/blocks/level3_platform_2/level3_platform_2.blend",
+      "mesh_id": "keen1/mesh/block/level3_platform_2"
+    },
+    {
+      "id": "keen1/mesh/block/octpurple_platform_3x3",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "octpurple_platform_3x3",
+      "path": "keen1/blocks/octpurple_platform_3x3/octpurple_platform_3x3.blend",
+      "mesh_id": "keen1/mesh/block/octpurple_platform_3x3"
+    },
+    {
+      "id": "keen1/mesh/block/purple_platform",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "purple_platform",
+      "path": "keen1/blocks/purple_platform/purple_platform.blend",
+      "mesh_id": "keen1/mesh/block/purple_platform"
+    },
+    {
+      "id": "keen1/mesh/block/round_block_1a",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "round_block_1a",
+      "path": "keen1/blocks/round_block_1a/round_block_1a.blend",
+      "mesh_id": "keen1/mesh/block/round_block_1a"
+    },
+    {
+      "id": "keen1/mesh/block/round_block_2",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "round_block_2",
+      "path": "keen1/blocks/round_block_2/round_block_2.blend",
+      "mesh_id": "keen1/mesh/block/round_block_2"
+    },
+    {
+      "id": "keen1/mesh/block/round_block_exit_1a",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "block",
+      "group": "round_block_exit_1a",
+      "path": "keen1/blocks/round_block_exit_1a/round_block_exit_1a.blend",
+      "mesh_id": "keen1/mesh/block/round_block_exit_1a"
+    },
+    {
+      "id": "keen1/mesh/special/exit",
+      "kind": "mesh",
+      "style": "keen1",
+      "category": "special",
+      "group": "exit",
+      "path": "keen1/specials/exit/exit.blend",
+      "mesh_id": "keen1/mesh/special/exit"
+    }
+  ]
+}
