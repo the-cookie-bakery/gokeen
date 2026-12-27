@@ -31,8 +31,8 @@ func (g *gameRuntime) Settings() settings.Settings { return g.settings }
 
 func (g *gameRuntime) Campaign() *campaign.State { return g.campaign }
 
-func (g *gameRuntime) BotCounts() (int, int, int) {
-	return g.cfg.YorpCount, g.cfg.GargCount, g.cfg.VorticonCount
+func (g *gameRuntime) BotCounts() (int, int) {
+	return g.cfg.YorpCount, g.cfg.GargCount
 }
 
 func (g *gameRuntime) MenuMode() bool { return g.cfg.Menu }

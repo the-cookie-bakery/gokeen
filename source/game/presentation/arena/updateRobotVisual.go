@@ -1,11 +1,12 @@
 package arena
 
 import maths "gokeen/engine/mathematics"
+import "gokeen/levels"
 
 func updateRobotVisual(v *Visual, scales Scales, dt float32) {
 	v.tickImpulses(dt)
 	a, inst := v.actor, v.robot
-	state := "think"
+	state := levels.StateThink
 	speed := float32(1)
 	locked := a.Alive && a.Focus != 0
 	if locked && !v.robotLocked {
@@ -15,20 +16,20 @@ func updateRobotVisual(v *Visual, scales Scales, dt float32) {
 	switch {
 	case !a.Alive:
 		v.deadFor += dt
-		state = "die"
+		state = levels.StateDie
 		if v.deadFor >= .6 {
-			state = "dead"
+			state = levels.StateDead
 		}
 	case v.hitTtl > 0:
-		state = "hurt"
+		state = levels.StateHurt
 	case v.fireTtl > 0:
-		state = "attack"
+		state = levels.StateAttack
 	case v.robotLocked && v.attackTtl > 0:
-		state = "alert"
+		state = levels.StateAlert
 	case v.robotLocked:
-		state = "aim"
+		state = levels.StateAim
 	case a.Velocity.LengthSquared() > .04:
-		state = "run"
+		state = levels.StateRun
 		speed = a.Velocity.Length() * .8 / (2 * maths.Pi * .24 * scales.RobotScale)
 	}
 	if a.Alive {

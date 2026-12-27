@@ -202,9 +202,10 @@ Core mechanics in `gameplay/session`:
 - Human/bot commands: forward, strafe, yaw, pitch, jump, fire, reload, climb.
 - Actor capsule collision, actor-actor separation, respawn/spawn protection.
 - Enemy bots: Yorp movement/attacks, Garg windup/dash/recover charge and bites.
-- Vorticon guards jump high to intercept targets and slash at close range.
-  Ninjas run faster and leap into claw strikes. Grunts fire a zap pistol within
-  16 m. The robot patrols and scans until it has line of sight, then fires
+- The arena always spawns exactly two randomized Vorticons per session.
+  Guards jump high to intercept targets and slash at close range. Ninjas run
+  faster and leap into claw strikes. Grunts fire a zap pistol within 16 m.
+  The robot patrols and scans until it has line of sight, then fires
   three-round green plasma bursts (8 damage, 17 m/s). Mothers spit fire within 8 m; a hit ignites the target for four
   damage ticks over 1.8 s. Burns refresh rather than stack. All four have
   jump and landing animations, but only guards and ninjas initiate jumps.

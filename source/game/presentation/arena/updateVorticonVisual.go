@@ -3,6 +3,7 @@ package arena
 import "gokeen/engine/animations"
 import maths "gokeen/engine/mathematics"
 import "gokeen/game/session"
+import "gokeen/levels"
 import "math"
 
 func updateVorticonVisual(v *Visual, scale, offset_y, dt float32, lookup func(session.ActorID) *session.Actor) {
@@ -23,7 +24,7 @@ func updateVorticonVisual(v *Visual, scale, offset_y, dt float32, lookup func(se
 
 					v.vorticon.ClearLocalPose()
 					v.vorticon.SetPaused(false)
-					v.vorticon.SetClip("die")
+					v.vorticon.SetClip(levels.StateDie)
 
 				}
 				v.vorticon.Update(dt)
@@ -47,13 +48,13 @@ func updateVorticonVisual(v *Visual, scale, offset_y, dt float32, lookup func(se
 		state := ""
 		switch {
 		case v.attackTtl > 0 || v.fireTtl > 0:
-			state = "attack"
+			state = levels.StateAttack
 		case !a.Grounded:
-			state = "jump"
+			state = levels.StateJump
 		case v.landTTL > 0:
-			state = "land"
+			state = levels.StateLand
 		case a.Kind == session.KindVorticonGrunt && a.Focus != 0 && speed < .35:
-			state = "aim"
+			state = levels.StateAim
 		}
 		if state != "" {
 			v.vorticon.ClearLocalPose()
@@ -64,18 +65,18 @@ func updateVorticonVisual(v *Visual, scale, offset_y, dt float32, lookup func(se
 		} else if v.rig == nil {
 
 			v.vorticon.ClearLocalPose()
-			if speed > 0.35 {
-
+			if speed > 5.2 {
 				v.vorticon.SetPaused(false)
-				v.vorticon.SetClip("walk")
+				v.vorticon.SetClip(levels.StateRun)
+				v.vorticon.SetSpeed(1.25)
+			} else if speed > 0.35 {
+				v.vorticon.SetPaused(false)
+				v.vorticon.SetClip(levels.StateWalk)
 				v.vorticon.SetSpeed(1.6)
-
 			} else {
-
 				v.vorticon.SetPaused(false)
-				v.vorticon.SetClip("idle")
+				v.vorticon.SetClip(levels.StateIdle)
 				v.vorticon.SetSpeed(1.0)
-
 			}
 			v.vorticon.Update(dt)
 

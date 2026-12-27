@@ -494,13 +494,13 @@ func NewVisual(store *assets.Store, renderer *vulkan.Renderer, actor *session.Ac
 
 		case session.KindKeen:
 			keen_clips := make(map[string]animations.ClipID)
-			for _, state := range levels.ShowcaseStates("keen") {
+			for _, state := range levels.AssetAnimationStates("keen") {
 				keen_clips[state] = animations.ClipID("shared/clip/character/keen_" + state)
 			}
 			inst, err := presentation.AddSkinnedInstance(renderer, store, "shared/mesh/character/keen_skinned", keen_clips)
 			if err == nil {
 
-				inst.SetClip("walk")
+				inst.SetClip(levels.StateWalk)
 				inst.SetPaused(true)
 				inst.SetPortalOnly(is_local_portal)
 				v.keen = inst
@@ -523,13 +523,13 @@ func NewVisual(store *assets.Store, renderer *vulkan.Renderer, actor *session.Ac
 
 		case session.KindYorp:
 			yorp_clips := make(map[string]animations.ClipID)
-			for _, state := range levels.ShowcaseStates("yorp") {
+			for _, state := range levels.AssetAnimationStates("yorp") {
 				yorp_clips[state] = animations.ClipID("shared/clip/enemy/yorp_" + state)
 			}
 			inst, err := presentation.AddSkinnedInstance(renderer, store, "shared/mesh/enemy/yorp", yorp_clips)
 			if err == nil {
 
-				inst.SetClip("walk")
+				inst.SetClip(levels.StateWalk)
 				inst.SetPaused(true)
 				v.yorp = inst
 				v.dieDuration = alienDeathDuration(store, session.KindYorp)
@@ -541,13 +541,13 @@ func NewVisual(store *assets.Store, renderer *vulkan.Renderer, actor *session.Ac
 
 		case session.KindGarg:
 			garg_clips := make(map[string]animations.ClipID)
-			for _, state := range levels.ShowcaseStates("garg") {
+			for _, state := range levels.AssetAnimationStates("garg") {
 				garg_clips[state] = animations.ClipID("shared/clip/enemy/garg_" + state)
 			}
 			inst, err := presentation.AddSkinnedInstance(renderer, store, "shared/mesh/enemy/garg", garg_clips)
 			if err == nil {
 
-				inst.SetClip("think")
+				inst.SetClip(levels.StateThink)
 				v.garg = inst
 				v.dieDuration = alienDeathDuration(store, session.KindGarg)
 				attachRig(store, v, "shared/mesh/enemy/garg", gargRigSpec(scales.GargScale), "shared/clip/enemy/garg_think")
@@ -560,13 +560,13 @@ func NewVisual(store *assets.Store, renderer *vulkan.Renderer, actor *session.Ac
 			name := actor.Kind.String()
 			mesh := assets.MeshID("shared/mesh/enemy/" + name)
 			clips := make(map[string]animations.ClipID)
-			for _, state := range levels.ShowcaseStates(name) {
+			for _, state := range levels.AssetAnimationStates(name) {
 				clips[state] = animations.ClipID("shared/clip/enemy/" + name + "_" + state)
 			}
 			inst, err := presentation.AddSkinnedInstance(renderer, store, mesh, clips)
 			if err == nil {
 
-				inst.SetClip("idle")
+				inst.SetClip(levels.StateIdle)
 				if actor.Kind == session.KindRobot {
 					v.robot = inst
 					break

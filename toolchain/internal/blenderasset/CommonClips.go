@@ -16,6 +16,8 @@ var RetiredClipAliases = map[string]string{
 	"slash":  "attack",
 	"think2": "think",
 	"scan":   "think",
+	"lunge":  "attack",
+	"spit":   "attack",
 }
 
 // RequiresCommonClips reports whether a lint profile is an animated

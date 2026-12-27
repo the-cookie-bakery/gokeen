@@ -3,6 +3,7 @@ package arena
 import "gokeen/engine/animations"
 import maths "gokeen/engine/mathematics"
 import "gokeen/game/session"
+import "gokeen/levels"
 import "math"
 
 func updateGargVisual(v *Visual, p gargVisualParams, dt float32, lookup func(session.ActorID) *session.Actor) {
@@ -23,7 +24,7 @@ func updateGargVisual(v *Visual, p gargVisualParams, dt float32, lookup func(ses
 
 					v.garg.ClearLocalPose()
 					v.garg.SetPaused(false)
-					v.garg.SetClip("die")
+					v.garg.SetClip(levels.StateDie)
 
 				}
 				v.garg.Update(dt)
@@ -42,23 +43,23 @@ func updateGargVisual(v *Visual, p gargVisualParams, dt float32, lookup func(ses
 		if v.rig == nil {
 
 			v.garg.ClearLocalPose()
-			clip := "think"
+			clip := levels.StateThink
 			switch {
 
 			case a.Charge == session.ChargeWindup:
-				clip = "think"
+				clip = levels.StateThink
 				v.garg.SetSpeed(2.4)
 
 			case a.Charge == session.ChargeDashing:
-				clip = "run"
+				clip = levels.StateRun
 				v.garg.SetSpeed(2.0)
 
 			case speed > 0.4:
-				clip = "walk"
+				clip = levels.StateWalk
 				v.garg.SetSpeed(1.6)
 
 			default:
-				clip = "think"
+				clip = levels.StateThink
 				v.garg.SetSpeed(1.0)
 
 			}

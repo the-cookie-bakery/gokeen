@@ -3,6 +3,7 @@ package arena
 import "gokeen/engine/animations"
 import maths "gokeen/engine/mathematics"
 import "gokeen/game/session"
+import "gokeen/levels"
 import "math"
 
 const keenGunScale = float32(0.41)
@@ -25,7 +26,7 @@ func updateKeenVisual(v *Visual, scale, offset_y, dt float32) {
 		v.deadFor += dt
 		v.keen.ClearLocalPose()
 		v.keen.SetPaused(false)
-		v.keen.SetClip("die")
+		v.keen.SetClip(levels.StateDie)
 		v.keen.Update(dt)
 
 	} else {
@@ -38,14 +39,14 @@ func updateKeenVisual(v *Visual, scale, offset_y, dt float32) {
 
 			case !a.Grounded:
 				v.keen.SetPaused(false)
-				v.keen.SetClip("jump")
+				v.keen.SetClip(levels.StateJump)
 
 			case speed > 0.35:
 				v.keen.SetPaused(false)
-				v.keen.SetClip("walk")
+				v.keen.SetClip(levels.StateWalk)
 
 			default:
-				v.keen.SetClip("walk")
+				v.keen.SetClip(levels.StateWalk)
 				v.keen.SetPaused(true)
 
 			}

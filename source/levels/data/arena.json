@@ -587,8 +587,8 @@
 			"properties": {}
 		},
 		{
-			"id": "vorticon_spawn_01",
-			"type": "vorticon_spawn",
+			"id": "vorticon_guard_spawn_01",
+			"type": "vorticon_guard_spawn",
 			"transform": {
 				"position": [
 					24,
@@ -604,8 +604,8 @@
 			"properties": {}
 		},
 		{
-			"id": "vorticon_spawn_02",
-			"type": "vorticon_spawn",
+			"id": "vorticon_guard_spawn_02",
+			"type": "vorticon_guard_spawn",
 			"transform": {
 				"position": [
 					24,
@@ -621,8 +621,8 @@
 			"properties": {}
 		},
 		{
-			"id": "vorticon_spawn_03",
-			"type": "vorticon_spawn",
+			"id": "vorticon_grunt_spawn_03",
+			"type": "vorticon_grunt_spawn",
 			"transform": {
 				"position": [
 					12,
@@ -638,8 +638,8 @@
 			"properties": {}
 		},
 		{
-			"id": "vorticon_spawn_04",
-			"type": "vorticon_spawn",
+			"id": "vorticon_grunt_spawn_04",
+			"type": "vorticon_grunt_spawn",
 			"transform": {
 				"position": [
 					12,
@@ -655,11 +655,62 @@
 			"properties": {}
 		},
 		{
-			"id": "vorticon_spawn_05",
-			"type": "vorticon_spawn",
+			"id": "vorticon_ninja_spawn_05",
+			"type": "vorticon_ninja_spawn",
+			"transform": {
+				"position": [
+					18,
+					0,
+					-14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "vorticon_ninja_spawn_06",
+			"type": "vorticon_ninja_spawn",
+			"transform": {
+				"position": [
+					18,
+					0,
+					14
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "vorticon_woman_spawn_07",
+			"type": "vorticon_woman_spawn",
 			"transform": {
 				"position": [
 					28,
+					4,
+					0
+				],
+				"rotation": [
+					0,
+					0,
+					0
+				]
+			},
+			"properties": {}
+		},
+		{
+			"id": "vorticon_woman_spawn_08",
+			"type": "vorticon_woman_spawn",
+			"transform": {
+				"position": [
+					36,
 					4,
 					0
 				],

@@ -165,6 +165,16 @@ func TestLintRejectsContractViolations(t *testing.T) {
 			c.ManifestRaw = strings.Replace(c.ManifestRaw, `"run":`, `"scan":`, 1)
 
 		}},
+		{"retired lunge alias", "CLIP011", func(c *Capture) {
+
+			c.ManifestRaw = strings.Replace(c.ManifestRaw, `"die":`, `"lunge":`, 1)
+
+		}},
+		{"retired spit alias", "CLIP011", func(c *Capture) {
+
+			c.ManifestRaw = strings.Replace(c.ManifestRaw, `"walk":`, `"spit":`, 1)
+
+		}},
 		{"unpaired jump and land", "CLIP012", func(c *Capture) {
 
 			c.ManifestRaw = strings.Replace(c.ManifestRaw, `"die":`, `"jump":{}, "die":`, 1)

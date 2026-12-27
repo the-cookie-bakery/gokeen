@@ -125,7 +125,7 @@ func TestBlendAssetsLoadNewEnemyContent(t *testing.T) {
 
 	store := loadRigStore(t)
 	// Compile-time/runtime sanity that the reworked clips and skeletons exist.
-	for _, state := range levels.ShowcaseStates("keen") {
+	for _, state := range levels.AssetAnimationStates("keen") {
 		clip := animations.ClipID("shared/clip/character/keen_" + state)
 		if _, err := store.Clip(clip); err != nil {
 			t.Fatalf("missing animation %s: %v", clip, err)
@@ -136,7 +136,7 @@ func TestBlendAssetsLoadNewEnemyContent(t *testing.T) {
 		if _, err := store.Mesh(id); err != nil {
 			t.Fatalf("missing mesh %s: %v", id, err)
 		}
-		for _, state := range levels.ShowcaseStates(kind) {
+		for _, state := range levels.AssetAnimationStates(kind) {
 			clip := animations.ClipID("shared/clip/enemy/" + kind + "_" + state)
 			if _, err := store.Clip(clip); err != nil {
 				t.Fatalf("missing animation %s: %v", clip, err)

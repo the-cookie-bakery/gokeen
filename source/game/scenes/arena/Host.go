@@ -22,7 +22,7 @@ type Host interface {
 	Settings() settings.Settings
 	Campaign() *campaign.State
 
-	BotCounts() (yorps, gargs, vorticons int)
+	BotCounts() (yorps, gargs int)
 	MenuMode() bool
 	InPlaytest() bool
 	SetInPlaytest(bool)

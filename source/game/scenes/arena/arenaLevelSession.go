@@ -25,8 +25,8 @@ func newLevelSession(host Host, level *levels.Level, players []session.PlayerCon
 	world, err := session.WorldFromLevel(store, level)
 	if err == nil {
 
-		yorps, gargs, vorticons := host.BotCounts()
-		cfg := sessionConfigForLevel(level, players, host_net, entry_spawn, yorps, gargs, vorticons)
+		yorps, gargs := host.BotCounts()
+		cfg := sessionConfigForLevel(level, players, host_net, entry_spawn, yorps, gargs)
 		sim, err := session.NewFromLevel(level, world, cfg)
 		if err == nil {
 

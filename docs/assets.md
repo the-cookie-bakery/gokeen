@@ -240,8 +240,9 @@ intentionally share one authored action, declare the common state with
 The importer and linter enforce this contract on every `.blend` on build:
 missing common states report `CLIP010`, and retired state aliases report
 `CLIP011`. Unpaired `jump`/`land` reports `CLIP012`. Never use the retired
-names `shoot`, `fire`, `bite`, `slash` (all replaced by `attack`), `roll`
-(replaced by `run`), or `scan`/`think2` (replaced by `think`).
+names `shoot`, `fire`, `bite`, `slash`, `lunge`, `spit` (all replaced by
+`attack`), `roll` (replaced by `run`), or `scan`/`think2` (replaced by
+`think`).
 
 Current clip vocabularies are:
 

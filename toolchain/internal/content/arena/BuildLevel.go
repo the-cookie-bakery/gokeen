@@ -24,9 +24,15 @@ func BuildLevel() *levels.Level {
 		{18, 0, 14}, {18, 0, -14},
 		{36, 4, -2}, {36, 4, 2}, {35, 4, 0},
 	}
-	vorticon_spawns := [][3]float32{
-		{24, 0, -12}, {24, 0, 12},
-		{12, 0, -8}, {12, 0, 8}, {28, 4, 0},
+	type typed_spawn struct {
+		kind string
+		pos  [3]float32
+	}
+	vorticon_spawns := []typed_spawn{
+		{"vorticon_guard_spawn", [3]float32{24, 0, -12}}, {"vorticon_guard_spawn", [3]float32{24, 0, 12}},
+		{"vorticon_grunt_spawn", [3]float32{12, 0, -8}}, {"vorticon_grunt_spawn", [3]float32{12, 0, 8}},
+		{"vorticon_ninja_spawn", [3]float32{18, 0, -14}}, {"vorticon_ninja_spawn", [3]float32{18, 0, 14}},
+		{"vorticon_woman_spawn", [3]float32{28, 4, 0}}, {"vorticon_woman_spawn", [3]float32{36, 4, 0}},
 	}
 	var entities []levels.EntitySpec
 	for i, p := range keen_spawns {
@@ -39,7 +45,7 @@ func BuildLevel() *levels.Level {
 		entities = append(entities, spawnEntity(fmt.Sprintf("garg_spawn_%02d", i+1), "garg_spawn", p))
 	}
 	for i, p := range vorticon_spawns {
-		entities = append(entities, spawnEntity(fmt.Sprintf("vorticon_spawn_%02d", i+1), "vorticon_spawn", p))
+		entities = append(entities, spawnEntity(fmt.Sprintf("%s_%02d", p.kind, i+1), p.kind, p.pos))
 	}
 	var lights []levels.LightSpec
 	add_point := func(id string, pos [3]float32, col [3]float32, intensity, radius float32) {

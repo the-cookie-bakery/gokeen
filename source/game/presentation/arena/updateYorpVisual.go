@@ -3,6 +3,7 @@ package arena
 import "gokeen/engine/animations"
 import maths "gokeen/engine/mathematics"
 import "gokeen/game/session"
+import "gokeen/levels"
 import "math"
 
 func updateYorpVisual(v *Visual, scale, offset_y, dt float32, lookup func(session.ActorID) *session.Actor) {
@@ -23,7 +24,7 @@ func updateYorpVisual(v *Visual, scale, offset_y, dt float32, lookup func(sessio
 
 					v.yorp.ClearLocalPose()
 					v.yorp.SetPaused(false)
-					v.yorp.SetClip("die")
+					v.yorp.SetClip(levels.StateDie)
 
 				}
 				v.yorp.Update(dt)
@@ -45,12 +46,12 @@ func updateYorpVisual(v *Visual, scale, offset_y, dt float32, lookup func(sessio
 			if speed > 0.35 {
 
 				v.yorp.SetPaused(false)
-				v.yorp.SetClip("walk")
+				v.yorp.SetClip(levels.StateWalk)
 				v.yorp.SetSpeed(1.6)
 
 			} else {
 
-				v.yorp.SetClip("think")
+				v.yorp.SetClip(levels.StateThink)
 				v.yorp.SetPaused(false)
 				v.yorp.SetSpeed(1.0)
 

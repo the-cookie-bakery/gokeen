@@ -32,7 +32,7 @@ func (h *showcaseHost) Settings() settings.Settings { return settings.Default() 
 
 func (h *showcaseHost) Campaign() *campaign.State { return nil }
 
-func (h *showcaseHost) BotCounts() (int, int, int) { return 0, 0, 0 }
+func (h *showcaseHost) BotCounts() (int, int) { return 0, 0 }
 
 func (h *showcaseHost) MenuMode() bool { return false }
 

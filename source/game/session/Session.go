@@ -15,6 +15,7 @@ import "encoding/json"
 import "errors"
 import "fmt"
 import "math"
+import mathrand "math/rand"
 import "sort"
 import "strings"
 
@@ -195,11 +196,27 @@ func (s *Session) syncActorEntity(actor *Actor) {
 	}
 
 	if body, found := s.ecs.Get[components.CharacterBody](entity_id); found == true {
-
+		profile := actor.Profile()
+		body.Kind = actor.Kind.String()
+		body.Radius = profile.Radius
+		body.Height = profile.Height
+		body.EyeHeight = profile.EyeHeight
+		body.HeadHeight = profile.HeadHeight
+		body.HeadRadius = profile.HeadRadius
+		body.MoveSpeed = profile.MoveSpeed
+		body.Acceleration = profile.Acceleration
+		body.AirControl = profile.AirControl
+		body.JumpSpeed = profile.JumpSpeed
+		body.Gravity = profile.Gravity
+		body.AirDrag = profile.AirDrag
+		body.GroundFriction = profile.GroundFriction
+		body.MaxMomentum = profile.MaxMomentum
+		body.Mass = profile.Mass
+		body.MaxHealth = profile.MaxHealth
+		body.RespawnTime = profile.RespawnTime
 		body.Grounded = actor.Grounded
 		body.Momentum = actor.Momentum
 		body.Support = actor.SupportVelocity
-
 	}
 
 	if velocity, found := s.ecs.Get[components.Velocity](entity_id); found == true {
@@ -502,24 +519,29 @@ func (s *Session) spawnMarkersFor(kind ActorKind) []SpawnMarker {
 	if (s == nil || s.ecs == nil) == false {
 
 		var out []SpawnMarker
+		var fallback []SpawnMarker
 		s.ecs.Store[components.SpawnPoint]().Each(func(entity_id ecs.EntityID, point *components.SpawnPoint) {
 
-			if spawnPointMatches(point.Kind, kind) == false {
-
+			exact := spawnPointMatches(point.Kind, kind)
+			vorticon_fallback := kind.IsVorticon() && isVorticonSpawnPoint(point.Kind)
+			if exact == false && vorticon_fallback == false {
 				return
 			}
-
 			position := maths.Vec3{}
 			if transform, ok := s.ecs.Get[components.Transform](entity_id); ok == true {
-
 				position = transform.Value.Position
 			}
-
-			out = append(out, SpawnMarker{
-				Kind: kind, Position: position, Yaw: point.Yaw, Slot: point.Slot,
-			})
+			marker := SpawnMarker{Kind: kind, Position: position, Yaw: point.Yaw, Slot: point.Slot}
+			if exact {
+				out = append(out, marker)
+			} else {
+				fallback = append(fallback, marker)
+			}
 
 		})
+		if len(out) == 0 {
+			return fallback
+		}
 		return out
 
 	} else {
@@ -3089,6 +3111,7 @@ type Session struct {
 	objectiveOrder    []string
 	objectiveEntities map[string]ecs.EntityID
 	sharedCheckpoints bool
+	rng               *mathrand.Rand
 	scheduler         *ecs.Scheduler
 	tickState         tickState
 }
@@ -3241,6 +3264,16 @@ func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallback_spawn mat
 	if cfg.VorticonCount < 0 {
 		cfg.VorticonCount = 0
 	}
+	if cfg.RandomVorticonCount < 0 {
+		cfg.RandomVorticonCount = 0
+	}
+	if cfg.RandomVorticonCount > 2 {
+		cfg.RandomVorticonCount = 2
+	}
+	seed := int64(cfg.Seed)
+	if seed == 0 {
+		seed = 1
+	}
 	s := &Session{
 		Rules:           rules,
 		World:           world,
@@ -3252,6 +3285,7 @@ func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallback_spawn mat
 		spawnProtection: -1,
 		ecs:             ecs.NewWorld(),
 		actorEntities:   make(map[ActorID]ecs.EntityID),
+		rng:             mathrand.New(mathrand.NewSource(seed)),
 	}
 	if rules.SpawnProtection != nil {
 
@@ -3280,6 +3314,13 @@ func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallback_spawn mat
 			nav_grids[bot.kind] = buildNavGrid(world, profiles[bot.kind])
 		}
 	}
+	if cfg.RandomVorticonCount > 0 {
+		for _, kind := range []ActorKind{KindVorticonGuard, KindVorticonGrunt, KindVorticonNinja, KindVorticonWoman} {
+			if _, ok := nav_grids[kind]; !ok {
+				nav_grids[kind] = buildNavGrid(world, profiles[kind])
+			}
+		}
+	}
 	s.ecs.SetResource(nav_grids)
 	s.ecs.SetResource(sessionBotCursor{values: make(map[ActorKind]int)})
 	for slot, pc := range cfg.Players {
@@ -3295,6 +3336,12 @@ func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallback_spawn mat
 			a := s.spawnActor(bot.kind, TeamAlien, -1, bot.name, marker.Position, true)
 			a.Yaw = marker.Yaw
 		}
+	}
+	for i := 0; i < cfg.RandomVorticonCount; i++ {
+		kind := s.randomVorticonKind()
+		marker := s.chooseSpawnMarker(kind, TeamAlien, -1, nil)
+		a := s.spawnActor(kind, TeamAlien, -1, vorticonDisplayName(kind), marker.Position, true)
+		a.Yaw = marker.Yaw
 	}
 	s.initSystems()
 	return s, nil

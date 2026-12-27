@@ -4,6 +4,7 @@ import "gokeen/assets"
 import maths "gokeen/engine/mathematics"
 import "gokeen/engine/renderers/vulkan"
 import "gokeen/game/session"
+import "gokeen/levels"
 import "math"
 
 // ShowcaseVisual owns one display-only character visual.
@@ -72,19 +73,19 @@ func (s *ShowcaseVisual) applyKeenState(dt float32) {
 	a.Velocity = maths.Vec3{}
 	switch s.State {
 
-	case "walk":
+	case levels.StateWalk:
 		a.Alive = true
 		a.Grounded = true
 		forward_x := float32(math.Sin(float64(a.Yaw)))
 		forward_z := -float32(math.Cos(float64(a.Yaw)))
 		a.Velocity = maths.V3(forward_x*2.4, 0, forward_z*2.4)
 
-	case "jump":
+	case levels.StateJump:
 		a.Alive = true
 		a.Grounded = false
 		a.Velocity = maths.V3(0, 3.0+2.5*float32(math.Sin(float64(s.Elapsed)*4.0)), 0)
 
-	case "attack":
+	case levels.StateAttack:
 		a.Alive = true
 		a.Grounded = true
 		phase := float32(math.Mod(float64(s.Elapsed), 0.45))
@@ -98,7 +99,7 @@ func (s *ShowcaseVisual) applyKeenState(dt float32) {
 
 		}
 
-	case "die":
+	case levels.StateDie:
 		a.Alive = false
 		a.Grounded = true
 
