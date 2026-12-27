@@ -27,8 +27,8 @@ func TestAlienFacingAndEyeGazeTowardsFocus(t *testing.T) {
 		eyeBones []string
 	}
 	cases := []specCase{
-		{session.KindYorp, "shared/mesh/enemy/yorp_skinned", yorpRigSpec(2.0 / 36.0), "shared/clip/enemy/yorp_think", []string{"joint5"}},
-		{session.KindGarg, "shared/mesh/enemy/garg", gargRigSpec(2.9 / 38.0), "shared/clip/enemy/garg_think", []string{"LEye3", "SEye3"}},
+		{session.KindYorp, "shared/mesh/enemy/yorp", yorpRigSpec(2.0 / 36.0), "shared/clip/enemy/yorp_think", []string{"eye"}},
+		{session.KindGarg, "shared/mesh/enemy/garg", gargRigSpec(2.9 / 38.0), "shared/clip/enemy/garg_think", []string{"eye_l_03", "eye_r_03"}},
 	}
 	targets := []maths.Vec3{
 		maths.V3(6, 1.5, 0),

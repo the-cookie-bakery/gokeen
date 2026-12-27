@@ -544,6 +544,10 @@ func BuildLevel() *levels.Level {
 		{18, 0, 14}, {18, 0, -14},
 		{36, 4, -2}, {36, 4, 2}, {35, 4, 0},
 	}
+	vorticonSpawns := [][3]float32{
+		{24, 0, -12}, {24, 0, 12},
+		{12, 0, -8}, {12, 0, 8}, {28, 4, 0},
+	}
 	var entities []levels.EntitySpec
 	for i, p := range keenSpawns {
 		entities = append(entities, spawnEntity(fmt.Sprintf("keen_spawn_%02d", i+1), "keen_spawn", p))
@@ -553,6 +557,9 @@ func BuildLevel() *levels.Level {
 	}
 	for i, p := range gargSpawns {
 		entities = append(entities, spawnEntity(fmt.Sprintf("garg_spawn_%02d", i+1), "garg_spawn", p))
+	}
+	for i, p := range vorticonSpawns {
+		entities = append(entities, spawnEntity(fmt.Sprintf("vorticon_spawn_%02d", i+1), "vorticon_spawn", p))
 	}
 	var lights []levels.LightSpec
 	addPoint := func(id string, pos [3]float32, col [3]float32, intensity, radius float32) {
@@ -626,7 +633,7 @@ func BuildLevel() *levels.Level {
 				End:   155,
 			},
 		},
-		Rules: &levels.Rules{PogoAllowed: false, Runtime: levels.RuntimeSession},
+		Rules:    &levels.Rules{PogoAllowed: false, Runtime: levels.RuntimeSession},
 		Geometry: buildGeometry(),
 		Spawn: levels.Spawn{
 			Position: vec3(keenSpawns[0]),
@@ -639,7 +646,6 @@ func BuildLevel() *levels.Level {
 		Triggers: []levels.TriggerSpec{},
 	}
 }
-
 
 func boolPtr(v bool) *bool { return &v }
 

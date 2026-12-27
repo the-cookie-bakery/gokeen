@@ -610,6 +610,7 @@ func (r *Renderer) drawSkinnedPortal(cmd C.VkCommandBuffer, inst *SkinnedInstanc
 		push := pushConstants{
 			Model: inst.model, BaseColor: sub.material.baseColor,
 			Parameters: params, Emissive: sub.material.emissive,
+			Effects: [4]float32{inst.zap, inst.zapPhase, inst.dissolve, inst.zapSeed},
 		}
 		C.vkCmdPushConstants(cmd, r.skinnedPipelineLayout,
 			C.VkShaderStageFlags(C.VK_SHADER_STAGE_VERTEX_BIT)|C.VkShaderStageFlags(C.VK_SHADER_STAGE_FRAGMENT_BIT),

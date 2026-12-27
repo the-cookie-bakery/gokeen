@@ -6,48 +6,82 @@ import (
 	maths "gokeen/engine/mathematics"
 )
 
-// YorpRigSpec maps the 13-joint Yorp skeleton. joint1 is the body/hip, the
-// joint7/joint8/joint12 and joint9/joint10/joint11 chains are the legs, and the
-// joint2..joint6 chain is the single eye stalk.
+// yorpRigSpec maps the blended Yorp skeleton. pelvis carries the body, the
+// leg_l/leg_r chains provide IK, and neck_01/neck_02/head carry the long neck
+// with an independent eye bone for gaze.
 func yorpRigSpec(scale float32) animations.RigSpec {
 	return animations.RigSpec{
-		Name: "yorp", Scale: scale, Body: "joint1",
+		Name: "yorp", Scale: scale, Body: "pelvis",
 		Legs: []animations.LegSpec{
-			{Hip: "joint7", Knee: "joint8", End: "joint12", Side: 1},
-			{Hip: "joint9", Knee: "joint10", End: "joint11", Side: -1},
+			{Hip: "leg_l_01", Knee: "leg_l_02", End: "leg_l_03", Side: 1},
+			{Hip: "leg_r_01", Knee: "leg_r_02", End: "leg_r_03", Side: -1},
 		},
-		EyePivots:     []string{"joint2"},
-		GazeBones:     []string{"joint5"},
-		GazeOrigins:   []maths.Vec3{maths.V3(0.0, 17.4, 5.7)},
+		EyePivots:   []string{"eye"},
+		GazeBones:   []string{"eye"},
+		GazeOrigins: []maths.Vec3{maths.V3(0.0, 1.215, 0.175)},
+		Stalks: []animations.StalkSpec{{
+			Bones:        []string{"neck_01", "neck_02", "head"},
+			YawWeights:   []float32{0.28, 0.44, 0.28},
+			PitchWeights: []float32{0.32, 0.42, 0.26},
+			MaxYaw:       0.84,
+			MaxPitchUp:   0.61,
+			MaxPitchDown: 0.38,
+			IdleYaw:      0.20,
+			IdlePitch:    0.055,
+			IdleSpeed:    0.30,
+		}},
+		// Spatial rig values are in model units. The blended Yorp is metric
+		// sized (~1.38 units tall), so these are the legacy gait values divided
+		// by the old 36.3-unit model height and multiplied by the new height.
 		CycleDistance: 0.82, Stance: 0.56,
-		BaseDrop: 0.75, BobAmp: 1.55, Lift: 2.1, StrideMax: 3.2,
-		SideSway: 0.22, Lean: 0.14, Twist: 0.09, Roll: 0.08,
-		EyeStiffness: 135, EyeDamping: 9.5, EyeDrive: 0.0042,
+		BaseDrop: 0.0285, BobAmp: 0.0587, Lift: 0.080, StrideMax: 0.122,
+		SideSway: 0.0084, Lean: 0.14, Twist: 0.09, Roll: 0.08,
+		// EyeDrive converts model-unit body velocity into angular drive, so it
+		// scales inversely with the spatial values above.
+		EyeStiffness: 135, EyeDamping: 9.5, EyeDrive: 0.110,
 		ForwardSign: -1, // Yorp mesh is authored facing +Z
 	}
 }
 
-// GargRigSpec maps the named Garg skeleton. Center carries the body, the two
-// foot chains provide IK, and the LEye/SEye chains give two independent
+// gargRigSpec maps the blended Garg skeleton. pelvis carries the body, the two
+// leg chains provide IK, and the eye_l/eye_r chains give two independent
 // spring-loaded eyes.
 func gargRigSpec(scale float32) animations.RigSpec {
 	return animations.RigSpec{
-		Name: "garg", Scale: scale, Body: "Center",
+		Name: "garg", Scale: scale, Body: "pelvis",
 		Legs: []animations.LegSpec{
-			{Hip: "SFoot1", Knee: "SFoot2", End: "SFoot3", Side: -1},
-			{Hip: "LFoot1", Knee: "LFoot2", End: "LFoot3", Side: 1},
+			{Hip: "leg_r_01", Knee: "leg_r_02", End: "leg_r_03", Side: -1},
+			{Hip: "leg_l_01", Knee: "leg_l_02", End: "leg_l_03", Side: 1},
 		},
-		EyePivots: []string{"LEye1", "SEye1"},
-		GazeBones: []string{"LEye3", "SEye3"},
+		EyePivots: []string{"eye_l_01", "eye_r_01"},
+		GazeBones: []string{"eye_l_03", "eye_r_03"},
 		GazeOrigins: []maths.Vec3{
-			maths.V3(5.34, 18.67, 5.84),
-			maths.V3(-4.81, 13.33, 4.84),
+			maths.V3(-0.28, 1.79, 0.22),
+			maths.V3(0.32, 1.67, 0.20),
 		},
+		// Metric-sized (~1.97 units tall) equivalent of the legacy 38.9-unit
+		// rig spatial values, preserving the old world-space step and bob.
 		CycleDistance: 0.84, Stance: 0.60,
-		BaseDrop: 0.85, BobAmp: 1.65, Lift: 1.75, StrideMax: 2.4,
-		SideSway: 0.32, Lean: 0.10, Twist: 0.07, Roll: 0.065,
-		EyeStiffness: 88, EyeDamping: 8.2, EyeDrive: 0.0048,
+		BaseDrop: 0.043, BobAmp: 0.084, Lift: 0.089, StrideMax: 0.121,
+		SideSway: 0.016, Lean: 0.10, Twist: 0.07, Roll: 0.065,
+		EyeStiffness: 88, EyeDamping: 8.2, EyeDrive: 0.095,
 		ForwardSign: -1, // Garg mesh is authored facing +Z
+	}
+}
+
+// vorticonRigSpec maps the Vorticon grunt's biped skeleton. The legs use IK
+// from thigh/calf to the foot; arms stay on the authored aiming pose.
+func vorticonRigSpec(scale float32) animations.RigSpec {
+	return animations.RigSpec{
+		Name: "vorticon", Scale: scale, Body: "pelvis",
+		Legs: []animations.LegSpec{
+			{Hip: "thigh_l", Knee: "calf_l", End: "foot_l", Side: 1},
+			{Hip: "thigh_r", Knee: "calf_r", End: "foot_r", Side: -1},
+		},
+		CycleDistance: 1.15, Stance: 0.58,
+		BaseDrop: 0.028, BobAmp: 0.052, Lift: 0.085, StrideMax: 0.22,
+		SideSway: 0.014, Lean: 0.08, Twist: 0.08, Roll: 0.045,
+		ForwardSign: -1, // Blender mesh faces -Y, which maps to engine +Z
 	}
 }
 
@@ -107,5 +141,8 @@ func attachArenaRig(store *assets.Store, v *arenaVisual, meshID assets.MeshID, s
 		if clip, err := store.Clip(idleClip); err == nil {
 			v.rigClip = &clip
 		}
+	}
+	if clip, err := store.Clip(animations.ClipID("shared/clip/enemy/" + spec.Name + "_die")); err == nil {
+		v.deathClip = &clip
 	}
 }

@@ -178,6 +178,7 @@ func BuiltinRegistry() *Registry {
 	must(EntityDefinition{Type: "keen_spawn", DisplayName: "Keen Spawn", Category: "spawn", Decode: decodeAs[SpawnProps]})
 	must(EntityDefinition{Type: "yorp_spawn", DisplayName: "Yorp Spawn", Category: "spawn", Decode: decodeAs[EmptyProps]})
 	must(EntityDefinition{Type: "garg_spawn", DisplayName: "Garg Spawn", Category: "spawn", Decode: decodeAs[EmptyProps]})
+	must(EntityDefinition{Type: "vorticon_spawn", DisplayName: "Vorticon Spawn", Category: "spawn", Decode: decodeAs[EmptyProps]})
 	must(EntityDefinition{Type: "checkpoint", DisplayName: "Checkpoint", Category: "gameplay", Decode: decodeAs[CheckpointProps]})
 	must(EntityDefinition{Type: "exit", DisplayName: "Level Exit", Category: "door", Decode: decodeAs[ExitProps]})
 	must(EntityDefinition{Type: "level_exit", DisplayName: "Level Exit", Category: "door", Decode: decodeAs[ExitProps]})
@@ -197,7 +198,7 @@ func BuiltinEntityTypes() []EntityDefinition {
 	out := r.Types()
 	// Stable order for the editor palette.
 	order := []string{
-		"keen_spawn", "yorp_spawn", "garg_spawn", "checkpoint",
+		"keen_spawn", "yorp_spawn", "garg_spawn", "vorticon_spawn", "checkpoint",
 		"level_exit", "sublevel_door", "transport_door", "key_door",
 		"switch", "elevator",
 	}

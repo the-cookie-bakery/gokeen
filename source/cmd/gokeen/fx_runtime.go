@@ -48,6 +48,41 @@ func surfaceForNormal(n maths.Vec3) fx.Surface {
 	return fx.SurfaceWall
 }
 
+func arcUnit(x uint64) float32 {
+	return float32((x>>40)&0xffffff) / float32(1<<24)
+}
+
+// spawnZapArcs creates the external half of electrocution: short branching
+// discharges around the target plus sparks and a cold light pulse. The
+// surface filaments are drawn by the skinned material shader.
+func spawnZapArcs(sys *fx.System, ev session.Event, kind session.ActorKind) {
+	if sys == nil {
+		return
+	}
+	size := float32(0.55)
+	if kind == session.KindGarg {
+		size = 0.95
+	} else if kind == session.KindVorticon {
+		size = 0.68
+	}
+	seed := mixUint64(uint64(ev.Tick)*0x9e3779b97f4a7c15, uint64(ev.Target)*0xbf58476d1ce4e5b9^uint64(ev.Actor))
+	center := ev.Point
+	for i := 0; i < 6; i++ {
+		s := mixUint64(seed, uint64(i+1)*0x94d049bb133111eb)
+		offA := maths.V3((arcUnit(s)-0.5)*size*2.0, (arcUnit(s>>7)-0.35)*size*1.8, (arcUnit(s>>14)-0.5)*size*2.0)
+		offB := maths.V3((arcUnit(s>>21)-0.5)*size*2.0, (arcUnit(s>>28)-0.35)*size*1.8, (arcUnit(s>>35)-0.5)*size*2.0)
+		start := center.Add(offA)
+		end := center.Add(offB)
+		if i >= 4 {
+			// Two arcs jump toward the floor to ground the discharge.
+			end = maths.V3(end.X, center.Y-size*0.9, end.Z)
+		}
+		sys.LightningArc(start, end, mixUint64(seed, uint64(i+17)), 0.024+0.012*arcUnit(s>>45), 0.11+0.08*arcUnit(s>>49))
+	}
+	sys.SpawnGlow(center, [4]float32{0.55, 0.86, 1.0, 0.66}, 0.30+size*0.35, 0.12)
+	sys.AddLight(center, [3]float32{0.30, 0.64, 1.0}, 6.0+size*5.0, 2.1, 0.16)
+}
+
 // spawnAlienExplosion plays the delayed gore blast when an alien's death
 // animation finishes. Gore Off gets a clean energy burst instead of blood.
 func (g *gameRuntime) spawnAlienExplosion(sys *fx.System, world *physics.Mesh, a *session.Actor) {
@@ -63,9 +98,12 @@ func (g *gameRuntime) spawnAlienExplosion(sys *fx.System, world *physics.Mesh, a
 		sys.GoreScale = 1
 	}
 	big := a.Kind == session.KindGarg
-	center := a.Position.Add(maths.V3(0, 1.0, 0))
+	// The corpse has already fallen; center the splatter on the ground body.
+	center := a.Position.Add(maths.V3(0, 0.45, 0))
 	if big {
-		center = a.Position.Add(maths.V3(0, 1.35, 0))
+		center = a.Position.Add(maths.V3(0, 0.70, 0))
+	} else if a.Kind == session.KindVorticon {
+		center = a.Position.Add(maths.V3(0, 0.55, 0))
 	}
 	col := bloodColor(a.Kind)
 	if g.settings.Gore == 0 {
@@ -145,11 +183,15 @@ func (g *gameRuntime) handleArenaFX(sys *fx.System, world *physics.Mesh, events 
 				sys.WorldImpactDirectional(ev.Point, ev.Normal, ev.Direction, [4]float32{0.45, 0.9, 1.0, 0.95}, surfaceForNormal(ev.Normal))
 			}
 		case session.EventHit:
+			targetKind := kindOf(ev.Target)
+			if isEnemyActorKind(targetKind) {
+				spawnZapArcs(sys, ev, targetKind)
+			}
 			if g.settings.Gore == 0 {
 				sys.SpawnGlow(ev.Point, [4]float32{1.0, 0.82, 0.45, 0.55}, 0.28, 0.08)
 				continue
 			}
-			kind := kindOf(ev.Target)
+			kind := targetKind
 			col := bloodColor(kind)
 			dir := ev.Direction
 			if dir.LengthSquared() < 1e-6 {

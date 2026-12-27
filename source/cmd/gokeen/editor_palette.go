@@ -53,6 +53,11 @@ func editorEntityMeta(typeName string) editorEntityInfo {
 			Display: "GARG SPAWN", Shape: "POINT", SizeLabel: "1X1X1",
 			Footprint: maths.V3(1, 1, 1), Color: ui.RGB(0.86, 0.24, 0.44), SortVolume: 1,
 		}
+	case "vorticon_spawn":
+		return editorEntityInfo{
+			Display: "VORTICON SPAWN", Shape: "POINT", SizeLabel: "1X1X1",
+			Footprint: maths.V3(1, 1, 1), Color: ui.RGB(0.28, 0.58, 0.95), SortVolume: 1,
+		}
 	case "checkpoint":
 		return editorEntityInfo{
 			Display: "CHECKPOINT", Shape: "ZONE", SizeLabel: "2X3X2",

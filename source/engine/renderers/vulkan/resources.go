@@ -146,6 +146,8 @@ type pushConstants struct {
 	BaseColor  [4]float32
 	Parameters [4]float32
 	Emissive   [4]float32
+	// Effects: x = zap amount, y = zap phase, z = dissolve amount, w = seed.
+	Effects [4]float32
 }
 
 func (r *Renderer) createUniformBuffer() error {
@@ -335,15 +337,13 @@ func (r *Renderer) UploadScene(store *assets.Store, level *levels.Level) error {
 			gm.baseColor = item.mat.BaseColor
 			gm.parameters = [4]float32{0, item.mat.Shininess, 0, 1}
 			gm.emissive = [4]float32{item.mat.Emissive[0], item.mat.Emissive[1], item.mat.Emissive[2], 1}
-			base, lightmap, hasLightmap, err := r.materialTextures(store, item.mat)
+			base, lightmap, textureMode, err := r.materialTextures(store, item.mat)
 			if err != nil {
 				return err
 			}
 			gm.baseView, gm.baseSampler = base.view, base.sampler
 			gm.lightmapView, gm.lightmapSampler = lightmap.view, lightmap.sampler
-			if hasLightmap {
-				gm.parameters[0] = 1
-			}
+			gm.parameters[0] = float32(textureMode)
 			if gm.parameters[1] < 1 {
 				gm.parameters[1] = 16
 			}
@@ -606,15 +606,13 @@ func (r *Renderer) ensureMaterial(store *assets.Store, id assets.MaterialID) (*g
 	if gm.parameters[1] < 1 {
 		gm.parameters[1] = 16
 	}
-	base, lightmap, hasLightmap, err := r.materialTextures(store, src)
+	base, lightmap, textureMode, err := r.materialTextures(store, src)
 	if err != nil {
 		return nil, err
 	}
 	gm.baseView, gm.baseSampler = base.view, base.sampler
 	gm.lightmapView, gm.lightmapSampler = lightmap.view, lightmap.sampler
-	if hasLightmap {
-		gm.parameters[0] = 1
-	}
+	gm.parameters[0] = float32(textureMode)
 	sets := make([]C.VkDescriptorSet, 1)
 	if res := C.gk_vk_allocate_descriptor_sets(r.device, r.descriptorPool, r.descriptorLayout, 1, &sets[0]); res != 0 {
 		return nil, fmt.Errorf("allocate descriptor set for %q: %d", id, int(res))
@@ -628,45 +626,63 @@ func (r *Renderer) ensureMaterial(store *assets.Store, id assets.MaterialID) (*g
 	return gm, nil
 }
 
-func (r *Renderer) materialTextures(store *assets.Store, mat assets.Material) (*gpuTexture, *gpuTexture, bool, error) {
-	var base, lightmap *gpuTexture
-	hasLightmap := false
+// materialTextures resolves the material's two texture slots. mode is 0 for
+// no second texture, 1 for a legacy lightmap sampled at UV1, and 2 for a
+// packed PBR surface map sampled at UV0.
+func (r *Renderer) materialTextures(store *assets.Store, mat assets.Material) (*gpuTexture, *gpuTexture, int, error) {
+	var base, second *gpuTexture
+	mode := 0
 	baseIndex := -1
 	for i, layer := range mat.Layers {
-		if layer.Texture == "" {
+		if layer.Texture == "" || layer.Flags&assets.MaterialLayerFlagSurface != 0 {
 			continue
 		}
-		if layer.UVSet == 0 {
+		if layer.UVSet == 0 && baseIndex < 0 {
 			tex, err := r.getTexture(store, layer.Texture)
 			if err != nil {
-				return nil, nil, false, err
+				return nil, nil, 0, err
 			}
 			base = tex
 			baseIndex = i
-			break
 		}
 	}
 	for i, layer := range mat.Layers {
 		if layer.Texture == "" || i == baseIndex {
 			continue
 		}
-		if layer.UVSet == 1 || layer.Blend == assets.BlendMultiply || layer.Blend == assets.BlendMultiply2 {
+		if layer.Flags&assets.MaterialLayerFlagSurface != 0 {
 			tex, err := r.getTexture(store, layer.Texture)
 			if err != nil {
-				return nil, nil, false, err
+				return nil, nil, 0, err
 			}
-			lightmap = tex
-			hasLightmap = true
+			second = tex
+			mode = 2
 			break
+		}
+	}
+	if mode == 0 {
+		for i, layer := range mat.Layers {
+			if layer.Texture == "" || i == baseIndex {
+				continue
+			}
+			if layer.UVSet == 1 || layer.Blend == assets.BlendMultiply || layer.Blend == assets.BlendMultiply2 {
+				tex, err := r.getTexture(store, layer.Texture)
+				if err != nil {
+					return nil, nil, 0, err
+				}
+				second = tex
+				mode = 1
+				break
+			}
 		}
 	}
 	if base == nil {
 		base = r.whiteTexture
 	}
-	if lightmap == nil {
-		lightmap = r.whiteTexture
+	if second == nil {
+		second = r.whiteTexture
 	}
-	return base, lightmap, hasLightmap, nil
+	return base, second, mode, nil
 }
 
 func (r *Renderer) getTexture(store *assets.Store, id assets.TextureID) (*gpuTexture, error) {

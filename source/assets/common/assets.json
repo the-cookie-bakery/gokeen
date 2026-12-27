@@ -292,24 +292,6 @@
       "mesh_id": "shared/mesh/character/keen"
     },
     {
-      "id": "shared/mesh/enemy/garg",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "enemy",
-      "group": "garg",
-      "path": "enemies/garg/garg.gltf",
-      "mesh_id": "shared/mesh/enemy/garg"
-    },
-    {
-      "id": "shared/mesh/enemy/yorp",
-      "kind": "mesh",
-      "style": "shared",
-      "category": "enemy",
-      "group": "yorp",
-      "path": "enemies/yorp/yorp.gltf",
-      "mesh_id": "shared/mesh/enemy/yorp"
-    },
-    {
       "id": "shared/mesh/item/gun",
       "kind": "mesh",
       "style": "shared",

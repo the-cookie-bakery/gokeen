@@ -85,12 +85,15 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 	}
 
 	localIndex := client.SessionIndex()
-	yorpMesh, _ := g.store.Mesh("shared/mesh/enemy/yorp_skinned")
+	yorpMesh, _ := g.store.Mesh("shared/mesh/enemy/yorp")
 	yorpScale := float32(2.0) / (yorpMesh.Bounds.Max.Y - yorpMesh.Bounds.Min.Y)
 	yorpOffsetY := -yorpMesh.Bounds.Min.Y * yorpScale
 	gargMesh, _ := g.store.Mesh("shared/mesh/enemy/garg")
 	gargScale := float32(2.9) / (gargMesh.Bounds.Max.Y - gargMesh.Bounds.Min.Y)
 	gargOffsetY := -gargMesh.Bounds.Min.Y * gargScale
+	vorticonMesh, _ := g.store.Mesh("shared/mesh/enemy/vorticon")
+	vorticonScale := float32(2.4) / (vorticonMesh.Bounds.Max.Y - vorticonMesh.Bounds.Min.Y)
+	vorticonOffsetY := -vorticonMesh.Bounds.Min.Y * vorticonScale
 	keenMesh, _ := g.store.Mesh("shared/mesh/character/keen_skinned")
 	keenScale := playerModelScale
 	keenOffsetY := -keenMesh.Bounds.Min.Y * keenScale
@@ -128,7 +131,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 				gunInst.SetPortalOnly(localPortal)
 				v.gun = gunInst
 			case session.KindYorp:
-				inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/enemy/yorp_skinned", map[string]animations.ClipID{
+				inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/enemy/yorp", map[string]animations.ClipID{
 					"walk": "shared/clip/enemy/yorp_walk", "think": "shared/clip/enemy/yorp_think",
 					"think2": "shared/clip/enemy/yorp_think2", "conk": "shared/clip/enemy/yorp_conk", "die": "shared/clip/enemy/yorp_die",
 				})
@@ -139,7 +142,7 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 				inst.SetPaused(true)
 				v.yorp = inst
 				v.dieDuration = alienDeathDuration(g.store, session.KindYorp)
-				attachArenaRig(g.store, v, "shared/mesh/enemy/yorp_skinned", yorpRigSpec(yorpScale), "shared/clip/enemy/yorp_think")
+				attachArenaRig(g.store, v, "shared/mesh/enemy/yorp", yorpRigSpec(yorpScale), "shared/clip/enemy/yorp_think")
 			case session.KindGarg:
 				inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/enemy/garg", map[string]animations.ClipID{
 					"think": "shared/clip/enemy/garg_think", "walk": "shared/clip/enemy/garg_walk", "run": "shared/clip/enemy/garg_run",
@@ -152,6 +155,19 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 				v.garg = inst
 				v.dieDuration = alienDeathDuration(g.store, session.KindGarg)
 				attachArenaRig(g.store, v, "shared/mesh/enemy/garg", gargRigSpec(gargScale), "shared/clip/enemy/garg_think")
+			case session.KindVorticon:
+				inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/enemy/vorticon", map[string]animations.ClipID{
+					"idle": "shared/clip/enemy/vorticon_idle", "walk": "shared/clip/enemy/vorticon_walk",
+					"run": "shared/clip/enemy/vorticon_run", "aim": "shared/clip/enemy/vorticon_aim",
+					"fire": "shared/clip/enemy/vorticon_fire", "hurt": "shared/clip/enemy/vorticon_hurt",
+					"die": "shared/clip/enemy/vorticon_die",
+				})
+				if err != nil {
+					return err
+				}
+				inst.SetClip("idle")
+				v.vorticon = inst
+				attachArenaRig(g.store, v, "shared/mesh/enemy/vorticon", vorticonRigSpec(vorticonScale), "shared/clip/enemy/vorticon_idle")
 			}
 			visuals[id] = v
 			order = append(order, id)
@@ -456,6 +472,8 @@ func (g *gameRuntime) playArenaClient(client *netplay.Client) (next string, quit
 				updateYorpVisual(v, yorpScale, yorpOffsetY, dt, actorLookup)
 			case v.garg != nil:
 				updateGargVisual(v, gargParams(level, gargScale, gargOffsetY), dt, actorLookup)
+			case v.vorticon != nil:
+				updateVorticonVisual(v, vorticonScale, vorticonOffsetY, dt, actorLookup)
 			case v.keen != nil:
 				updateKeenVisual(v, keenScale, keenOffsetY, dt)
 			}

@@ -42,6 +42,10 @@ type SkinnedInstance struct {
 	submeshes  []skinnedSubmesh
 	model      maths.Mat4
 	flash      float32
+	zap        float32
+	zapPhase   float32
+	zapSeed    float32
+	dissolve   float32
 	portalOnly bool
 	pose       animations.Pose
 	localPose  []maths.Transform
@@ -197,6 +201,28 @@ func (s *SkinnedInstance) SetTransform(model maths.Mat4) {
 func (s *SkinnedInstance) SetFlash(flash float32) {
 	if s != nil {
 		s.flash = flash
+	}
+}
+
+// SetZap controls the blue/white electrical surface effect. amount is 0..1,
+// phase advances over time, and seed varies the trail pattern between hits.
+func (s *SkinnedInstance) SetZap(amount, phase, seed float32) {
+	if s != nil {
+		s.zap, s.zapPhase, s.zapSeed = amount, phase, seed
+	}
+}
+
+// SetDissolve hides the instance through a dithered dissolve (0 visible,
+// 1 fully gone). Used while a corpse disappears behind its blood splatter.
+func (s *SkinnedInstance) SetDissolve(amount float32) {
+	if s != nil {
+		if amount < 0 {
+			amount = 0
+		}
+		if amount > 1 {
+			amount = 1
+		}
+		s.dissolve = amount
 	}
 }
 

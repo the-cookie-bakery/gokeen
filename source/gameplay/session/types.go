@@ -39,6 +39,7 @@ const (
 	KindKeen ActorKind = iota + 1
 	KindYorp
 	KindGarg
+	KindVorticon
 )
 
 func (k ActorKind) String() string {
@@ -49,6 +50,8 @@ func (k ActorKind) String() string {
 		return "yorp"
 	case KindGarg:
 		return "garg"
+	case KindVorticon:
+		return "vorticon"
 	default:
 		return "unknown"
 	}
@@ -67,10 +70,11 @@ type PlayerConfig struct {
 // Config controls the initial composition of a session. ScoreLimit zero means
 // an endless skirmish.
 type Config struct {
-	Players    []PlayerConfig
-	YorpCount  int
-	GargCount  int
-	ScoreLimit int
+	Players       []PlayerConfig
+	YorpCount     int
+	GargCount     int
+	VorticonCount int
+	ScoreLimit    int
 	// EntrySpawn optionally names an entity in the level where the first human
 	// slot enters (sublevel doors / returns). Empty uses the normal spawns.
 	EntrySpawn string
@@ -150,6 +154,13 @@ var profiles = map[ActorKind]Profile{
 		Mass: 4, MaxHealth: 150, HeadHeight: 2.35, HeadRadius: 0.68, RespawnTime: 4.0,
 		ModelScale: 1.0, ModelOffsetY: 0, ModelOffsetZ: 0,
 	},
+	KindVorticon: {
+		Kind: KindVorticon, Radius: 0.50, Height: 2.5, EyeHeight: 2.0,
+		MoveSpeed: 4.6, Acceleration: 34, AirControl: 0.2, JumpSpeed: 0, Gravity: 26,
+		AirDrag: 0.18, GroundFriction: 15, MaxMomentum: 20,
+		Mass: 1.2, MaxHealth: 55, HeadHeight: 2.0, HeadRadius: 0.38, RespawnTime: 3.0,
+		ModelScale: 1.0, ModelOffsetY: 0, ModelOffsetZ: 0,
+	},
 }
 
 func ProfileFor(kind ActorKind) (Profile, bool) {
@@ -201,6 +212,11 @@ const (
 	GargChargeTime    = 1.0
 	GargChargeRecover = 0.85
 	GargChargeDamage  = 55
+
+	VorticonAttackRange  = 16
+	VorticonPreferredMin = 7
+	VorticonAttackDamage = 11
+	VorticonAttackDelay  = 1.0
 )
 
 // Actor is one simulated character. Position is the feet position.

@@ -1,15 +1,19 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
+	"time"
 
 	"gokeen/assets"
 	"gokeen/levels"
+	"gokeen/tools/blenderasset"
 	"gokeen/tools/content/arena"
 	"gokeen/tools/content/sfx"
 	"gokeen/tools/legacy/gltf"
@@ -34,20 +38,25 @@ var styleDirs = map[string]string{
 func main() {
 	packPath := flag.String("pack", "assets/pack/gokeen.gkp", "asset pack path")
 	levelDir := flag.String("levels", "levels/data", "output directory for level JSON")
-	sourceDir := flag.String("sources", "assets", "source asset root directory")
+	sourceDir := flag.String("sources", "assets", "embedded source asset root directory")
+	rawDir := flag.String("raw", "", "raw authored asset root (defaults to <sources>/../../assets)")
+	blenderPath := flag.String("blender", "blender", "Blender executable for .blend enemies")
 	reportPath := flag.String("report", "build/asset-report.json", "asset report path")
 	backportPath := flag.String("backport", "levels/backport.json", "backport manifest path")
 	force := flag.Bool("force", false, "overwrite existing level JSON")
 	flag.Parse()
 
-	if err := run(*packPath, *levelDir, *sourceDir, *reportPath, *backportPath, *force); err != nil {
+	if err := run(*packPath, *levelDir, *sourceDir, *rawDir, *blenderPath, *reportPath, *backportPath, *force); err != nil {
 		fmt.Fprintln(os.Stderr, "asset conversion failed:", err)
 		os.Exit(1)
 	}
 }
 
-func run(packPath, levelDir, sourcesRoot, reportPath, backportPath string, force bool) error {
+func run(packPath, levelDir, sourcesRoot, rawRoot, blenderPath, reportPath, backportPath string, force bool) error {
 	_ = backportPath
+	if rawRoot == "" {
+		rawRoot = discoverRawRoot(sourcesRoot)
+	}
 	packData, err := os.ReadFile(packPath)
 	if err != nil {
 		return fmt.Errorf("read existing asset pack: %w", err)
@@ -65,6 +74,10 @@ func run(packPath, levelDir, sourcesRoot, reportPath, backportPath string, force
 	if err := loadStyles(sourcesRoot, pack); err != nil {
 		return err
 	}
+	pruneLegacyEnemies(pack)
+	if err := compileRawEnemies(rawRoot, blenderPath, pack); err != nil {
+		return err
+	}
 	if err := pack.Validate(); err != nil {
 		return err
 	}
@@ -75,8 +88,6 @@ func run(packPath, levelDir, sourcesRoot, reportPath, backportPath string, force
 
 	modelJobs := []modelJob{
 		{style: "shared", meshID: "shared/mesh/character/keen", category: "character", group: "keen", dir: "characters/keen", baseName: "keen"},
-		{style: "shared", meshID: "shared/mesh/enemy/yorp", category: "enemy", group: "yorp", dir: "enemies/yorp", baseName: "yorp"},
-		{style: "shared", meshID: "shared/mesh/enemy/garg", category: "enemy", group: "garg", dir: "enemies/garg", baseName: "garg"},
 		{style: "shared", meshID: "shared/mesh/item/pogo", category: "item", group: "pogo", dir: "items/pogo", baseName: "pogo"},
 		{style: "shared", meshID: "shared/mesh/item/gun", category: "item", group: "gun", dir: "items/gun", baseName: "gun"},
 		{style: "shared", meshID: "shared/mesh/item/key", category: "item", group: "key", dir: "items/key", baseName: "key"},
@@ -175,6 +186,129 @@ func run(packPath, levelDir, sourcesRoot, reportPath, backportPath string, force
 	}
 	fmt.Printf("wrote %s (%d bytes), %d meshes, %d materials, %d textures, %d styles\n",
 		packPath, len(packData), len(pack.Meshes), len(pack.Materials), len(pack.Textures), len(pack.Styles))
+	return nil
+}
+
+// discoverRawRoot finds the repository root by walking up from the embedded
+// source tree, then returns its raw assets folder. This keeps build scripts
+// independent of parent-directory relative paths.
+func discoverRawRoot(sourcesRoot string) string {
+	dir, err := filepath.Abs(sourcesRoot)
+	if err == nil {
+		for {
+			if _, statErr := os.Stat(filepath.Join(dir, ".git")); statErr == nil {
+				return filepath.Join(dir, "assets")
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+	}
+	return "assets"
+}
+
+// pruneLegacyEnemies removes old generated records for enemies that are now
+// authored exclusively as raw .blend files. The pack is rebuilt incrementally
+// from the previous pack, so records that are no longer generated must be
+// deleted explicitly.
+func pruneLegacyEnemies(pack *assets.Pack) {
+	delete(pack.Meshes, "shared/mesh/enemy/yorp_skinned")
+	assetsWithBlend := []string{"yorp", "garg", "vorticon"}
+	for id := range pack.Materials {
+		for _, asset := range assetsWithBlend {
+			if strings.HasPrefix(string(id), "shared/material/enemy/"+asset+"_") {
+				delete(pack.Materials, id)
+			}
+		}
+	}
+	for id := range pack.Textures {
+		s := string(id)
+		if strings.HasPrefix(s, "shared/texture/enemy/npc_yorp") || strings.HasPrefix(s, "shared/texture/enemy/npc_garg2") {
+			delete(pack.Textures, id)
+			continue
+		}
+		for _, asset := range assetsWithBlend {
+			if strings.HasPrefix(s, "shared/texture/enemy/"+asset+"_") {
+				delete(pack.Textures, id)
+			}
+		}
+	}
+	for id := range pack.Meshes {
+		for _, asset := range assetsWithBlend {
+			if strings.HasPrefix(string(id), "shared/mesh/enemy/"+asset) {
+				delete(pack.Meshes, id)
+			}
+		}
+	}
+	// Some legacy helper materials (for example the old .3ds template
+	// materials) are unreferenced by meshes but still point at the old enemy
+	// textures. Remove any unreferenced material with a missing texture.
+	usedMaterial := make(map[assets.MaterialID]bool)
+	for _, mesh := range pack.Meshes {
+		for _, sub := range mesh.Submeshes {
+			usedMaterial[sub.Material] = true
+		}
+	}
+	for id, mat := range pack.Materials {
+		if usedMaterial[id] {
+			continue
+		}
+		missing := false
+		for _, layer := range mat.Layers {
+			if layer.Texture == "" {
+				continue
+			}
+			if _, ok := pack.Textures[layer.Texture]; !ok {
+				missing = true
+				break
+			}
+		}
+		if missing {
+			delete(pack.Materials, id)
+		}
+	}
+}
+
+// compileRawEnemies reads the authored .blend files from the raw asset tree
+// and compiles them directly into runtime pack records. No glTF or loose
+// texture files are generated in the embedded source tree.
+func compileRawEnemies(rawRoot, blenderPath string, pack *assets.Pack) error {
+	enemyRoot := filepath.Join(rawRoot, "enemies")
+	files, err := blenderasset.BlendFiles(enemyRoot)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("scan raw enemies in %s: %w", enemyRoot, err)
+	}
+	for _, rel := range files {
+		path := filepath.Join(enemyRoot, filepath.FromSlash(rel))
+		work, err := os.MkdirTemp("", "gokeen-assetconv-blend-*")
+		if err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		cap, err := blenderasset.Extract(ctx, blenderPath, path, work)
+		cancel()
+		if err != nil {
+			os.RemoveAll(work)
+			return fmt.Errorf("extract %s: %w", path, err)
+		}
+		report := blenderasset.Lint(cap)
+		if report.HasErrors() {
+			os.RemoveAll(work)
+			return fmt.Errorf("lint %s:%s", path, report.Error())
+		}
+		compiled, err := blenderasset.Compile(cap, work)
+		os.RemoveAll(work)
+		if err != nil {
+			return fmt.Errorf("compile %s: %w", path, err)
+		}
+		blenderasset.MergeInto(pack, compiled)
+		fmt.Printf("compiled blend enemy %s (%d meshes, %d clips)\n", cap.Asset, len(compiled.Meshes), len(compiled.Clips))
+	}
 	return nil
 }
 

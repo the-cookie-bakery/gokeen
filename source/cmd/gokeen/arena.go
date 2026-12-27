@@ -22,24 +22,40 @@ type arenaVisual struct {
 	actor          *session.Actor
 	yorp           *vulkan.SkinnedInstance
 	garg           *vulkan.SkinnedInstance
+	vorticon       *vulkan.SkinnedInstance
 	keen           *vulkan.SkinnedInstance
 	gun            *vulkan.MeshInstance
 	portalOnly     bool
 	rig            *animations.LocomotionRig
 	rigSkeleton    *animations.Skeleton
 	rigClip        *animations.Clip
+	deathClip      *animations.Clip
 	rigTime        float32
 	deadFor        float32
 	dieDuration    float32
 	deadExploded   bool
 	explodePending bool
 
-	// Event-driven animation impulses.
+	// Event-driven animation impulses and presentation state.
 	hitTtl            float32
 	hitDir            maths.Vec3
 	fireTtl           float32
 	attackTtl         float32
 	eyeImpulsePending bool
+	zapTTL            float32
+	zapPhase          float32
+	zapSeed           uint64
+	zapSeedSet        bool
+	dissolve          float32
+	mouthOpen         float32
+	deathReady        bool
+	deathSeed         uint64
+	deathAxis         maths.Vec3
+	deathStagger      float32
+	deathFallDur      float32
+	deathBounce       float32
+	splatterStarted   bool
+	splatterFor       float32
 }
 
 type tracerEffect struct {
@@ -106,27 +122,32 @@ func (g *gameRuntime) playArenaLevel(level *levels.Level, players []session.Play
 		return "", false, fmt.Errorf("build arena collision: %w", err)
 	}
 	cfg := session.Config{
-		Players:    players,
-		YorpCount:  g.cfg.yorpCount,
-		GargCount:  g.cfg.gargCount,
-		EntrySpawn: entrySpawn,
+		Players:       players,
+		YorpCount:     g.cfg.yorpCount,
+		GargCount:     g.cfg.gargCount,
+		VorticonCount: g.cfg.vorticonCount,
+		EntrySpawn:    entrySpawn,
 	}
 	if hostNet != nil {
 		settings := hostNet.Lobby().Settings
 		cfg.YorpCount = settings.YorpCount
 		cfg.GargCount = settings.GargCount
+		cfg.VorticonCount = 0
 		cfg.ScoreLimit = settings.ScoreLimit
 	} else if level.ID != "arena" {
 		// Authored levels control alien populations through their spawn
-		// markers: each yorp_spawn/garg_spawn marker adds one alien.
+		// markers: each yorp_spawn/garg_spawn/vorticon_spawn marker adds one alien.
 		cfg.YorpCount = 0
 		cfg.GargCount = 0
+		cfg.VorticonCount = 0
 		for _, e := range level.Entities {
 			switch e.Type {
 			case "yorp_spawn":
 				cfg.YorpCount++
 			case "garg_spawn":
 				cfg.GargCount++
+			case "vorticon_spawn":
+				cfg.VorticonCount++
 			}
 		}
 	}
@@ -147,12 +168,15 @@ func (g *gameRuntime) playArenaLevel(level *levels.Level, players []session.Play
 	}
 
 	visuals := make([]*arenaVisual, 0, len(sim.Actors()))
-	yorpMesh, _ := g.store.Mesh("shared/mesh/enemy/yorp_skinned")
+	yorpMesh, _ := g.store.Mesh("shared/mesh/enemy/yorp")
 	yorpScale := float32(2.0) / (yorpMesh.Bounds.Max.Y - yorpMesh.Bounds.Min.Y)
 	yorpOffsetY := -yorpMesh.Bounds.Min.Y * yorpScale
 	gargMesh, _ := g.store.Mesh("shared/mesh/enemy/garg")
 	gargScale := float32(2.9) / (gargMesh.Bounds.Max.Y - gargMesh.Bounds.Min.Y)
 	gargOffsetY := -gargMesh.Bounds.Min.Y * gargScale
+	vorticonMesh, _ := g.store.Mesh("shared/mesh/enemy/vorticon")
+	vorticonScale := float32(2.4) / (vorticonMesh.Bounds.Max.Y - vorticonMesh.Bounds.Min.Y)
+	vorticonOffsetY := -vorticonMesh.Bounds.Min.Y * vorticonScale
 	keenMesh, _ := g.store.Mesh("shared/mesh/character/keen_skinned")
 	keenScale := playerModelScale
 	keenOffsetY := -keenMesh.Bounds.Min.Y * keenScale
@@ -183,7 +207,7 @@ func (g *gameRuntime) playArenaLevel(level *levels.Level, players []session.Play
 			gunInst.SetPortalOnly(localPortal)
 			v.gun = gunInst
 		case session.KindYorp:
-			inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/enemy/yorp_skinned", map[string]animations.ClipID{
+			inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/enemy/yorp", map[string]animations.ClipID{
 				"walk": "shared/clip/enemy/yorp_walk", "think": "shared/clip/enemy/yorp_think",
 				"think2": "shared/clip/enemy/yorp_think2", "conk": "shared/clip/enemy/yorp_conk", "die": "shared/clip/enemy/yorp_die",
 			})
@@ -194,7 +218,7 @@ func (g *gameRuntime) playArenaLevel(level *levels.Level, players []session.Play
 			inst.SetPaused(true)
 			v.yorp = inst
 			v.dieDuration = alienDeathDuration(g.store, session.KindYorp)
-			attachArenaRig(g.store, v, "shared/mesh/enemy/yorp_skinned", yorpRigSpec(yorpScale), "shared/clip/enemy/yorp_think")
+			attachArenaRig(g.store, v, "shared/mesh/enemy/yorp", yorpRigSpec(yorpScale), "shared/clip/enemy/yorp_think")
 		case session.KindGarg:
 			inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/enemy/garg", map[string]animations.ClipID{
 				"think": "shared/clip/enemy/garg_think",
@@ -210,6 +234,19 @@ func (g *gameRuntime) playArenaLevel(level *levels.Level, players []session.Play
 			v.garg = inst
 			v.dieDuration = alienDeathDuration(g.store, session.KindGarg)
 			attachArenaRig(g.store, v, "shared/mesh/enemy/garg", gargRigSpec(gargScale), "shared/clip/enemy/garg_think")
+		case session.KindVorticon:
+			inst, err := g.renderer.AddSkinnedInstance(g.store, "shared/mesh/enemy/vorticon", map[string]animations.ClipID{
+				"idle": "shared/clip/enemy/vorticon_idle", "walk": "shared/clip/enemy/vorticon_walk",
+				"run": "shared/clip/enemy/vorticon_run", "aim": "shared/clip/enemy/vorticon_aim",
+				"fire": "shared/clip/enemy/vorticon_fire", "hurt": "shared/clip/enemy/vorticon_hurt",
+				"die": "shared/clip/enemy/vorticon_die",
+			})
+			if err != nil {
+				return "", false, fmt.Errorf("add vorticon visual: %w", err)
+			}
+			inst.SetClip("idle")
+			v.vorticon = inst
+			attachArenaRig(g.store, v, "shared/mesh/enemy/vorticon", vorticonRigSpec(vorticonScale), "shared/clip/enemy/vorticon_idle")
 		}
 		visuals = append(visuals, v)
 	}
@@ -517,6 +554,8 @@ func (g *gameRuntime) playArenaLevel(level *levels.Level, players []session.Play
 				updateYorpVisual(v, yorpScale, yorpOffsetY, dt, actorLookup)
 			case v.garg != nil:
 				updateGargVisual(v, gargParams(level, gargScale, gargOffsetY), dt, actorLookup)
+			case v.vorticon != nil:
+				updateVorticonVisual(v, vorticonScale, vorticonOffsetY, dt, actorLookup)
 			case v.keen != nil:
 				updateKeenVisual(v, keenScale, keenOffsetY, dt)
 			}
@@ -766,25 +805,27 @@ func updateYorpVisual(v *arenaVisual, scale, offsetY, dt float32, lookup func(se
 	a := v.actor
 	speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
 	if !a.Alive {
-		// Play the death clip once, then hold its final pose. Re-issuing
-		// SetClip("die") every frame would restart the one-shot clip after it
-		// finishes and make the alien loop its dying animation for the whole
-		// respawn delay.
 		if v.deadFor == 0 {
-			v.yorp.ClearLocalPose()
-			v.yorp.SetPaused(false)
-			v.yorp.SetClip("die")
+			v.beginEnemyDeath()
 		}
 		v.deadFor += dt
-		if !v.deadExploded && v.deadFor >= v.dieDuration {
-			v.deadExploded = true
-			v.explodePending = true
+		if !v.deadExploded {
+			if !v.updateEnemyDeath(v.yorp, dt) {
+				if v.deadFor == dt {
+					v.yorp.ClearLocalPose()
+					v.yorp.SetPaused(false)
+					v.yorp.SetClip("die")
+				}
+				v.yorp.Update(dt)
+			}
+		} else {
+			v.yorp.Update(dt)
 		}
-		v.yorp.Update(dt)
 	} else {
 		v.deadFor = 0
 		v.deadExploded = false
 		v.explodePending = false
+		v.deathReady, v.splatterStarted, v.splatterFor, v.dissolve = false, false, 0, 0
 		if v.rig == nil {
 			// Fallback for assets without a usable rig.
 			v.yorp.ClearLocalPose()
@@ -797,13 +838,6 @@ func updateYorpVisual(v *arenaVisual, scale, offsetY, dt float32, lookup func(se
 				v.yorp.SetPaused(false)
 				v.yorp.SetSpeed(1.0)
 			}
-			v.yorp.Update(dt)
-		} else if a.HitFlash > 0 {
-			v.yorp.ClearLocalPose()
-			v.rig.Update(dt, animations.LocomotionInput{})
-			v.yorp.SetPaused(false)
-			v.yorp.SetClip("conk")
-			v.yorp.SetSpeed(1.0)
 			v.yorp.Update(dt)
 		} else {
 			lookDir, lookTarget, lookWeight := focusLookInput(a, lookup, scale, offsetY)
@@ -822,20 +856,17 @@ func updateYorpVisual(v *arenaVisual, scale, offsetY, dt float32, lookup func(se
 				base = arenaIdleBase(v, dt)
 			}
 			local := v.rig.Evaluate(base)
-			v.applyFlinch(local, "joint1", 0.9)
+			v.applyFlinch(local, "pelvis", 0.9)
 			if v.attackTtl > 0 {
 				amt := clamp(v.attackTtl/0.24, 0, 1)
-				applyBodyPoseOffset(local, v.rigSkeleton, "joint1", 0.22*amt*actorForwardSign(a.Kind), 0, 0, -0.28*amt)
+				applyBodyPoseOffset(local, v.rigSkeleton, "pelvis", 0.22*amt*actorForwardSign(a.Kind), 0, 0, v.rigModelUnits(-0.015*amt))
 			}
+			v.applyZapConvulsion(local)
 			v.yorp.SetLocalPose(local)
 			v.yorp.Update(dt)
 		}
 	}
-	flash := float32(0)
-	if a.Alive && a.HitFlash > 0 {
-		flash = clamp(a.HitFlash/0.16, 0, 1)
-	}
-	v.yorp.SetFlash(flash)
+	v.applyZapState(v.yorp)
 	if v.deadExploded {
 		v.yorp.SetTransform(maths.M4Scale(maths.Vec3{}))
 	} else {
@@ -921,29 +952,105 @@ func updateKeenVisual(v *arenaVisual, scale, offsetY, dt float32) {
 	}
 }
 
+func updateVorticonVisual(v *arenaVisual, scale, offsetY, dt float32, lookup func(session.ActorID) *session.Actor) {
+	v.tickImpulses(dt)
+	a := v.actor
+	speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
+	if !a.Alive {
+		if v.deadFor == 0 {
+			v.beginEnemyDeath()
+		}
+		v.deadFor += dt
+		if !v.deadExploded {
+			if !v.updateEnemyDeath(v.vorticon, dt) {
+				if v.deadFor == dt {
+					v.vorticon.ClearLocalPose()
+					v.vorticon.SetPaused(false)
+					v.vorticon.SetClip("die")
+				}
+				v.vorticon.Update(dt)
+			}
+		} else {
+			v.vorticon.Update(dt)
+		}
+	} else {
+		v.deadFor = 0
+		v.deadExploded = false
+		v.explodePending = false
+		v.deathReady, v.splatterStarted, v.splatterFor, v.dissolve = false, false, 0, 0
+		if v.rig == nil {
+			v.vorticon.ClearLocalPose()
+			if speed > 0.35 {
+				v.vorticon.SetPaused(false)
+				v.vorticon.SetClip("walk")
+				v.vorticon.SetSpeed(1.6)
+			} else {
+				v.vorticon.SetPaused(false)
+				v.vorticon.SetClip("idle")
+				v.vorticon.SetSpeed(1.0)
+			}
+			v.vorticon.Update(dt)
+		} else {
+			lookDir, lookTarget, lookWeight := focusLookInput(a, lookup, scale, offsetY)
+			v.rig.Update(dt, animations.LocomotionInput{
+				Speed: speed, Airborne: !a.Grounded,
+				LookDir: lookDir, LookWeight: lookWeight,
+				LookTargetLocal: lookTarget, HasLookTarget: lookWeight > 0,
+			})
+			var base []maths.Transform
+			if speed <= 0.25 {
+				base = arenaIdleBase(v, dt)
+			}
+			local := v.rig.Evaluate(base)
+			v.applyFlinch(local, "pelvis", 0.6)
+			if v.fireTtl > 0 {
+				amt := clamp(v.fireTtl/0.16, 0, 1)
+				applyBodyPoseOffset(local, v.rigSkeleton, "spine_02", -0.11*amt, 0, 0, v.rigModelUnits(0.003*amt))
+				applyBodyPoseOffset(local, v.rigSkeleton, "upper_arm_r", 0.16*amt, 0, 0, 0)
+			}
+			v.applyZapConvulsion(local)
+			v.vorticon.SetLocalPose(local)
+			v.vorticon.Update(dt)
+		}
+	}
+	v.applyZapState(v.vorticon)
+	if v.deadExploded {
+		v.vorticon.SetTransform(maths.M4Scale(maths.Vec3{}))
+	} else {
+		rot := actorVisualRotation(a)
+		model := maths.M4Translate(a.Position.Add(maths.V3(0, offsetY, 0))).
+			Mul(maths.M4Rotation(rot)).
+			Mul(maths.M4Scale(maths.V3(scale, scale, scale)))
+		v.vorticon.SetTransform(model)
+	}
+}
+
 func updateGargVisual(v *arenaVisual, p gargVisualParams, dt float32, lookup func(session.ActorID) *session.Actor) {
 	v.tickImpulses(dt)
 	a := v.actor
 	speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
 	if !a.Alive {
-		// Play the 333 ms death clip once and hold its final pose. The legacy
-		// "dead" clip contains the same death motion marked as looping, which
-		// made the Garg keep dying for its entire 4 s respawn timer.
 		if v.deadFor == 0 {
-			v.garg.ClearLocalPose()
-			v.garg.SetPaused(false)
-			v.garg.SetClip("die")
+			v.beginEnemyDeath()
 		}
 		v.deadFor += dt
-		if !v.deadExploded && v.deadFor >= v.dieDuration {
-			v.deadExploded = true
-			v.explodePending = true
+		if !v.deadExploded {
+			if !v.updateEnemyDeath(v.garg, dt) {
+				if v.deadFor == dt {
+					v.garg.ClearLocalPose()
+					v.garg.SetPaused(false)
+					v.garg.SetClip("die")
+				}
+				v.garg.Update(dt)
+			}
+		} else {
+			v.garg.Update(dt)
 		}
-		v.garg.Update(dt)
 	} else {
 		v.deadFor = 0
 		v.deadExploded = false
 		v.explodePending = false
+		v.deathReady, v.splatterStarted, v.splatterFor, v.dissolve = false, false, 0, 0
 		if v.rig == nil {
 			v.garg.ClearLocalPose()
 			clip := "think"
@@ -976,30 +1083,28 @@ func updateGargVisual(v *arenaVisual, p gargVisualParams, dt float32, lookup fun
 				base = arenaIdleBase(v, dt)
 			}
 			local := v.rig.Evaluate(base)
-			v.applyFlinch(local, "Center", 1.2)
+			v.applyFlinch(local, "pelvis", 1.2)
 			frontSign := actorForwardSign(a.Kind)
 			switch a.Charge {
 			case session.ChargeWindup:
 				// Coil down and forward before the dash.
-				applyBodyPoseOffset(local, v.rigSkeleton, "Center", 0.16*frontSign, 0, 0, -0.30)
+				applyBodyPoseOffset(local, v.rigSkeleton, "pelvis", 0.16*frontSign, 0, 0, v.rigModelUnits(-0.023))
 			case session.ChargeDashing:
-				applyBodyPoseOffset(local, v.rigSkeleton, "Center", -0.22*frontSign, 0, 0, -0.05)
+				applyBodyPoseOffset(local, v.rigSkeleton, "pelvis", -0.22*frontSign, 0, 0, v.rigModelUnits(-0.004))
 			case session.ChargeRecover:
-				applyBodyPoseOffset(local, v.rigSkeleton, "Center", 0.12*frontSign, 0, 0, -0.16)
+				applyBodyPoseOffset(local, v.rigSkeleton, "pelvis", 0.12*frontSign, 0, 0, v.rigModelUnits(-0.012))
 			}
 			if v.attackTtl > 0 {
 				amt := clamp(v.attackTtl/0.24, 0, 1)
-				applyBodyPoseOffset(local, v.rigSkeleton, "Center", -0.18*amt*frontSign, 0, 0, 0.04*amt)
+				applyBodyPoseOffset(local, v.rigSkeleton, "pelvis", -0.18*amt*frontSign, 0, 0, v.rigModelUnits(0.003*amt))
 			}
+			v.applyGargMouth(local, a, lookup, dt)
+			v.applyZapConvulsion(local)
 			v.garg.SetLocalPose(local)
 			v.garg.Update(dt)
 		}
 	}
-	flash := float32(0)
-	if a.Alive && a.HitFlash > 0 {
-		flash = clamp(a.HitFlash/0.16, 0, 1)
-	}
-	v.garg.SetFlash(flash)
+	v.applyZapState(v.garg)
 	if v.deadExploded {
 		v.garg.SetTransform(maths.M4Scale(maths.Vec3{}))
 	} else {

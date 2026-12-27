@@ -57,7 +57,7 @@ type Session struct {
 }
 
 // NewFromLevel builds a session from a validated level. Spawn markers are
-// read from entities named keen_spawn, yorp_spawn, and garg_spawn.
+// read from entities named keen_spawn, yorp_spawn, garg_spawn, and vorticon_spawn.
 func NewFromLevel(level *levels.Level, world *physics.Mesh, cfg Config) (*Session, error) {
 	if level == nil {
 		return nil, errors.New("nil level")
@@ -81,6 +81,8 @@ func NewFromLevel(level *levels.Level, world *physics.Mesh, cfg Config) (*Sessio
 			kind = KindYorp
 		case "garg_spawn":
 			kind = KindGarg
+		case "vorticon_spawn":
+			kind = KindVorticon
 		default:
 			continue
 		}
@@ -122,6 +124,9 @@ func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallbackSpawn math
 	if cfg.GargCount < 0 {
 		cfg.GargCount = 0
 	}
+	if cfg.VorticonCount < 0 {
+		cfg.VorticonCount = 0
+	}
 	s := &Session{
 		Rules:        rules,
 		World:        world,
@@ -141,8 +146,8 @@ func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallbackSpawn math
 	if len(s.spawns[KindKeen]) == 0 {
 		s.spawns[KindKeen] = []SpawnMarker{{Kind: KindKeen, Position: fallbackSpawn}}
 	}
-	if cfg.YorpCount > 0 || cfg.GargCount > 0 {
-		for _, kind := range []ActorKind{KindYorp, KindGarg} {
+	if cfg.YorpCount > 0 || cfg.GargCount > 0 || cfg.VorticonCount > 0 {
+		for _, kind := range []ActorKind{KindYorp, KindGarg, KindVorticon} {
 			p := profiles[kind]
 			s.nav[kind] = buildNavGrid(world, p)
 		}
@@ -160,6 +165,11 @@ func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallbackSpawn math
 	for i := 0; i < cfg.GargCount; i++ {
 		marker := s.chooseSpawnMarker(KindGarg, TeamAlien, -1, nil)
 		a := s.spawnActor(KindGarg, TeamAlien, -1, "Garg", marker.Position, true)
+		a.Yaw = marker.Yaw
+	}
+	for i := 0; i < cfg.VorticonCount; i++ {
+		marker := s.chooseSpawnMarker(KindVorticon, TeamAlien, -1, nil)
+		a := s.spawnActor(KindVorticon, TeamAlien, -1, "Vorticon", marker.Position, true)
 		a.Yaw = marker.Yaw
 	}
 	return s, nil

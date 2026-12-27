@@ -825,7 +825,7 @@ int32_t gk_vk_create_mesh_pipeline(VkDevice device, VkRenderPass pass, VkDescrip
     VkPushConstantRange push;
     push.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     push.offset = 0;
-    push.size = 112;
+    push.size = 128;
 
     VkDescriptorSetLayout set_layouts[2] = {set_layout, bone_layout};
     VkPipelineLayoutCreateInfo layout_info;
@@ -1909,7 +1909,7 @@ int32_t gk_vk_create_shadow_pipeline(VkDevice device, VkRenderPass pass, VkDescr
     VkPushConstantRange push;
     push.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     push.offset = 0;
-    push.size = 112;
+    push.size = 128;
     VkDescriptorSetLayout layouts[2] = {set_layout, bone_layout};
     VkPipelineLayoutCreateInfo layout_info;
     memset(&layout_info, 0, sizeof(layout_info));

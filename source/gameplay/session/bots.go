@@ -46,6 +46,12 @@ func (s *Session) botCommand(a *Actor, dt float32) Command {
 		}
 		desired := s.botNavDirection(a, target, dt)
 		return botMoveCommand(targetYaw, desired)
+	case KindVorticon:
+		if distHoriz <= VorticonAttackRange-1.0 && absf(dy) < 2.5 && s.hasClearShot(a.Eye(), target.Center(), distHoriz) {
+			return Command{Yaw: targetYaw}
+		}
+		desired := s.botNavDirection(a, target, dt)
+		return botMoveCommand(targetYaw, desired)
 	default:
 		return Command{Yaw: a.Yaw}
 	}
@@ -299,6 +305,21 @@ func (s *Session) resolveAlienAttacks() {
 				})
 				s.applyDamage(target, a, GargBiteDamage, false, target.Center(), target.Center().Sub(a.Center()).Normalize())
 				a.AttackCooldown = GargBiteDelay
+			}
+		case KindVorticon:
+			if dist <= VorticonAttackRange && s.hasClearShot(a.Eye(), target.Center(), dist) {
+				origin := a.Eye()
+				point := target.Center()
+				dir := point.Sub(origin)
+				if dir.LengthSquared() > 1e-6 {
+					dir = dir.Normalize()
+				}
+				s.events = append(s.events, Event{
+					Tick: s.tick, Type: EventShot, Actor: a.ID, Target: target.ID,
+					Team: a.Team, Origin: origin, Direction: dir, Point: point,
+				})
+				s.applyDamage(target, a, VorticonAttackDamage, false, point, dir)
+				a.AttackCooldown = VorticonAttackDelay
 			}
 		}
 	}

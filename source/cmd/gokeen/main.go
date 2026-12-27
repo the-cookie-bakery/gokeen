@@ -34,21 +34,22 @@ import (
 const playerModelScale = float32(0.036)
 
 type config struct {
-	width       int
-	height      int
-	fullscreen  bool
-	frames      int
-	title       string
-	fly         bool
-	pogo        bool
-	autofire    bool
-	spawnAtExit bool
-	die         bool
-	yorpCount   int
-	gargCount   int
-	menu        bool
-	levelsDir   string
-	edit        bool
+	width         int
+	height        int
+	fullscreen    bool
+	frames        int
+	title         string
+	fly           bool
+	pogo          bool
+	autofire      bool
+	spawnAtExit   bool
+	die           bool
+	yorpCount     int
+	gargCount     int
+	vorticonCount int
+	menu          bool
+	levelsDir     string
+	edit          bool
 }
 
 type gameRuntime struct {
@@ -108,6 +109,7 @@ func main() {
 	die := flag.Bool("die", false, "show the legacy death model (debug)")
 	yorps := flag.Int("yorps", 8, "number of Yorp bots in the arena")
 	gargs := flag.Int("gargs", 2, "number of Garg bots in the arena")
+	vorticons := flag.Int("vorticons", 3, "number of Vorticon bots in the arena")
 	levelsDir := flag.String("levels-dir", "", "directory containing level JSON files")
 	edit := flag.Bool("edit", false, "open the first-person level editor for the selected level")
 	flag.Parse()
@@ -122,7 +124,7 @@ func main() {
 	cfg := config{
 		width: *width, height: *height, fullscreen: *fullscreen,
 		frames: *frames, title: *title, fly: *fly, pogo: *pogo, autofire: *autofire,
-		spawnAtExit: *spawnAtExit, die: *die, yorpCount: *yorps, gargCount: *gargs,
+		spawnAtExit: *spawnAtExit, die: *die, yorpCount: *yorps, gargCount: *gargs, vorticonCount: *vorticons,
 		menu: !direct, levelsDir: *levelsDir, edit: *edit,
 	}
 	if err := run(cfg, levels.LevelID(*levelID)); err != nil {

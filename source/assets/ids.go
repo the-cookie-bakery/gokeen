@@ -30,6 +30,12 @@ const (
 	BlendMultiply2
 )
 
+// MaterialLayerFlagSurface marks the packed tangent-space surface texture in
+// the material's second texture slot. Channels are:
+// R,G = normal XY (0..1, OpenGL +Y), B = roughness, A = metallic.
+// The normal Z component is reconstructed in the shader.
+const MaterialLayerFlagSurface uint32 = 1 << 30
+
 func (m AlphaMode) valid() bool {
 	return m <= AlphaBlend
 }

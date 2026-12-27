@@ -797,7 +797,7 @@ func defaultPropsForType(typeName string, level *levels.Level, pos maths.Vec3) (
 			}
 		}
 		props = levels.SpawnProps{Slot: slot}
-	case "yorp_spawn", "garg_spawn":
+	case "yorp_spawn", "garg_spawn", "vorticon_spawn":
 		props = levels.EmptyProps{}
 	case "checkpoint":
 		props = levels.CheckpointProps{VolumeProps: levels.VolumeProps{Size: box}}
@@ -1122,7 +1122,7 @@ func entityPropFields(e levels.EntitySpec) ([]editorField, error) {
 			return nil, err
 		}
 		fields = append(fields, editorField{Key: "slot", Label: "CO-OP SLOT (1-4)", Value: strconv.Itoa(props.Slot), Kind: edFieldInt})
-	case "yorp_spawn", "garg_spawn":
+	case "yorp_spawn", "garg_spawn", "vorticon_spawn":
 		// Only the transform fields are editable.
 	case "checkpoint":
 		props, err := levels.DecodeEntityProps[levels.CheckpointProps](e)
@@ -1334,7 +1334,7 @@ func (ed *editorState) applyProperties() error {
 			return errors.New("slot must be between 1 and 4")
 		}
 		e.Properties, _ = json.Marshal(levels.SpawnProps{Slot: slot})
-	case "yorp_spawn", "garg_spawn":
+	case "yorp_spawn", "garg_spawn", "vorticon_spawn":
 		e.Properties = json.RawMessage(`{}`)
 	case "checkpoint":
 		old, err := levels.DecodeEntityProps[levels.CheckpointProps](e)

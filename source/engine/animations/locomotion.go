@@ -30,6 +30,25 @@ type HoldArmSpec struct {
 	Grip                 maths.Vec3
 }
 
+// StalkSpec bends a multi-bone eye stem toward the look target. Children inherit
+// their parent's bend, so the weights are incremental per-bone shares of the
+// total curve (for a bowed stalk put the largest share on the middle bone).
+type StalkSpec struct {
+	Bones        []string
+	YawWeights   []float32
+	PitchWeights []float32
+	MaxYaw       float32
+	MaxPitchUp   float32
+	MaxPitchDown float32
+	IdleYaw      float32
+	IdlePitch    float32
+	IdleSpeed    float32
+}
+
+type resolvedStalk struct {
+	spec StalkSpec
+}
+
 // RigSpec describes how a procedural locomotion rig drives a skeleton. All
 // distances are in model units (the same units as the skeleton and mesh), while
 // CycleDistance is in world metres per full left-right gait cycle.
@@ -40,6 +59,7 @@ type RigSpec struct {
 	Legs      []LegSpec
 	Arms      []ArmSpec
 	HoldArm   *HoldArmSpec
+	Stalks    []StalkSpec
 	EyePivots []string
 	// GazeBones are the eye-geometry bones (descendants of the pivots) used to
 	// measure and correct the actual pupil direction when looking at a target.
@@ -132,6 +152,7 @@ type LocomotionRig struct {
 	legs         []resolvedLeg
 	arms         []resolvedArm
 	hold         *resolvedHold
+	stalks       []resolvedStalk
 	eyes         []eyeSpring
 	restLocal    []maths.Transform
 	restWorldRot []maths.Quat
@@ -154,6 +175,7 @@ type LocomotionRig struct {
 	lookWeight      float32
 	lookTarget      maths.Vec3
 	hasLookTarget   bool
+	gazeDir         maths.Vec3
 	frontSign       float32
 }
 
@@ -287,7 +309,56 @@ func NewLocomotionRig(skeleton *Skeleton, spec RigSpec) (*LocomotionRig, error) 
 		}
 		r.eyes = append(r.eyes, eyeSpring{bone: bi, gazeBone: gazeBone, gazeOrigin: gazeOrigin, factor: factor})
 	}
+	for _, ss := range spec.Stalks {
+		if len(ss.Bones) == 0 {
+			continue
+		}
+		for _, name := range ss.Bones {
+			if _, ok := idx[name]; !ok {
+				return nil, fmt.Errorf("rig %s: stalk bone %q not found", spec.Name, name)
+			}
+		}
+		ss.YawWeights = normalizedShares(ss.YawWeights, len(ss.Bones))
+		ss.PitchWeights = normalizedShares(ss.PitchWeights, len(ss.Bones))
+		if ss.MaxYaw <= 0 {
+			ss.MaxYaw = 0.85
+		}
+		if ss.MaxPitchUp <= 0 {
+			ss.MaxPitchUp = 0.55
+		}
+		if ss.MaxPitchDown <= 0 {
+			ss.MaxPitchDown = 0.40
+		}
+		if ss.IdleSpeed <= 0 {
+			ss.IdleSpeed = 0.30
+		}
+		r.stalks = append(r.stalks, resolvedStalk{spec: ss})
+	}
+	r.gazeDir = r.lookDir
 	return r, nil
+}
+
+func normalizedShares(weights []float32, count int) []float32 {
+	out := make([]float32, count)
+	if len(weights) > 0 {
+		var sum float32
+		for i := 0; i < count; i++ {
+			if i < len(weights) && weights[i] > 0 {
+				out[i] = weights[i]
+				sum += weights[i]
+			}
+		}
+		if sum > 1e-6 {
+			for i := range out {
+				out[i] /= sum
+			}
+			return out
+		}
+	}
+	for i := range out {
+		out[i] = 1 / float32(count)
+	}
+	return out
 }
 
 // BasePose samples an optional idle clip on the rig's skeleton. Pass the
@@ -297,6 +368,35 @@ func (r *LocomotionRig) BasePose(clip *Clip, time float32) []maths.Transform {
 		return nil
 	}
 	return Sample(r.skeleton, clip, time)
+}
+
+// ApplyModelSpaceOffset layers a model-space rotation delta and translation
+// onto one bone of a local pose. Use this for body leaning, flinches, and
+// crouches: bone-local axes may differ from model axes because a Blender
+// armature's root bone has its own bind orientation.
+func ApplyModelSpaceOffset(local []maths.Transform, skeleton *Skeleton, bone string, delta maths.Quat, offset maths.Vec3) {
+	if len(local) == 0 || skeleton == nil {
+		return
+	}
+	idx := BoneIndex(skeleton, bone)
+	if idx < 0 || idx >= len(local) {
+		return
+	}
+	_, worldRot, err := buildWorldFromLocal(skeleton, local)
+	if err != nil {
+		return
+	}
+	parentRot := maths.QIdentity()
+	if p := skeleton.Bones[idx].Parent; p >= 0 {
+		parentRot = worldRot[p]
+	}
+	if delta.LengthSquared() > maths.Epsilon {
+		wantRot := delta.Mul(worldRot[idx]).Normalize()
+		local[idx].Rotation = parentRot.Conjugate().Mul(wantRot).Normalize()
+	}
+	if offset.LengthSquared() > maths.Epsilon {
+		local[idx].Position = local[idx].Position.Add(parentRot.Conjugate().Rotate(offset))
+	}
 }
 
 // Spec returns the resolved rig specification.
@@ -612,9 +712,19 @@ func (r *LocomotionRig) Evaluate(base []maths.Transform) []maths.Transform {
 	}
 	bodyLook := maths.QIdentity().Slerp(lookDelta, 0.18)
 	if r.body >= 0 {
+		// Body offsets are authored in model/world axes. Convert them into the
+		// body bone's parent frame so rigs whose root bone has a non-identity
+		// bind orientation still bob vertically and lean around the model axes.
+		_, worldRot, _ := buildWorldFromLocal(r.skeleton, local)
+		parentRot := maths.QIdentity()
+		if p := r.skeleton.Bones[r.body].Parent; p >= 0 {
+			parentRot = worldRot[p]
+		}
 		delta := bodyLook.Mul(maths.QFromEuler(lean, twist, roll))
-		local[r.body].Rotation = delta.Mul(local[r.body].Rotation).Normalize()
-		local[r.body].Position = local[r.body].Position.Add(maths.V3(sway, bob, 0))
+		wantRot := delta.Mul(worldRot[r.body]).Normalize()
+		local[r.body].Rotation = parentRot.Conjugate().Mul(wantRot).Normalize()
+		offset := parentRot.Conjugate().Rotate(maths.V3(sway, bob, 0))
+		local[r.body].Position = local[r.body].Position.Add(offset)
 	}
 
 	// Sample base pose first so planted targets stay independent of torso bob.
@@ -703,6 +813,74 @@ func (r *LocomotionRig) Evaluate(base []maths.Transform) []maths.Transform {
 		local = r.solveHoldArm(local, grip)
 	}
 
+	// Curved eye stalks. The stem bows toward the look direction by distributing
+	// incremental model-space bends along neck_01 → neck_02 → head. With no
+	// focused target the stem performs a slow alert scan so the creature keeps
+	// looking around with the bowed curve seen in the sprites.
+	if len(r.stalks) > 0 {
+		up := maths.V3(0, 1, 0)
+		front := maths.V3(0, 0, -fs).Normalize()
+		pitchAxis := front.Cross(up)
+		if pitchAxis.LengthSquared() < 1e-6 {
+			pitchAxis = maths.V3(1, 0, 0)
+		}
+		pitchAxis = pitchAxis.Normalize()
+		lookW := clamp01(r.lookWeight)
+		effDir := front
+		if lookW > 0.001 && r.lookDir.LengthSquared() > 1e-6 {
+			d := r.lookDir.Normalize()
+			if lookW < 0.999 {
+				effDir = front.Lerp(d, lookW).Normalize()
+			} else {
+				effDir = d
+			}
+		}
+		horizLen := float32(math.Sqrt(float64(effDir.X*effDir.X + effDir.Z*effDir.Z)))
+		var yawAngle, pitchAngle float32
+		if horizLen > 1e-6 {
+			horiz := maths.V3(effDir.X/horizLen, 0, effDir.Z/horizLen)
+			dot := float32(math.Max(-1, math.Min(1, float64(front.Dot(horiz)))))
+			yawAngle = float32(math.Acos(float64(dot)))
+			if front.Cross(horiz).Y < 0 {
+				yawAngle = -yawAngle
+			}
+			pitchAngle = float32(math.Atan2(float64(effDir.Y), float64(horizLen)))
+		}
+		idleW := (1 - lookW) * (1 - clamp01(r.moveWeight))
+		if idleW > 0.001 {
+			ss := r.stalks[0].spec
+			ph := float64(r.time) * 2 * math.Pi * float64(ss.IdleSpeed)
+			idleYaw := ss.IdleYaw * idleW * (0.78*float32(math.Sin(ph)) + 0.22*float32(math.Sin(ph*0.43+1.2)))
+			idlePitch := ss.IdlePitch * idleW * float32(math.Sin(ph*0.71+0.8))
+			yawAngle += idleYaw
+			pitchAngle += idlePitch
+		}
+		sideDir := up.Cross(front)
+		if sideDir.LengthSquared() < 1e-6 {
+			sideDir = maths.V3(1, 0, 0)
+		}
+		sideDir = sideDir.Normalize()
+		// Leaning a vertical stem sideways rotates around the horizontal axis
+		// perpendicular to the lean direction (not around the vertical axis).
+		leanYawAxis := up.Cross(sideDir).Normalize()
+		for _, st := range r.stalks {
+			ss := st.spec
+			yaw := clampFloat(yawAngle, -ss.MaxYaw, ss.MaxYaw)
+			pitch := clampFloat(pitchAngle, -ss.MaxPitchDown, ss.MaxPitchUp)
+			for i, boneName := range ss.Bones {
+				delta := maths.QFromAxisAngle(leanYawAxis, yaw*ss.YawWeights[i]).
+					Mul(maths.QFromAxisAngle(sideDir, -pitch*ss.PitchWeights[i]))
+				ApplyModelSpaceOffset(local, r.skeleton, boneName, delta, maths.Vec3{})
+			}
+		}
+		ss := r.stalks[0].spec
+		yaw := clampFloat(yawAngle, -ss.MaxYaw, ss.MaxYaw)
+		pitch := clampFloat(pitchAngle, -ss.MaxPitchDown, ss.MaxPitchUp)
+		r.gazeDir = maths.QFromAxisAngle(up, yaw).
+			Mul(maths.QFromAxisAngle(pitchAxis, pitch)).
+			Rotate(front).Normalize()
+	}
+
 	// Eye wobble + gaze tracking. Wobble is applied first; then each eye's
 	// actual pupil direction is measured from its skinned gaze bone and
 	// corrected to the focus target, so base clips, body lean and the mesh's
@@ -739,6 +917,9 @@ func (r *LocomotionRig) Evaluate(base []maths.Transform) []maths.Transform {
 			}
 			currentGaze = currentGaze.Normalize()
 			targetDir := r.lookDir
+			if len(r.stalks) > 0 && r.gazeDir.LengthSquared() > 1e-6 {
+				targetDir = r.gazeDir
+			}
 			if r.hasLookTarget && r.lookTarget.LengthSquared() > 1e-8 {
 				eyePos := skin.TransformPoint(e.gazeOrigin)
 				if d := r.lookTarget.Sub(eyePos); d.LengthSquared() > 1e-8 {
@@ -961,6 +1142,16 @@ func quatFromTo(a, b maths.Vec3) maths.Quat {
 	axis := a.Cross(b)
 	angle := float32(math.Acos(float64(clampf(dot, -1, 1))))
 	return maths.QFromAxisAngle(axis, angle)
+}
+
+func clampFloat(v, lo, hi float32) float32 {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
 }
 
 func clamp01(v float32) float32 {
