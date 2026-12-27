@@ -24,7 +24,7 @@ func entityPropFields(e levels.EntitySpec) ([]editorField, error) {
 			return nil, err
 		}
 
-	case "yorp_spawn", "garg_spawn", "vorticon_spawn":
+	case "yorp_spawn", "garg_spawn", "vorticon_spawn", "vorticon_guard_spawn", "vorticon_grunt_spawn", "vorticon_ninja_spawn", "vorticon_woman_spawn", "robot_spawn":
 		// Only the transform fields are editable.
 
 	case "checkpoint":
@@ -113,7 +113,7 @@ func entityPropFields(e levels.EntitySpec) ([]editorField, error) {
 		props, err := levels.DecodeEntityProps[levels.KeyDoorProps](e)
 		if err == nil {
 
-			fields = append(fields, editorField{Key: "key", Label: "KEY COLOR (BLUE/YELLOW/RED/GREEN)", Value: props.Key, Kind: edFieldText})
+			fields = append(fields, editorField{Key: "key", Label: "KEYCARD (A-H OR YELLOW/RED/GREEN/BLUE/MAGENTA/ORANGE/BROWN/CYAN)", Value: props.Key, Kind: edFieldText})
 			fields = appendVolumeFields(fields, props.VolumeProps)
 
 		} else {

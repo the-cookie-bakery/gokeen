@@ -30,7 +30,7 @@ func TestPortalTransformSwapsApertureToExitFacing(t *testing.T) {
 
 func TestPortalExitCameraSitsAtKeenEyeHeight(t *testing.T) {
 
-	const keenEyeHeight = float32(2.75)
+	const keenEyeHeight = float32(1.49)
 	srcYaw, dstYaw := float32(-math.Pi/2), float32(math.Pi/2)
 	srcCenter := maths.V3(-1, 2, 0) // 4m-tall door grounded at y=0
 	exitFeet := maths.V3(3, 0, 0)

@@ -152,6 +152,12 @@ void main() {
         }
     }
     vec4 base = texture(baseTexture, vUV0) * material.baseColor * vColor;
+    if (material.emissive.a < 0.5) {
+        // Unlit palette art: encode the linear albedo directly and flag the
+        // pixel in alpha so the composite pass skips tone mapping/grade.
+        outColor = vec4(base.rgb, 2.0);
+        return;
+    }
     vec3 lightmap = vec3(1.0);
     bool surfacePBR = material.parameters.x > 1.5;
     vec4 surface = vec4(0.5, 0.5, 1.0, 0.0);

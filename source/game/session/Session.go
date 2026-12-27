@@ -643,6 +643,9 @@ func (s *Session) nearestEnemy(a *Actor) *Actor {
 }
 
 func (s *Session) botCommand(a *Actor, dt float32) Command {
+	if a.Kind == KindRobot {
+		return s.robotCommand(a)
+	}
 
 	target := s.nearestEnemy(a)
 	if target == nil {
@@ -674,15 +677,8 @@ func (s *Session) botCommand(a *Actor, dt float32) Command {
 			return Command{Yaw: target_yaw}
 		}
 
-	case KindVorticon:
-		if (dist_horiz <= VorticonAttackRange-1.0 && absf(dy) < 2.5 && s.hasClearShot(a.Eye(), target.Center(), dist_horiz)) == false {
-
-			desired := s.botNavDirection(a, target, dt)
-			return botMoveCommand(target_yaw, desired)
-
-		} else {
-			return Command{Yaw: target_yaw}
-		}
+	case KindVorticonGuard, KindVorticonGrunt, KindVorticonNinja, KindVorticonWoman:
+		return s.vorticonCommand(a, target, target_yaw, dist_horiz, dy, dt)
 
 	default:
 		return Command{Yaw: a.Yaw}
@@ -958,6 +954,10 @@ func (s *Session) resolveAlienAttacks() {
 			continue
 
 		}
+		if a.Kind == KindRobot {
+			s.robotAttack(a)
+			continue
+		}
 		if a.Kind == KindGarg && a.Charge != ChargeNone {
 			continue
 		}
@@ -965,7 +965,7 @@ func (s *Session) resolveAlienAttacks() {
 			continue
 		}
 		target := s.nearestEnemy(a)
-		if target == nil || verticalOverlap(a, target) == false {
+		if target == nil || (!verticalOverlap(a, target) && a.Kind != KindVorticonGrunt && a.Kind != KindVorticonWoman) {
 			continue
 		}
 		a.Focus = target.ID
@@ -999,30 +999,17 @@ func (s *Session) resolveAlienAttacks() {
 
 			}
 
-		case KindVorticon:
-			if dist <= VorticonAttackRange && s.hasClearShot(a.Eye(), target.Center(), dist) {
-
-				origin := a.Eye()
-				point := target.Center()
-				dir := point.Sub(origin)
-				if dir.LengthSquared() > 1e-6 {
-					dir = dir.Normalize()
-				}
-				s.events = append(s.events, Event{
-					Tick: s.tick, Type: EventShot, Actor: a.ID, Target: target.ID,
-					Team: a.Team, Origin: origin, Direction: dir, Point: point,
-				})
-				s.applyDamage(target, a, VorticonAttackDamage, false, point, dir)
-				a.AttackCooldown = VorticonAttackDelay
-
-			}
+		case KindVorticonGuard, KindVorticonGrunt, KindVorticonNinja, KindVorticonWoman:
+			s.vorticonAttack(a, target, dist)
 
 		}
 
 	}
 }
 
-func (s *Session) updateHumanWeapon(a *Actor, is_fire, is_reload bool) {
+func (s *Session) updateHumanWeapon(a *Actor, cmd Command) {
+
+	is_fire, is_reload := cmd.Fire, cmd.Reload
 
 	if a.Weapon.Magazine <= 0 {
 		return
@@ -1048,7 +1035,7 @@ func (s *Session) updateHumanWeapon(a *Actor, is_fire, is_reload bool) {
 		}
 		a.Magazine--
 		a.FireCooldown = a.Weapon.FireInterval
-		s.fireHitscan(a)
+		s.fireHitscan(a, cmd)
 		if a.Magazine == 0 && a.Ammo != 0 && a.Reloading == false {
 			s.startReload(a)
 		}
@@ -1089,11 +1076,22 @@ func (s *Session) fillMagazine(a *Actor) {
 
 }
 
-func (s *Session) fireHitscan(a *Actor) {
+func (s *Session) fireHitscan(a *Actor, cmd Command) {
 
 	const max_portal_jumps = 4
 	origin := a.Eye()
 	dir := AimDirection(a.Yaw, a.Pitch)
+	if cmd.HasAimRay == true && cmd.AimDirection.LengthSquared() > 1e-8 {
+
+		aim_point := aimConvergencePoint(s, a, cmd.AimOrigin, cmd.AimDirection, a.Weapon.Range)
+		to_point := aim_point.Sub(origin)
+		if to_point.LengthSquared() > 1e-8 {
+
+			dir = to_point.Normalize()
+
+		}
+
+	}
 	remaining := a.Weapon.Range
 	var segments []shotSegment
 	var final_target *Actor
@@ -1215,6 +1213,7 @@ func (s *Session) fireHitscan(a *Actor) {
 		})
 
 	} else if len(segments) > 0 {
+
 		// The first segment owns muzzle flash/recoil; later segments are pure
 		// beams that continue from each portal exit (the last may end on a hit).
 		first := segments[0]
@@ -1336,16 +1335,19 @@ func (s *Session) configureKeenMechanics(level *levels.Level) error {
 			if err == nil {
 
 				key := KeyMask(props.Key)
-				if key != 0 {
+				card_id, card_ok := levels.KeyCardID(props.Key)
+				if key != 0 && card_ok == true {
 
-					size, radius := props.ResolveVolume(levels.Vec3{1, 3, 1})
+					size, radius := props.ResolveVolume(levels.Vec3{2, 4, 2})
 					entity_id := s.entityForSource(e.ID)
 					key_door := components.KeyDoor{
 						ID:       e.ID,
 						Position: e.Transform.Position.Vector().Add(props.OffsetVector().Vector()),
+						Yaw:      e.Transform.Rotation[1] * maths.DegToRad,
 						Size:     size.Vector(),
 						Radius:   radius,
 						Key:      key,
+						Card:     card_id,
 					}
 					if old, found := s.ecs.Get[components.KeyDoor](entity_id); found == true {
 						key_door.Open = old.Open
@@ -1722,7 +1724,7 @@ func (s *Session) resolveKeyDoorBlocking(prev_positions []maths.Vec3) {
 				a.Keys &^= d.Key
 				d.Open = true
 				s.events = append(s.events, Event{
-					Tick: s.tick, Type: EventDoorOpen, Actor: a.ID, Slot: a.Owner,
+					Tick: s.tick, Type: EventDoorOpen, Name: d.ID, Actor: a.ID, Slot: a.Owner,
 					Team: a.Team, Point: d.Position,
 				})
 
@@ -1840,7 +1842,7 @@ func (s *Session) updatePickups() {
 			}
 			p.Collected = true
 			s.events = append(s.events, Event{
-				Tick: s.tick, Type: EventPickup, Actor: a.ID, Slot: a.Owner,
+				Tick: s.tick, Type: EventPickup, Name: p.ID, Actor: a.ID, Slot: a.Owner,
 				Team: a.Team, Point: p.Position,
 			})
 			break
@@ -1864,74 +1866,65 @@ func (s *Session) applyPickup(a *Actor, p *components.Pickup) bool {
 		}
 
 	}
-	switch item {
+	if card, ok := levels.KeyCardByID(keyCardPickupAlias(item)); ok == true {
 
-	case "blue_key", "key_blue":
-		a.Keys |= KeyBlue
+		a.Keys |= KeyMask(card.ID)
 		score = default_score(100)
 
-	case "yellow_key", "key_yellow":
-		a.Keys |= KeyYellow
-		score = default_score(100)
+	} else {
+		switch item {
 
-	case "red_key", "key_red":
-		a.Keys |= KeyRed
-		score = default_score(100)
+		case "pogo":
+			if s.Rules.PogoAllowed == true {
 
-	case "green_key", "key_green":
-		a.Keys |= KeyGreen
-		score = default_score(100)
+				a.PogoEnabled = true
+				score = default_score(100)
 
-	case "pogo":
-		if s.Rules.PogoAllowed == true {
+			} else {
+				return false
+			}
 
-			a.PogoEnabled = true
+		case "gun":
+			a.HasGun = true
+			amount := p.Amount
+			if amount <= 0 {
+				amount = 20
+			}
+			if a.Ammo >= 0 {
+				a.Ammo += amount
+			} else {
+				a.Magazine = a.Weapon.Magazine
+			}
 			score = default_score(100)
 
-		} else {
-			return false
-		}
+		case "pizza":
+			amount := p.Amount
+			if amount <= 0 {
+				amount = 25
+			}
+			a.Health += amount
+			if a.Health > a.MaxHealth {
+				a.Health = a.MaxHealth
+			}
 
-	case "gun":
-		a.HasGun = true
-		amount := p.Amount
-		if amount <= 0 {
-			amount = 20
-		}
-		if a.Ammo >= 0 {
-			a.Ammo += amount
-		} else {
-			a.Magazine = a.Weapon.Magazine
-		}
-		score = default_score(100)
+		case "soda":
+			amount := p.Amount
+			if amount <= 0 {
+				amount = 10
+			}
+			if a.Ammo >= 0 {
+				a.Ammo += amount
+			}
 
-	case "pizza":
-		amount := p.Amount
-		if amount <= 0 {
-			amount = 25
-		}
-		a.Health += amount
-		if a.Health > a.MaxHealth {
-			a.Health = a.MaxHealth
-		}
+		case "lollipop", "book", "bear":
+			score = default_score(50)
 
-	case "soda":
-		amount := p.Amount
-		if amount <= 0 {
-			amount = 10
-		}
-		if a.Ammo >= 0 {
-			a.Ammo += amount
-		}
+		default:
+			if score <= 0 {
+				return false
+			}
 
-	case "lollipop", "book", "bear":
-		score = default_score(50)
-
-	default:
-		if score <= 0 {
-			return false
 		}
-
 	}
 	a.PickupScore += score
 	return true
@@ -1946,7 +1939,7 @@ func (s *Session) activateSwitch(sw *components.Switch, actor *Actor) {
 
 				d.Open = true
 				s.events = append(s.events, Event{
-					Tick: s.tick, Type: EventDoorOpen, Actor: actor.ID, Slot: actor.Owner,
+					Tick: s.tick, Type: EventDoorOpen, Name: d.ID, Actor: actor.ID, Slot: actor.Owner,
 					Team: actor.Team, Point: d.Position,
 				})
 
@@ -2198,6 +2191,83 @@ func (s *Session) Doors() []DoorView {
 
 	} else {
 		return out
+	}
+
+}
+
+// KeyDoors returns read-only keycard door state for rendering and clients.
+func (s *Session) KeyDoors() []KeyDoorView {
+
+	out := make([]KeyDoorView, 0)
+	if (s == nil || s.ecs == nil) == false {
+
+		s.ecs.Store[components.KeyDoor]().Each(func(entity_id ecs.EntityID, d *components.KeyDoor) {
+			out = append(out, KeyDoorView{
+				ID: d.ID, Position: d.Position, Yaw: d.Yaw, Size: d.Size,
+				Radius: d.Radius, Key: d.Key, Card: d.Card, Open: d.Open,
+			})
+		})
+
+	}
+	return out
+
+}
+
+// Pickups returns read-only pickup state for rendering and clients.
+func (s *Session) Pickups() []PickupView {
+
+	out := make([]PickupView, 0)
+	if (s == nil || s.ecs == nil) == false {
+
+		s.ecs.Store[components.Pickup]().Each(func(entity_id ecs.EntityID, p *components.Pickup) {
+
+			card := ""
+			if _, ok := levels.KeyCardByID(keyCardPickupAlias(strings.ToLower(strings.TrimSpace(p.Item)))); ok == true {
+				card, _ = levels.KeyCardID(keyCardPickupAlias(strings.ToLower(strings.TrimSpace(p.Item))))
+			}
+			out = append(out, PickupView{
+				ID: p.ID, Item: p.Item, Card: card, Position: p.Position, Collected: p.Collected,
+			})
+
+		})
+
+	}
+	return out
+
+}
+
+// ApplyKeycardState updates replicated key-door open state and pickup
+// collection state by authored ID.
+func (s *Session) ApplyKeycardState(key_doors []KeyDoorView, pickups []PickupView) {
+
+	if s == nil || s.ecs == nil {
+		return
+	}
+	if len(key_doors) > 0 {
+
+		open_by_id := make(map[string]bool, len(key_doors))
+		for _, kd := range key_doors {
+			open_by_id[kd.ID] = kd.Open
+		}
+		s.ecs.Store[components.KeyDoor]().Each(func(entity_id ecs.EntityID, d *components.KeyDoor) {
+			if open, ok := open_by_id[d.ID]; ok == true {
+				d.Open = open
+			}
+		})
+
+	}
+	if len(pickups) > 0 {
+
+		collected_by_id := make(map[string]bool, len(pickups))
+		for _, p := range pickups {
+			collected_by_id[p.ID] = p.Collected
+		}
+		s.ecs.Store[components.Pickup]().Each(func(entity_id ecs.EntityID, p *components.Pickup) {
+			if collected, ok := collected_by_id[p.ID]; ok == true {
+				p.Collected = collected
+			}
+		})
+
 	}
 
 }
@@ -2988,6 +3058,7 @@ func (s *Session) destroyReplicatedEntity(entity_id ecs.EntityID) {
 }
 
 type Session struct {
+	plasma          []plasmaBolt
 	LevelID         levels.LevelID
 	Rules           levels.Rules
 	Mode            levels.Mode
@@ -3070,11 +3141,19 @@ func NewFromLevel(level *levels.Level, physical_world *physics.Mesh, cfg Config)
 				case "yorp_spawn":
 					kind = KindYorp
 
+				case "robot_spawn":
+					kind = KindRobot
 				case "garg_spawn":
 					kind = KindGarg
 
-				case "vorticon_spawn":
+				case "vorticon_spawn", "vorticon_guard_spawn":
 					kind = KindVorticon
+				case "vorticon_grunt_spawn":
+					kind = KindVorticonGrunt
+				case "vorticon_ninja_spawn":
+					kind = KindVorticonNinja
+				case "vorticon_woman_spawn":
+					kind = KindVorticonWoman
 
 				default:
 					continue
@@ -3185,12 +3264,20 @@ func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallback_spawn mat
 		s.addSpawnMarkerEntity(SpawnMarker{Kind: KindKeen, Position: fallback_spawn})
 	}
 	nav_grids := make(sessionNavGrids)
-	if cfg.YorpCount > 0 || cfg.GargCount > 0 || cfg.VorticonCount > 0 {
-		for _, kind := range []ActorKind{KindYorp, KindGarg, KindVorticon} {
-
-			p := profiles[kind]
-			nav_grids[kind] = buildNavGrid(world, p)
-
+	bots := []struct {
+		kind  ActorKind
+		count int
+		name  string
+	}{
+		{KindYorp, cfg.YorpCount, "Yorp"}, {KindGarg, cfg.GargCount, "Garg"}, {KindRobot, cfg.RobotCount, "Robot"},
+		{KindVorticonGuard, cfg.VorticonCount, "Vorticon Guard"},
+		{KindVorticonGrunt, cfg.VorticonGruntCount, "Vorticon Grunt"},
+		{KindVorticonNinja, cfg.VorticonNinjaCount, "Vorticon Ninja"},
+		{KindVorticonWoman, cfg.VorticonWomanCount, "Vorticon Mother"},
+	}
+	for _, bot := range bots {
+		if bot.count > 0 {
+			nav_grids[bot.kind] = buildNavGrid(world, profiles[bot.kind])
 		}
 	}
 	s.ecs.SetResource(nav_grids)
@@ -3202,26 +3289,12 @@ func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallback_spawn mat
 		a.Yaw = marker.Yaw
 
 	}
-	for i := 0; i < cfg.YorpCount; i++ {
-
-		marker := s.chooseSpawnMarker(KindYorp, TeamAlien, -1, nil)
-		a := s.spawnActor(KindYorp, TeamAlien, -1, "Yorp", marker.Position, true)
-		a.Yaw = marker.Yaw
-
-	}
-	for i := 0; i < cfg.GargCount; i++ {
-
-		marker := s.chooseSpawnMarker(KindGarg, TeamAlien, -1, nil)
-		a := s.spawnActor(KindGarg, TeamAlien, -1, "Garg", marker.Position, true)
-		a.Yaw = marker.Yaw
-
-	}
-	for i := 0; i < cfg.VorticonCount; i++ {
-
-		marker := s.chooseSpawnMarker(KindVorticon, TeamAlien, -1, nil)
-		a := s.spawnActor(KindVorticon, TeamAlien, -1, "Vorticon", marker.Position, true)
-		a.Yaw = marker.Yaw
-
+	for _, bot := range bots {
+		for i := 0; i < bot.count; i++ {
+			marker := s.chooseSpawnMarker(bot.kind, TeamAlien, -1, nil)
+			a := s.spawnActor(bot.kind, TeamAlien, -1, bot.name, marker.Position, true)
+			a.Yaw = marker.Yaw
+		}
 	}
 	s.initSystems()
 	return s, nil
@@ -3275,6 +3348,7 @@ func (s *Session) chooseSpawnMarker(kind ActorKind, team Team, slot int, exclude
 	if kind == KindKeen {
 
 		if len(list) != 0 {
+
 			// Explicit slot properties (1..4) take priority over list order.
 			want_slot := slot + 1
 			if slot >= 0 {
@@ -3299,6 +3373,7 @@ func (s *Session) chooseSpawnMarker(kind ActorKind, team Team, slot int, exclude
 
 	}
 	if len(list) == 0 {
+
 		// Fall back to the far end of the Keen spawn list or the level spawn.
 		keens := s.spawnMarkersFor(KindKeen)
 		if len(keens) <= 0 {
@@ -3309,6 +3384,7 @@ func (s *Session) chooseSpawnMarker(kind ActorKind, team Team, slot int, exclude
 
 	}
 	if len(list) != 1 {
+
 		// Rotate through the authored spawn markers so nest, side-tunnel, and
 		// central-tunnel entrances all feed the arena. Skip a marker that would
 		// drop a bot almost on top of an enemy; if every marker is that close,
@@ -3428,7 +3504,7 @@ func (s *Session) Score(team Team) int {
 
 func (s *Session) Snapshot() Snapshot {
 
-	snap := Snapshot{Tick: s.tick, Time: s.time, Score: s.score, Winner: s.winner, Elevators: s.Elevators()}
+	snap := Snapshot{Tick: s.tick, Time: s.time, Score: s.score, Winner: s.winner, Elevators: s.Elevators(), KeyDoors: s.KeyDoors(), Pickups: s.Pickups()}
 	snap.Objectives = append([]string(nil), s.objectiveOrder...)
 	snap.Variables, snap.Tags = s.snapshotScriptState()
 	snap.Timers = s.snapshotScriptTimers()
@@ -3666,6 +3742,12 @@ func (s *Session) stepTimers(dt float32) error {
 		if a.AttackCooldown > 0 {
 			a.AttackCooldown -= dt
 		}
+		if a.leapCooldown > 0 {
+			a.leapCooldown -= dt
+		}
+		if a.burnTicks > 0 {
+			s.tickBurn(a, dt)
+		}
 		if a.SpawnProtection > 0 {
 			a.SpawnProtection -= dt
 		}
@@ -3724,6 +3806,8 @@ func (s *Session) stepTimers(dt float32) error {
 				a.ReloadTimer = 0
 				a.FireCooldown = 0
 				a.AttackCooldown = 0
+				a.burstLeft = 0
+				a.leapCooldown, a.burnTicks, a.burnTimer, a.burnSource = 0, 0, 0, 0
 				a.Charge = ChargeNone
 				a.ChargeTimer = 0
 				a.ChargeHit = false
@@ -3759,7 +3843,7 @@ func (s *Session) stepAmbient(dt float32) error {
 
 	for _, a := range s.actorList() {
 
-		if a.Focus == 0 {
+		if a.Focus == 0 || a.Kind == KindRobot {
 			continue
 		}
 		var target *Actor
@@ -3778,7 +3862,7 @@ func (s *Session) stepAmbient(dt float32) error {
 	}
 	for _, a := range s.actorList() {
 
-		if a.Alive == false || a.Owner >= 0 || a.Kind == KindKeen {
+		if !a.Alive || a.Owner >= 0 || (a.Kind != KindYorp && a.Kind != KindGarg) {
 			continue
 		}
 		a.VoiceCooldown -= dt
@@ -3899,16 +3983,15 @@ func (s *Session) stepMovement(dt float32) error {
 
 // stepCombat handles human weapons and alien attacks.
 func (s *Session) stepCombat(dt float32) error {
-
-	_ = dt
 	for i, a := range s.actorList() {
 
 		if a.Alive == false || a.Kind != KindKeen || a.Owner < 0 {
 			continue
 		}
-		s.updateHumanWeapon(a, s.tickState.firing[i], s.tickState.reload[i])
+		s.updateHumanWeapon(a, s.tickState.cmds[i])
 
 	}
+	s.advancePlasma(dt)
 	s.resolveAlienAttacks()
 	return nil
 

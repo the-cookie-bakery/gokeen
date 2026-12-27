@@ -300,3 +300,61 @@ func firstElevator(t *testing.T, s *Session) *components.Elevator {
 	return values[0]
 
 }
+
+func TestSessionAllEightKeycardsAndDoorViews(t *testing.T) {
+
+	ids := []string{"a", "b", "c", "d", "e", "f", "g", "h"}
+	bits := []uint8{KeyCardA, KeyCardB, KeyCardC, KeyCardD, KeyCardE, KeyCardF, KeyCardG, KeyCardH}
+	for i, id := range ids {
+
+		lvl := keenTestLevel([]levels.EntitySpec{
+			entity("keen_1", "keen_spawn", [3]float32{2, 1, 0}, 90, levels.SpawnProps{Slot: 1}),
+			entity("key", "pickup", [3]float32{2, 1, 0}, 0, levels.PickupProps{Item: "keycard_" + id}),
+			entity("door", "key_door", [3]float32{4, 2, 0}, 180, levels.KeyDoorProps{
+				VolumeProps: levels.VolumeProps{Size: &levels.Vec3{1, 3, 1}},
+				Key:         id,
+			}),
+		}, nil)
+		s, err := NewFromLevel(lvl, flatWorld(), Config{Players: []PlayerConfig{{Name: "P1"}}})
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		human := s.ActorByOwner(0)
+		human.Position = maths.V3(2, 1, 0)
+		s.Step(1.0 / 120.0)
+		if human.Keys&bits[i] == 0 {
+			t.Fatalf("card %s did not set key bit (keys=%d)", id, human.Keys)
+		}
+		pickups := s.Pickups()
+		saw_card := false
+		for _, p := range pickups {
+			if p.ID == "key" && p.Card == id && p.Collected == true {
+				saw_card = true
+			}
+		}
+		if saw_card == false {
+			t.Fatalf("card %s missing from pickup views: %+v", id, pickups)
+		}
+		doors := s.KeyDoors()
+		if len(doors) != 1 || doors[0].Card != id || doors[0].Yaw < 3.14 || doors[0].Yaw > 3.15 || doors[0].Open == true {
+			t.Fatalf("card %s door view = %+v", id, doors)
+		}
+		human.Position = maths.V3(3.2, 1, 0)
+		saw_open := false
+		for tick := 0; tick < 180; tick++ {
+
+			s.SetCommand(0, Command{Forward: 1, Yaw: float32(math.Pi / 2)})
+			for _, ev := range s.Step(1.0 / 120.0) {
+				if ev.Type == EventDoorOpen && ev.Name == "door" {
+					saw_open = true
+				}
+			}
+
+		}
+		if saw_open == false || human.Keys&bits[i] != 0 || firstKeyDoor(t, s).Open == false {
+			t.Fatalf("card %s did not open matching door: open=%v keys=%d", id, saw_open, human.Keys)
+		}
+
+	}
+
+}

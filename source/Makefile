@@ -1,10 +1,29 @@
-.PHONY: generate test toolchain-test vet build run check ci assetcheck assetlint levelcheck packcheck lint
+.PHONY: generate generate-keen generate-gun generate-font generate-keycards test toolchain-test vet build run check ci assetcheck assetlint levelcheck packcheck lint
 
 REPO_ROOT := $(shell git rev-parse --show-toplevel)
 RAW_ASSETS := $(REPO_ROOT)/assets
 
 generate:
 	go generate ./assets ./shaders
+
+generate-font:
+	python3 ../tools/fonts/generate_sga.py
+
+generate-keen:
+	blender -b --python ../tools/blender/generate_keen.py -- $(REPO_ROOT)
+
+generate-gun:
+	blender -b --python ../tools/blender/generate_gun.py -- $(REPO_ROOT)
+
+.PHONY: generate-vorticons generate-martians
+generate-martians:
+	blender -b --python-exit-code 1 --python ../tools/blender/generate_enemies.py -- $(abspath ..) martians
+
+generate-vorticons:
+	blender -b --python-exit-code 1 --python ../tools/blender/generate_enemies.py -- $(REPO_ROOT) vorticons
+
+generate-keycards:
+	python3 ../tools/blender/generate_keycards.py
 
 test:
 	go test ./...
@@ -19,6 +38,7 @@ vet:
 build:
 	go build -o build/gokeen ./cmds/gokeen
 	go build -o build/gokeen-editor ./cmds/gokeen-editor
+	go build -o build/gokeen-showcase ./cmds/gokeen-showcase
 	go build -C ../toolchain -o ../source/build/gokeen-assetconv ./assetconv
 	go build -C ../toolchain -o ../source/build/gokeen-assetimport ./assetimport
 	go build -C ../toolchain -o ../source/build/gokeen-assetcheck ./assetcheck

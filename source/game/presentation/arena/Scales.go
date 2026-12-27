@@ -4,14 +4,15 @@ import "gokeen/assets"
 
 // Scales stores model scales and vertical offsets derived from mesh bounds.
 type Scales struct {
-	YorpScale      float32
-	YorpOffsetY    float32
-	GargScale      float32
-	GargOffsetY    float32
-	VorticonScale  float32
-	VorticonOffset float32
-	KeenScale      float32
-	KeenOffsetY    float32
+	RobotScale, RobotOffset float32
+	YorpScale               float32
+	YorpOffsetY             float32
+	GargScale               float32
+	GargOffsetY             float32
+	VorticonScale           float32
+	VorticonOffset          float32
+	KeenScale               float32
+	KeenOffsetY             float32
 }
 
 // NewScales derives visual scale/offset values from the asset pack.
@@ -33,9 +34,11 @@ func NewScales(store *assets.Store) Scales {
 			}
 
 		}
+		s.RobotScale, s.RobotOffset = set("shared/mesh/enemy/robot", 2.2)
 		s.YorpScale, s.YorpOffsetY = set("shared/mesh/enemy/yorp", 2.0)
 		s.GargScale, s.GargOffsetY = set("shared/mesh/enemy/garg", 2.9)
-		s.VorticonScale, s.VorticonOffset = set("shared/mesh/enemy/vorticon", 2.4)
+		// All four Vorticons share the same rig, sole plane and ear height.
+		s.VorticonScale, s.VorticonOffset = set("shared/mesh/enemy/vorticon_guard", 2.4)
 		mesh, err := store.Mesh("shared/mesh/character/keen_skinned")
 		if err == nil {
 

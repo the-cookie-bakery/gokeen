@@ -16,6 +16,7 @@ import "gokeen/game/presentation/viewmodel"
 import "gokeen/game/session"
 import "gokeen/levels"
 import "fmt"
+import "math"
 
 func newLevelSession(host Host, level *levels.Level, players []session.PlayerConfig, host_net *netplay.Host, entry_spawn string) (*arenaLevelSession, error) {
 
@@ -37,7 +38,7 @@ func newLevelSession(host Host, level *levels.Level, players []session.PlayerCon
 			}
 			if err := presentation.UploadLevelScene(renderer, store, level); err == nil {
 
-				mech_visuals, err := arenaPres.SetupMechanics(renderer, sim.Elevators(), sim.Doors())
+				mech_visuals, err := arenaPres.SetupMechanics(renderer, store, sim.Elevators(), sim.Doors(), sim.KeyDoors(), sim.Pickups())
 				if err == nil {
 
 					scales := arenaPres.NewScales(store)
@@ -57,6 +58,43 @@ func newLevelSession(host Host, level *levels.Level, players []session.PlayerCon
 
 						} else {
 							return nil, err
+						}
+
+					}
+					showcases := make([]*arenaPres.ShowcaseVisual, 0)
+					for _, entity := range level.Entities {
+
+						if entity.Type != "showcase" {
+							continue
+						}
+						props, props_err := levels.DecodeEntityProps[levels.ShowcaseProps](entity)
+						if props_err == nil {
+
+							kind, kind_ok := showcaseActorKind(props.Kind)
+							if kind_ok == false {
+								return nil, fmt.Errorf("arena.NewLevelSession: Showcase %q has unknown kind %q", entity.ID, props.Kind)
+							}
+							state := props.State
+							if state == "" {
+								state = levels.DefaultShowcaseState(props.Kind)
+							}
+							rot := entity.Transform.Rotation.Quaternion()
+							forward := rot.Rotate(maths.V3(0, 0, -1))
+							yaw := float32(math.Atan2(float64(forward.X), float64(-forward.Z)))
+							showcase, showcase_err := arenaPres.NewShowcaseVisual(store, renderer, scales, arenaPres.ShowcaseSpec{
+								Kind: kind, State: state, Position: entity.Transform.Position.Vector(),
+								Yaw: yaw, Phase: props.Phase,
+							})
+							if showcase_err == nil {
+
+								showcases = append(showcases, showcase)
+
+							} else {
+								return nil, fmt.Errorf("arena.NewLevelSession: Showcase %q: %w", entity.ID, showcase_err)
+							}
+
+						} else {
+							return nil, fmt.Errorf("arena.NewLevelSession: Showcase %q: %w", entity.ID, props_err)
 						}
 
 					}
@@ -90,13 +128,13 @@ func newLevelSession(host Host, level *levels.Level, players []session.PlayerCon
 							audio_director := arenaPres.NewAudio(host.Audio())
 							audio_director.StartArenaAmbience()
 							angles := arenaPres.SpawnAnglesFor(level)
-							audio_director.UpdateAudioListener(level.Spawn.Position.Vector().Add(maths.V3(0, 2.75, 0)), session.AimDirection(angles.Yaw, 0))
+							audio_director.UpdateAudioListener(level.Spawn.Position.Vector().Add(maths.V3(0, 1.49, 0)), session.AimDirection(angles.Yaw, 0))
 							fx_sys := fx.NewSystem(0xC0FFEE)
 							vm := viewmodel.NewState()
 							scene := &arenaLevelSession{
 								host: host, level: level, hostNet: host_net,
 								sim: sim, world: world, mechVisuals: mech_visuals,
-								visuals: visuals, localVisual: local_visual, gunInst: gun_inst, tracers: tracers,
+								visuals: visuals, showcases: showcases, localVisual: local_visual, gunInst: gun_inst, tracers: tracers,
 								hud: hud_state, human: human, localID: localID, scales: scales,
 								camera: camera_rig, kindLookup: kind_lookup, actorLookup: actor_lookup,
 								fxSys: fx_sys, vm: vm, audio: audio_director,
@@ -141,6 +179,8 @@ type arenaLevelSession struct {
 	world            *physics.Mesh
 	mechVisuals      *arenaPres.Mechanics
 	visuals          []*arenaPres.Visual
+	showcases        []*arenaPres.ShowcaseVisual
+	inspect          *InspectCamera
 	localVisual      *arenaPres.Visual
 	gunInst          *vulkan.MeshInstance
 	tracers          []arenaPres.Tracer
@@ -207,6 +247,20 @@ func (s *arenaLevelSession) Step(dt float32) error {
 			Jump:   s.keys[int(' ')],
 			Fire:   s.keys[int('f')] || s.mouse[1],
 			Reload: s.keys[int('r')],
+		}
+		if s.human != nil {
+
+			s.camera.UpdateTargets(s.human, s.hud.ViewYaw, s.hud.ViewPitch)
+			cam_state := s.camera.Controller.Sample(0)
+			aim_dir := cam_state.Target.Sub(cam_state.Eye)
+			if aim_dir.LengthSquared() > 1e-8 {
+
+				cmd.HasAimRay = true
+				cmd.AimOrigin = cam_state.Eye
+				cmd.AimDirection = aim_dir.Normalize()
+
+			}
+
 		}
 		if s.keys[int('w')] || s.keys[1073741906] {
 			cmd.Forward = 1
@@ -347,6 +401,14 @@ func (s *arenaLevelSession) Render(alpha float32, dt float32) error {
 			}
 
 		}
+		for _, showcase := range s.showcases {
+
+			showcase.Update(dt)
+			if showcase.Visual.IsPortalOnly() == false {
+				arenaPres.AddActorBlobShadow(g.Renderer(), s.fxSys, s.world, showcase.ActorRef())
+			}
+
+		}
 		s.updateFeedbackTimers(dt)
 		w, h := g.Renderer().Extent()
 		s.batch.Reset(float32(w), float32(h))
@@ -354,6 +416,16 @@ func (s *arenaLevelSession) Render(alpha float32, dt float32) error {
 			s.camera.UpdateTargets(s.human, s.hud.ViewYaw, s.hud.ViewPitch)
 		}
 		camera_state := s.camera.Controller.Sample(dt)
+		if s.inspect != nil {
+
+			camera_state = engcamera.State{
+				Eye: s.inspect.Eye, Target: s.inspect.Target, Up: maths.V3(0, 1, 0),
+				Projection: engcamera.Projection{
+					Kind: engcamera.ProjectionPerspective, FieldOfView: s.inspect.FOV, Near: 0.05, Far: 250,
+				},
+			}
+
+		}
 		if s.human != nil && w > 0 && h > 0 {
 
 			eye := camera_state.Eye
@@ -376,8 +448,8 @@ func (s *arenaLevelSession) Render(alpha float32, dt float32) error {
 			s.fxSys.BuildBlood(eye, right, cam_up)
 			g.Renderer().SetFX(s.fxSys.Additive, s.fxSys.Alpha)
 			g.Renderer().SetBlood(s.fxSys.Blood)
-			arenaPres.UpdateMechanics(g.Renderer(), s.sim.Elevators(), s.sim.Doors(), eye, aim, cam_up, w, h, s.mechVisuals, s.fxSys)
-			if s.human.Alive && s.camera.Controller.Mode() != engcamera.ModeThirdPerson {
+			arenaPres.UpdateMechanics(g.Renderer(), s.sim.Elevators(), s.sim.Doors(), s.sim.KeyDoors(), s.sim.Pickups(), eye, aim, cam_up, w, h, s.mechVisuals, s.fxSys, dt)
+			if s.inspect == nil && s.human.Alive && s.camera.Controller.Mode() != engcamera.ModeThirdPerson {
 				s.gunInst.SetTransform(s.vm.Transform(eye, aim, right, cam_up))
 			} else {
 				s.gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
@@ -391,9 +463,15 @@ func (s *arenaLevelSession) Render(alpha float32, dt float32) error {
 			g.Renderer().SetPortalFrame(vulkan.PortalFrame{}, nil)
 
 		}
-		gamehud.DrawArenaHUD(&s.batch, float32(w), float32(h), s.sim.Score(session.TeamKeen), s.sim.Score(session.TeamAlien), s.sim.Winner(), s.human, s.hud)
-		gamehud.DrawObjectives(&s.batch, float32(w), float32(h), s.sim.Objectives())
-		g.Renderer().SetUI(s.batch.Vertices)
+		if s.inspect == nil {
+
+			gamehud.DrawArenaHUD(&s.batch, float32(w), float32(h), s.sim.Score(session.TeamKeen), s.sim.Score(session.TeamAlien), s.sim.Winner(), s.human, s.hud)
+			gamehud.DrawObjectives(&s.batch, float32(w), float32(h), s.sim.Objectives())
+			g.Renderer().SetUI(s.batch.Vertices)
+
+		} else {
+			g.Renderer().SetUI(nil)
+		}
 		s.checkFrameLimit()
 		return nil
 
@@ -417,7 +495,7 @@ func (s *arenaLevelSession) renderPaused(dt float32) error {
 
 	_ = dt
 	g := s.host
-	p_eye := s.level.Spawn.Position.Vector().Add(maths.V3(0, 2.75, 0))
+	p_eye := s.level.Spawn.Position.Vector().Add(maths.V3(0, 1.49, 0))
 	p_aim := session.AimDirection(s.hud.ViewYaw, s.hud.ViewPitch)
 	if s.human != nil {
 		p_eye = s.human.Eye()

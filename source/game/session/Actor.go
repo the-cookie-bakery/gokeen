@@ -53,6 +53,11 @@ type Actor struct {
 
 	// Shared transient combat state.
 	AttackCooldown  float32
+	burstLeft int
+	leapCooldown    float32
+	burnSource      ActorID
+	burnTicks       int
+	burnTimer       float32
 	SpawnProtection float32
 	HitFlash        float32
 	RespawnTimer    float32

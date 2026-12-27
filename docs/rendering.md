@@ -48,9 +48,11 @@ targets.
 
 ### UI
 
-`engine/ui` builds pixel-space geometry with a procedural bitmap font. The
-renderer uploads a dynamic vertex buffer once per frame after the previous
-frame fence and draws with the final sRGB UI pipeline.
+`engine/ui` builds pixel-space geometry with a combined bitmap atlas containing
+the procedural default font and generated Standard Galactic Alphabet glyphs
+(selectable via `Batch.Font` / `SetFont` / `TextFace`). The renderer uploads a
+dynamic vertex buffer once per frame after the previous frame fence and draws
+with the final sRGB UI pipeline.
 
 ## Recursive Portal Rendering
 
@@ -184,6 +186,10 @@ Rendering is paired with:
 - local viewmodel gun, tracers, FX lights, HUD/crosshair/hit markers,
   damage/low-health/respawn/post screen effects.
 - procedural solid boxes for elevator platforms and transport door frames.
+- modeled keycard doors split into fixed frame/reader/slot geometry and a
+  separate hinged leaf that swings open, plus floating bright-palette keycard
+  pickup models, driven by session `KeyDoors()` / `Pickups()` views and
+  animated on open/collect.
 
 ## Manual and Automated Verification
 

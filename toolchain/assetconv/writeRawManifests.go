@@ -7,6 +7,14 @@ import "sort"
 
 func writeRawManifests(raw_root string, pack *assets.Pack, manifests map[string][]assets.SourceAsset) error {
 
+	fonts := fontSourceAssets(raw_root)
+	if len(fonts) > 0 {
+
+		list := append([]assets.SourceAsset(nil), manifests["shared"]...)
+		list = append(list, fonts...)
+		manifests["shared"] = list
+
+	}
 	style_i_ds := make([]string, 0, len(pack.Styles))
 	for id := range pack.Styles {
 		style_i_ds = append(style_i_ds, string(id))

@@ -29,7 +29,9 @@ Direct game runs bypass the menu. The editor is a separate binary:
 go run ./cmds/gokeen -level arena -yorps 6 -gargs 2
 go run ./cmds/gokeen -level portal_test -yorps 0 -gargs 0
 go run ./cmds/gokeen -level elevator_test -yorps 0 -gargs 0
+go run ./cmds/gokeen -level keycard_test -yorps 0 -gargs 0
 go run ./cmds/gokeen -level campaign_test
+go run ./cmds/gokeen -level showcase_test
 go run ./cmds/gokeen-editor -level arena       # separate level editor
 ```
 

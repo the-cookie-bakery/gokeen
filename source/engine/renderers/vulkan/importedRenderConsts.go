@@ -14,4 +14,6 @@ const renderLightSpot = render.LightSpot
 
 const renderMaterialLayerFlagSurface = render.MaterialLayerFlagSurface
 
+const renderMaterialLayerFlagUnlit = render.MaterialLayerFlagUnlit
+
 const renderBlendMultiply = render.BlendMultiply

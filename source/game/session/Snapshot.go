@@ -7,6 +7,8 @@ type Snapshot struct {
 	Winner     Team
 	Actors     []Actor
 	Elevators  []ElevatorView
+	KeyDoors   []KeyDoorView
+	Pickups    []PickupView
 	Objectives []string
 	Variables  []ScriptVariableView
 	Tags       []ScriptTagView

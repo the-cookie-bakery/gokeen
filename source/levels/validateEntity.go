@@ -14,6 +14,16 @@ func validateEntity(e EntitySpec, props any, entity_types map[string]string) err
 			errs = append(errs, fmt.Errorf("levels.ValidateEntity: Entity %q spawn slot %d is out of range 1..4", e.ID, p.Slot))
 		}
 
+	case ShowcaseProps:
+		if ValidShowcaseKind(p.Kind) == false {
+			errs = append(errs, fmt.Errorf("levels.ValidateEntity: Showcase %q has invalid kind %q", e.ID, p.Kind))
+		} else if ValidShowcaseState(p.Kind, p.State) == false {
+			errs = append(errs, fmt.Errorf("levels.ValidateEntity: Showcase %q has invalid state %q for kind %q", e.ID, p.State, p.Kind))
+		}
+		if math.IsNaN(float64(p.Phase)) || math.IsInf(float64(p.Phase), 0) || p.Phase < 0 {
+			errs = append(errs, fmt.Errorf("levels.ValidateEntity: Showcase %q has invalid phase %v", e.ID, p.Phase))
+		}
+
 	case CheckpointProps:
 		validateVolume(p.VolumeProps, e.ID, &errs)
 
@@ -64,7 +74,7 @@ func validateEntity(e EntitySpec, props any, entity_types map[string]string) err
 	case KeyDoorProps:
 		validateVolume(p.VolumeProps, e.ID, &errs)
 		if ValidKeyColor(p.Key) == false {
-			errs = append(errs, fmt.Errorf("levels.ValidateEntity: Key door %q has invalid key color %q", e.ID, p.Key))
+			errs = append(errs, fmt.Errorf("levels.ValidateEntity: Key door %q has invalid key %q (want A-H or yellow/red/green/blue/magenta/orange/brown/cyan)", e.ID, p.Key))
 		}
 
 	case SwitchProps:

@@ -4,8 +4,9 @@ import "gokeen/engine/fx"
 import maths "gokeen/engine/mathematics"
 import "gokeen/engine/renderers/vulkan"
 import "gokeen/game/session"
+import "math"
 
-func UpdateMechanics(renderer *vulkan.Renderer, elevators []session.ElevatorView, doors []session.DoorView, eye, aim, cam_up maths.Vec3, width, height int, mv *Mechanics, fx_sys *fx.System) {
+func UpdateMechanics(renderer *vulkan.Renderer, elevators []session.ElevatorView, doors []session.DoorView, key_doors []session.KeyDoorView, pickups []session.PickupView, eye, aim, cam_up maths.Vec3, width, height int, mv *Mechanics, fx_sys *fx.System, dt float32) {
 
 	if mv == nil || width <= 0 || height <= 0 {
 
@@ -23,6 +24,91 @@ func UpdateMechanics(renderer *vulkan.Renderer, elevators []session.ElevatorView
 			size = mv.elevatorSizes[i]
 		}
 		mv.elevators[i].SetTransform(maths.M4Translate(e.Point).Mul(maths.M4Scale(size)))
+
+	}
+	mv.time += dt
+	for i := range mv.keyDoors {
+
+		kdv := &mv.keyDoors[i]
+		found := false
+		var kd session.KeyDoorView
+		for _, candidate := range key_doors {
+			if candidate.ID == kdv.id {
+
+				kd = candidate
+				found = true
+				break
+
+			}
+		}
+		if found == false {
+			continue
+		}
+		target := float32(0)
+		if kd.Open == true {
+			target = 1
+		}
+		if kdv.openT < target {
+
+			kdv.openT += dt * 2.5
+			if kdv.openT > target {
+				kdv.openT = target
+			}
+
+		} else if kdv.openT > target {
+
+			kdv.openT -= dt * 4.0
+			if kdv.openT < target {
+				kdv.openT = target
+			}
+
+		}
+		size := kd.Size
+		if size.X <= 0 {
+			size.X = 2
+		}
+		if size.Y <= 0 {
+			size.Y = 4
+		}
+		if size.Z <= 0 {
+			size.Z = 2
+		}
+		t := kdv.openT
+		eased := t * t * (3 - 2*t)
+		bottom := kd.Position.Add(maths.V3(0, -size.Y*0.5, 0))
+		scale := maths.V3(size.X/2.0, size.Y/4.0, size.Z/2.0)
+		kdv.frame.SetTransform(basisModel(bottom, kd.Yaw, scale))
+		// Swing the separate door leaf around its right-edge hinge like a real
+		// door instead of sliding the whole door upwards.
+		const max_swing = float32(1.46)
+		swing := eased * max_swing
+		right := portalRight(kd.Yaw)
+		hinge := bottom.Add(right.Scale(0.85 * scale.X))
+		kdv.leaf.SetTransform(basisModel(hinge, kd.Yaw-swing, scale))
+
+	}
+	for i := range mv.pickups {
+
+		pv := &mv.pickups[i]
+		for _, candidate := range pickups {
+			if candidate.ID == pv.id {
+
+				pv.collected = candidate.Collected
+				break
+
+			}
+		}
+		if pv.collected == true {
+
+			pv.inst.SetTransform(maths.M4Scale(maths.Vec3{}))
+			continue
+
+		}
+		bob := float32(0.06) * float32(math.Sin(float64(mv.time*2.2+pv.phase)))
+		center := pv.position.Add(maths.V3(0, 0.95+bob, 0))
+		yaw := mv.time*1.8 + pv.phase
+		const card_scale = float32(1.55)
+		pv.inst.SetTransform(basisModel(center, yaw, maths.V3(card_scale, card_scale, card_scale)))
 
 	}
 	aspect := float32(width) / float32(height)

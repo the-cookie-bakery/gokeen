@@ -83,8 +83,16 @@ func HandleFX(sys *fx.System, world *physics.Mesh, events []session.Event, local
 				sys.WorldImpactDirectional(ev.Point, ev.Normal, ev.Direction, [4]float32{0.45, 0.9, 1.0, 0.95}, surfaceForNormal(ev.Normal))
 			}
 
+		case session.EventPlasma:
+			sys.Plasma(ev.Origin, ev.Direction.Scale(session.PlasmaSpeed), float32(session.PlasmaRange)/session.PlasmaSpeed)
+		case session.EventPlasmaImpact:
+			sys.PlasmaImpact(ev.Point, ev.Direction.Scale(-1))
 		case session.EventHit:
 			target_kind := kind_of(ev.Target)
+			if target_kind == session.KindRobot {
+				sys.WorldImpact(ev.Point, ev.Direction.Scale(-1), [4]float32{1, .64, .14, 1})
+				continue
+			}
 			if isEnemyActorKind(target_kind) == true {
 				spawnZapArcs(sys, ev, target_kind)
 			}
@@ -115,6 +123,11 @@ func HandleFX(sys *fx.System, world *physics.Mesh, events []session.Event, local
 			sys.SpawnGlow(ev.Point, [4]float32{1.0, 0.86, 0.58, 0.42}, 0.26, 0.06)
 
 		case session.EventKill:
+			if kind_of(ev.Target) == session.KindRobot {
+				sys.SpawnGlow(ev.Point, [4]float32{1, .46, .04, 1}, 2, .4)
+				sys.WorldImpact(ev.Point, maths.V3(0, 1, 0), [4]float32{1, .7, .22, 1})
+				sys.SpawnDust(ev.Point, [4]float32{.22, .25, .3, .85}, 24)
+			}
 			// The full death explosion is deferred until the 333 ms dying
 			// animation finishes (spawnAlienExplosion); EventHit already
 			// produces the initial wound spray.
@@ -166,7 +179,13 @@ func HandleFX(sys *fx.System, world *physics.Mesh, events []session.Event, local
 			}
 			sys.AcidSpit(origin, ev.Point, [4]float32{0.78, 0.95, 0.18, 0.95})
 
-		case session.EventGargBite:
+		case session.EventVorticonSpit:
+			sys.AcidSpit(ev.Origin, ev.Point, [4]float32{1, .32, .03, 1})
+			sys.SpawnGlow(ev.Origin, [4]float32{1, .52, .06, .9}, .65, .25)
+		case session.EventBurn:
+			sys.SpawnGlow(ev.Point, [4]float32{1, .27, .01, .85}, .78, .45)
+			sys.SpawnDust(ev.Point, [4]float32{1, .46, .06, .9}, 10)
+		case session.EventGargBite, session.EventVorticonSlash:
 			sys.BiteSlash(ev.Point, [4]float32{1.0, 0.45, 0.2, 0.85})
 			sys.SpawnGlow(ev.Point, [4]float32{1.0, 0.38, 0.2, 0.45}, 0.36, 0.11)
 

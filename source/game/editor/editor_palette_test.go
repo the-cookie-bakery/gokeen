@@ -51,8 +51,8 @@ func PaletteTestPack() *assets.Pack {
 func TestEditorPaletteSortedBySizeShapeColor(t *testing.T) {
 
 	palette := editorPalette(PaletteTestPack(), "test")
-	if len(palette) != 26 {
-		t.Fatalf("palette entries = %d, want 26 (11 entities + 9 building tiles + 6 light variants)", len(palette))
+	if len(palette) != 30 {
+		t.Fatalf("palette entries = %d, want 30 (15 entities + 9 building tiles + 6 light variants)", len(palette))
 	}
 	keys := make(map[string]bool)
 	types := make(map[string]bool)
@@ -82,6 +82,11 @@ func TestEditorPaletteSortedBySizeShapeColor(t *testing.T) {
 	}
 	if lightCount != 6 {
 		t.Fatalf("palette light variants = %d, want 6", lightCount)
+	}
+	for _, role := range []string{"guard", "grunt", "ninja", "woman"} {
+		if !types["vorticon_"+role+"_spawn"] {
+			t.Fatalf("missing Vorticon %s spawn", role)
+		}
 	}
 	for _, kind := range levels.TileKinds() {
 		if types[kind] == false {

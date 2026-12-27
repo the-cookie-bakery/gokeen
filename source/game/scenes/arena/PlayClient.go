@@ -58,7 +58,9 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 			if err == nil {
 
 				mech_doors := mech_sim.Doors()
-				mech_visuals, err := arenaPres.SetupMechanics(host.Renderer(), mech_sim.Elevators(), mech_doors)
+				mech_key_doors := mech_sim.KeyDoors()
+				mech_pickups := mech_sim.Pickups()
+				mech_visuals, err := arenaPres.SetupMechanics(host.Renderer(), host.Store(), mech_sim.Elevators(), mech_doors, mech_key_doors, mech_pickups)
 				if err == nil {
 
 					latest_elevators := mech_sim.Elevators()
@@ -140,7 +142,7 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 							audio_director := arenaPres.NewAudio(host.Audio())
 							defer audio_director.StopArenaAmbience()
 							audio_director.StartArenaAmbience()
-							audio_director.UpdateAudioListener(level.Spawn.Position.Vector().Add(maths.V3(0, 2.75, 0)), session.AimDirection(hud.ViewYaw, 0))
+							audio_director.UpdateAudioListener(level.Spawn.Position.Vector().Add(maths.V3(0, 1.49, 0)), session.AimDirection(hud.ViewYaw, 0))
 							fx_sys := fx.NewSystem(0xC0FFEE)
 							vm := viewmodel.NewState()
 							var is_last_grounded bool
@@ -235,7 +237,7 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 									up := camera_state.Up
 									if human == nil {
 
-										eye = level.Spawn.Position.Vector().Add(maths.V3(0, 2.75, 0))
+										eye = level.Spawn.Position.Vector().Add(maths.V3(0, 1.49, 0))
 										aim = session.AimDirection(hud.ViewYaw, 0)
 										up = maths.V3(0, 1, 0)
 
@@ -257,7 +259,7 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 									fx_sys.BuildBlood(eye, right, cam_up)
 									host.Renderer().SetFX(fx_sys.Additive, fx_sys.Alpha)
 									host.Renderer().SetBlood(fx_sys.Blood)
-									arenaPres.UpdateMechanics(host.Renderer(), latest_elevators, mech_doors, eye, aim, cam_up, w, h, mech_visuals, fx_sys)
+									arenaPres.UpdateMechanics(host.Renderer(), latest_elevators, mech_doors, mech_key_doors, mech_pickups, eye, aim, cam_up, w, h, mech_visuals, fx_sys, dt)
 									if human != nil && human.Alive && cam_controller.Mode() != engcamera.ModeThirdPerson {
 										gun_inst.SetTransform(vm.Transform(eye, aim, right, cam_up))
 									} else {
@@ -341,6 +343,9 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 
 										latest_elevators = latest.Elevators
 										mech_sim.ApplyScriptState(latest)
+										mech_sim.ApplyKeycardState(latest.KeyDoors, latest.Pickups)
+										mech_key_doors = mech_sim.KeyDoors()
+										mech_pickups = mech_sim.Pickups()
 
 									}
 									for i := range snap.Actors {
@@ -646,6 +651,20 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 									cmd := session.Command{
 										Yaw: hud.ViewYaw, Pitch: hud.ViewPitch,
 										Jump: keys[int(' ')], Fire: keys[int('f')] || mouse[1], Reload: keys[int('r')],
+									}
+									if human != nil {
+
+										camera_rig.UpdateTargets(human, hud.ViewYaw, hud.ViewPitch)
+										cam_state := cam_controller.Sample(0)
+										aim_dir := cam_state.Target.Sub(cam_state.Eye)
+										if aim_dir.LengthSquared() > 1e-8 {
+
+											cmd.HasAimRay = true
+											cmd.AimOrigin = cam_state.Eye
+											cmd.AimDirection = aim_dir.Normalize()
+
+										}
+
 									}
 									if keys[int('w')] || keys[gameui.KeyUp] {
 										cmd.Forward = 1

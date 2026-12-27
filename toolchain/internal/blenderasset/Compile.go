@@ -328,90 +328,96 @@ func Compile(c *Capture, work_dir string) (*assets.Pack, error) {
 				key string
 				cm  ClipManifest
 			}
-			by_action := make(map[string]clipMeta, len(m.Clips))
+			by_action := make(map[string][]clipMeta, len(m.Clips))
 			for key, cm := range m.Clips {
 
 				action := cm.Action
 				if action == "" {
 					action = asset + "_" + key
 				}
-				by_action[action] = clipMeta{key: key, cm: cm}
+				by_action[action] = append(by_action[action], clipMeta{key: key, cm: cm})
 
+			}
+			for action := range by_action {
+				sort.Slice(by_action[action], func(i, j int) bool { return by_action[action][i].key < by_action[action][j].key })
 			}
 			for _, cc := range c.Clips {
 
-				entry, ok := by_action[cc.Action]
+				entries, ok := by_action[cc.Action]
 				if ok == false {
 					return nil, fmt.Errorf("blenderasset.Compile: Undeclared action %s reached compile", cc.Action)
 				} else if len(bones) == 0 {
 					return nil, fmt.Errorf("blenderasset.Compile: Clip %s has no armature", cc.Action)
 				} else {
+					for _, entry := range entries {
 
-					clipID := animations.ClipID(entry.cm.ID)
-					if clipID == "" {
-						clipID = animations.ClipID(fmt.Sprintf("%s/clip/%s/%s", style, category, cc.Action))
-					}
-					clip_name := entry.cm.Name
-					if clip_name == "" {
-						clip_name = cc.Action
-					}
-					clip := animations.Clip{
-						ID: clipID, Name: clip_name, Loop: entry.cm.Loop,
-					}
-					if len(cc.Frames) >= 2 {
-
-						duration := (cc.End - cc.Start) / cc.FPS
-						clip.Duration = float32(duration)
-						tracks := make([]animations.BoneTrack, len(bones))
-						for bi := range bones {
-							tracks[bi] = animations.BoneTrack{Bone: int32(bi)}
+						clipID := animations.ClipID(entry.cm.ID)
+						if clipID == "" {
+							clipID = animations.ClipID(fmt.Sprintf("%s/clip/%s/%s_%s", style, category, asset, entry.key))
 						}
-						prev_quat := make([]maths.Quat, len(bones))
-						for fi, fr := range cc.Frames {
+						clip_name := entry.cm.Name
+						if clip_name == "" {
+							clip_name = entry.key
+						}
+						clip := animations.Clip{
+							ID: clipID, Name: clip_name, Loop: entry.cm.Loop,
+						}
+						if len(cc.Frames) >= 2 {
 
-							time := float32((fr.Frame - cc.Start) / cc.FPS)
-							world_eng := make([]maths.Mat4, len(bones))
+							duration := (cc.End - cc.Start) / cc.FPS
+							clip.Duration = float32(duration)
+							tracks := make([]animations.BoneTrack, len(bones))
 							for bi := range bones {
-								if bi < len(fr.Matrices) {
-									world_eng[bi] = blenderMatrixToEngine(fr.Matrices[bi])
-								} else {
-									return nil, fmt.Errorf("blenderasset.Compile: Clip %s frame %d missing bone %d", cc.Action, fi, bi)
-								}
+								tracks[bi] = animations.BoneTrack{Bone: int32(bi)}
 							}
-							for bi, b := range bones {
+							prev_quat := make([]maths.Quat, len(bones))
+							for fi, fr := range cc.Frames {
 
-								world := world_eng[bi]
-								local := world
-								if b.Parent != "" {
-
-									p := bone_index[b.Parent]
-									inv_parent, ok := world_eng[p].Inverse()
-									if ok == true {
-										local = inv_parent.Mul(world)
+								time := float32((fr.Frame - cc.Start) / cc.FPS)
+								world_eng := make([]maths.Mat4, len(bones))
+								for bi := range bones {
+									if bi < len(fr.Matrices) {
+										world_eng[bi] = blenderMatrixToEngine(fr.Matrices[bi])
 									} else {
-										return nil, fmt.Errorf("blenderasset.Compile: Clip %s bone %s parent singular", cc.Action, b.Name)
+										return nil, fmt.Errorf("blenderasset.Compile: Clip %s frame %d missing bone %d", cc.Action, fi, bi)
 									}
+								}
+								for bi, b := range bones {
+
+									world := world_eng[bi]
+									local := world
+									if b.Parent != "" {
+
+										p := bone_index[b.Parent]
+										inv_parent, ok := world_eng[p].Inverse()
+										if ok == true {
+											local = inv_parent.Mul(world)
+										} else {
+											return nil, fmt.Errorf("blenderasset.Compile: Clip %s bone %s parent singular", cc.Action, b.Name)
+										}
+
+									}
+									tr := decomposeTRS(local)
+									if fi > 0 && prev_quat[bi].LengthSquared() > 0 && prev_quat[bi].W*tr.Rotation.W+prev_quat[bi].X*tr.Rotation.X+prev_quat[bi].Y*tr.Rotation.Y+prev_quat[bi].Z*tr.Rotation.Z < 0 {
+										tr.Rotation = maths.Quat{W: -tr.Rotation.W, X: -tr.Rotation.X, Y: -tr.Rotation.Y, Z: -tr.Rotation.Z}
+									}
+									prev_quat[bi] = tr.Rotation
+									tracks[bi].Position = append(tracks[bi].Position, animations.VectorKey{Time: time, Value: tr.Position})
+									tracks[bi].Scale = append(tracks[bi].Scale, animations.VectorKey{Time: time, Value: tr.Scale})
+									tracks[bi].Rotation = append(tracks[bi].Rotation, animations.QuatKey{Time: time, Value: tr.Rotation})
 
 								}
-								tr := decomposeTRS(local)
-								if fi > 0 && prev_quat[bi].LengthSquared() > 0 && prev_quat[bi].W*tr.Rotation.W+prev_quat[bi].X*tr.Rotation.X+prev_quat[bi].Y*tr.Rotation.Y+prev_quat[bi].Z*tr.Rotation.Z < 0 {
-									tr.Rotation = maths.Quat{W: -tr.Rotation.W, X: -tr.Rotation.X, Y: -tr.Rotation.Y, Z: -tr.Rotation.Z}
-								}
-								prev_quat[bi] = tr.Rotation
-								tracks[bi].Position = append(tracks[bi].Position, animations.VectorKey{Time: time, Value: tr.Position})
-								tracks[bi].Scale = append(tracks[bi].Scale, animations.VectorKey{Time: time, Value: tr.Scale})
-								tracks[bi].Rotation = append(tracks[bi].Rotation, animations.QuatKey{Time: time, Value: tr.Rotation})
 
 							}
+							for i := range tracks {
+								clip.Tracks = append(clip.Tracks, tracks[i])
+							}
+							pack.Clips[clip.ID] = clip
 
+						} else {
+							return nil, fmt.Errorf("blenderasset.Compile: Clip %s has fewer than two frames", cc.Action)
 						}
-						for i := range tracks {
-							clip.Tracks = append(clip.Tracks, tracks[i])
-						}
-						pack.Clips[clip.ID] = clip
 
-					} else {
-						return nil, fmt.Errorf("blenderasset.Compile: Clip %s has fewer than two frames", cc.Action)
 					}
 
 				}

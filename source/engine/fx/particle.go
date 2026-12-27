@@ -11,4 +11,5 @@ type particle struct {
 	colA, colB    [4]float32
 	cell          uint8
 	additive      bool
+	plasma        bool
 }

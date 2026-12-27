@@ -4,10 +4,10 @@ import "gokeen/game/session"
 import "encoding/binary"
 import "math"
 
-// EncodeInput packs one command into a fixed 32-byte UDP datagram.
+// EncodeInput packs one command into a fixed 56-byte UDP datagram.
 func EncodeInput(token, seq uint32, cmd session.Command) []byte {
 
-	buf := make([]byte, 32)
+	buf := make([]byte, 56)
 	copy(buf[0:4], inputMagic[:])
 	binary.LittleEndian.PutUint32(buf[4:8], token)
 	binary.LittleEndian.PutUint32(buf[8:12], seq)

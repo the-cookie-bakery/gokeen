@@ -62,40 +62,48 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 																	if err := read(&charge); err == nil {
 																		if err := read(&magazine); err == nil {
 
-																			var focus uint32
-																			if err := read(&focus); err == nil {
+																			var keys uint8
+																			if err := read(&keys); err == nil {
 
-																				a.Focus = session.ActorID(focus)
-																				a.ID = session.ActorID(id)
-																				a.Kind = session.ActorKind(kind)
-																				a.Team = session.Team(team)
-																				a.Owner = int(owner)
-																				a.Alive = flags&1 != 0
-																				a.Grounded = flags&2 != 0
-																				a.Reloading = flags&4 != 0
-																				a.ChargeHit = flags&8 != 0
-																				a.PogoEnabled = flags&16 != 0
-																				a.HasGun = flags&32 != 0
-																				a.Health = int(health)
-																				a.MaxHealth = int(max_health)
-																				a.Position = maths.V3(vals[0], vals[1], vals[2])
-																				a.Velocity = maths.V3(vals[3], vals[4], vals[5])
-																				a.Yaw = vals[6]
-																				a.Pitch = vals[7]
-																				a.ChargeTimer = vals[8]
-																				a.ReloadTimer = vals[9]
-																				a.RespawnTimer = vals[10]
-																				a.SpawnProtection = vals[11]
-																				a.HitFlash = vals[12]
-																				a.Charge = session.ChargeState(charge)
-																				a.Magazine = int(magazine)
-																				if a.Kind == session.KindKeen {
+																				var focus uint32
+																				if err := read(&focus); err == nil {
 
-																					a.Weapon.ReloadTime = 1.25
-																					a.Weapon.Magazine = 24
+																					a.Focus = session.ActorID(focus)
+																					a.ID = session.ActorID(id)
+																					a.Kind = session.ActorKind(kind)
+																					a.Team = session.Team(team)
+																					a.Owner = int(owner)
+																					a.Alive = flags&1 != 0
+																					a.Grounded = flags&2 != 0
+																					a.Reloading = flags&4 != 0
+																					a.ChargeHit = flags&8 != 0
+																					a.PogoEnabled = flags&16 != 0
+																					a.HasGun = flags&32 != 0
+																					a.Health = int(health)
+																					a.MaxHealth = int(max_health)
+																					a.Position = maths.V3(vals[0], vals[1], vals[2])
+																					a.Velocity = maths.V3(vals[3], vals[4], vals[5])
+																					a.Yaw = vals[6]
+																					a.Pitch = vals[7]
+																					a.ChargeTimer = vals[8]
+																					a.ReloadTimer = vals[9]
+																					a.RespawnTimer = vals[10]
+																					a.SpawnProtection = vals[11]
+																					a.HitFlash = vals[12]
+																					a.Charge = session.ChargeState(charge)
+																					a.Magazine = int(magazine)
+																					a.Keys = keys
+																					if a.Kind == session.KindKeen {
 
+																						a.Weapon.ReloadTime = 1.25
+																						a.Weapon.Magazine = 24
+
+																					}
+																					snap.Actors = append(snap.Actors, a)
+
+																				} else {
+																					return 0, 0, snap, err
 																				}
-																				snap.Actors = append(snap.Actors, a)
 
 																			} else {
 																				return 0, 0, snap, err
@@ -159,6 +167,62 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 												}
 
 											}
+											var keydoor_count uint16
+											if err := read(&keydoor_count); err == nil {
+
+												if keydoor_count > 255 {
+													return 0, 0, snap, errors.New("invalid key door count")
+												}
+												snap.KeyDoors = make([]session.KeyDoorView, 0, keydoor_count)
+												for i := 0; i < int(keydoor_count); i++ {
+
+													id, err := decodeSnapshotString(rd)
+													if err == nil {
+
+														var flags uint8
+														if err := read(&flags); err == nil {
+															snap.KeyDoors = append(snap.KeyDoors, session.KeyDoorView{ID: id, Open: flags&1 != 0})
+														} else {
+															return 0, 0, snap, err
+														}
+
+													} else {
+														return 0, 0, snap, err
+													}
+
+												}
+
+											} else {
+												return 0, 0, snap, err
+											}
+											var pickup_count uint16
+											if err := read(&pickup_count); err == nil {
+
+												if pickup_count > 255 {
+													return 0, 0, snap, errors.New("invalid pickup count")
+												}
+												snap.Pickups = make([]session.PickupView, 0, pickup_count)
+												for i := 0; i < int(pickup_count); i++ {
+
+													id, err := decodeSnapshotString(rd)
+													if err == nil {
+
+														var flags uint8
+														if err := read(&flags); err == nil {
+															snap.Pickups = append(snap.Pickups, session.PickupView{ID: id, Collected: flags&1 != 0})
+														} else {
+															return 0, 0, snap, err
+														}
+
+													} else {
+														return 0, 0, snap, err
+													}
+
+												}
+
+											} else {
+												return 0, 0, snap, err
+											}
 											if err := decodeScriptState(rd, &snap); err == nil {
 
 												var ev_count uint16
@@ -218,7 +282,7 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 																									ev.Point = maths.V3(vals[6], vals[7], vals[8])
 																									ev.Normal = maths.V3(vals[9], vals[10], vals[11])
 
-																								case session.EventYorpAttack:
+																								case session.EventYorpAttack, session.EventVorticonSpit, session.EventPlasma, session.EventPlasmaImpact:
 																									ev.Origin = maths.V3(vals[0], vals[1], vals[2])
 																									ev.Direction = maths.V3(vals[3], vals[4], vals[5])
 																									ev.Point = maths.V3(vals[6], vals[7], vals[8])

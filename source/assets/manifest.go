@@ -18,4 +18,5 @@ var validAssetCategories = map[string]bool{
 	"effect":      true,
 	"level":       true,
 	"debug":       true,
+	"font":        true,
 }

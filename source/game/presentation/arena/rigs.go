@@ -1,3 +1,3 @@
 package arena
 
-const PlayerModelScale = float32(0.036)
+const PlayerModelScale = float32(1.0)

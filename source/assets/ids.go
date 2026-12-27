@@ -24,3 +24,7 @@ const (
 // R,G = normal XY (0..1, OpenGL +Y), B = roughness, A = metallic.
 // The normal Z component is reconstructed in the shader.
 const MaterialLayerFlagSurface uint32 = 1 << 30
+
+// MaterialLayerFlagUnlit marks a material whose albedo is drawn without scene
+// lighting or tone mapping so UI/palette art keeps its exact colors in-world.
+const MaterialLayerFlagUnlit uint32 = 1 << 29

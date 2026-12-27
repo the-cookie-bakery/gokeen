@@ -80,9 +80,13 @@ func (g *Audio) HandleEvents(events []session.Event, localID session.ActorID, lo
 	for _, ev := range events {
 		switch ev.Type {
 
+		case session.EventPlasma:
+			g.playSpatialSound("shared/audio/audio/enemy_robot_plasma", ev.Origin, .56, 1, 65, 12)
 		case session.EventShot:
 			pitch := 0.97 + float32(ev.Tick%7)*0.01
-			if ev.Actor == localID {
+			if kind_of(ev.Actor) == session.KindVorticonGrunt {
+				g.playSpatialSound("shared/audio/audio/enemy_vorticon_grunt_zap", ev.Origin, .56, pitch, 75, 10)
+			} else if ev.Actor == localID {
 				g.playLocalSound("shared/audio/audio/weapon_laser_fire", 0.55, pitch)
 			} else {
 				g.playSpatialSound("shared/audio/audio/weapon_laser_fire", ev.Origin, 0.52, pitch, 75, 10)
@@ -126,6 +130,8 @@ func (g *Audio) HandleEvents(events []session.Event, localID session.ActorID, lo
 			case session.KindYorp:
 				g.playSpatialSound("shared/audio/audio/enemy_yorp_die", ev.Point, 0.72, 0.96+float32(ev.Target%5)*0.02, 55, 18)
 
+			case session.KindRobot:
+				g.playSpatialSound("shared/audio/audio/enemy_robot_break", ev.Point, .82, 1, 65, 20)
 			case session.KindGarg:
 				g.playSpatialSound("shared/audio/audio/enemy_garg_die", ev.Point, 0.82, 0.97+float32(ev.Target%3)*0.02, 65, 20)
 
@@ -159,6 +165,14 @@ func (g *Audio) HandleEvents(events []session.Event, localID session.ActorID, lo
 		case session.EventYorpAttack:
 			g.playSpatialSound("shared/audio/audio/enemy_yorp_attack", ev.Point, 0.52, 1.0, 30, 14)
 
+		case session.EventVorticonSlash:
+			id := "shared/audio/audio/enemy_vorticon_guard_slash"
+			if kind_of(ev.Actor) == session.KindVorticonNinja {
+				id = "shared/audio/audio/enemy_vorticon_ninja_slash"
+			}
+			g.playSpatialSound(id, ev.Point, .62, 1, 36, 16)
+		case session.EventVorticonSpit:
+			g.playSpatialSound("shared/audio/audio/enemy_vorticon_woman_spit", ev.Origin, .68, 1, 42, 16)
 		case session.EventGargBite:
 			g.playSpatialSound("shared/audio/audio/enemy_garg_bite", ev.Point, 0.62, 1.0, 36, 16)
 

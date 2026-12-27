@@ -73,6 +73,7 @@ func EncodeSnapshot(token, ack_seq uint32, snap session.Snapshot) ([]byte, error
 													}
 													buf.WriteByte(uint8(a.Charge))
 													buf.WriteByte(uint8(a.Magazine))
+													buf.WriteByte(a.Keys)
 													if err := write(uint32(a.Focus)); err != nil {
 														return nil, err
 													}
@@ -111,6 +112,50 @@ func EncodeSnapshot(token, ack_seq uint32, snap session.Snapshot) ([]byte, error
 											}
 											buf.WriteByte(e.State)
 
+										}
+										if len(snap.KeyDoors) > 255 || len(snap.Pickups) > 255 {
+											return nil, fmt.Errorf("netplay.EncodeSnapshot: Too many keycard objects")
+										} else if err := write(uint16(len(snap.KeyDoors))); err == nil {
+
+											for _, kd := range snap.KeyDoors {
+
+												if err := encodeSnapshotString(buf, kd.ID); err == nil {
+
+													var flags uint8
+													if kd.Open == true {
+														flags = 1
+													}
+													buf.WriteByte(flags)
+
+												} else {
+													return nil, err
+												}
+
+											}
+											if err := write(uint16(len(snap.Pickups))); err == nil {
+
+												for _, pickup := range snap.Pickups {
+
+													if err := encodeSnapshotString(buf, pickup.ID); err == nil {
+
+														var flags uint8
+														if pickup.Collected == true {
+															flags = 1
+														}
+														buf.WriteByte(flags)
+
+													} else {
+														return nil, err
+													}
+
+												}
+
+											} else {
+												return nil, err
+											}
+
+										} else {
+											return nil, err
 										}
 										if err := encodeScriptState(buf, snap); err == nil {
 
@@ -162,7 +207,7 @@ func EncodeSnapshot(token, ack_seq uint32, snap session.Snapshot) ([]byte, error
 																			case session.EventShot, session.EventShotBeam:
 																				vals = all[:12]
 
-																			case session.EventYorpAttack:
+																			case session.EventYorpAttack, session.EventVorticonSpit, session.EventPlasma, session.EventPlasmaImpact:
 																				vals = append(vals, all[0:6]...)
 																				vals = append(vals, all[6:9]...)
 

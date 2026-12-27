@@ -50,6 +50,43 @@ func waitFor(t *testing.T, what string, timeout time.Duration, cond func() bool)
 
 }
 
+func TestVorticonSnapshot(t *testing.T) {
+	point := maths.V3(2, 1, 3)
+	dir := maths.V3(0, 0, 1)
+	snap := session.Snapshot{
+		Actors: []session.Actor{
+			{ID: 2, Kind: session.KindVorticonGuard},
+			{ID: 3, Kind: session.KindVorticonGrunt},
+			{ID: 4, Kind: session.KindVorticonNinja},
+			{ID: 5, Kind: session.KindVorticonWoman},
+		},
+		Events: []session.Event{
+			{Type: session.EventVorticonSlash, Actor: 4, Target: 1, Point: point, Direction: dir},
+			{Type: session.EventVorticonSpit, Actor: 5, Target: 1, Point: point, Direction: dir, Origin: maths.V3(2, 1, 0)},
+			{Type: session.EventBurn, Actor: 5, Target: 1, Point: point},
+		},
+	}
+	data, err := EncodeSnapshot(1, 1, snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, got, err := DecodeSnapshot(data)
+	if err != nil || len(got.Events) != len(snap.Events) || len(got.Actors) != len(snap.Actors) {
+		t.Fatalf("snapshot: %v, %v", got, err)
+	}
+	for i, a := range snap.Actors {
+		if got.Actors[i].Kind != a.Kind {
+			t.Fatalf("lost actor kind %v", a.Kind)
+		}
+	}
+	for i, ev := range snap.Events {
+		e := got.Events[i]
+		if e.Type != ev.Type || e.Actor != ev.Actor || e.Target != ev.Target || e.Point != ev.Point || e.Origin != ev.Origin || e.Direction != ev.Direction {
+			t.Fatalf("got %+v, want %+v", e, ev)
+		}
+	}
+}
+
 func TestInputAndSnapshotRoundTrip(t *testing.T) {
 
 	cmd := session.Command{Forward: 1, Strafe: -0.5, Yaw: 1.25, Pitch: -0.2, Jump: true, Fire: true, Reload: true, Climb: 1}

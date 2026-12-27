@@ -3,31 +3,12 @@
 	"style": "shared",
 	"assets": [
 		{
-			"id": "shared/mesh/character/keen",
-			"kind": "mesh",
+			"id": "shared/font/font/standard_galactic_alphabet",
+			"kind": "font",
 			"style": "shared",
-			"category": "character",
-			"group": "keen",
-			"path": "characters/keen/keen.blend",
-			"mesh_id": "shared/mesh/character/keen"
-		},
-		{
-			"id": "shared/mesh/character/keen_dead",
-			"kind": "mesh",
-			"style": "shared",
-			"category": "character",
-			"group": "keen",
-			"path": "characters/keen/keen_dead.blend",
-			"mesh_id": "shared/mesh/character/keen_dead"
-		},
-		{
-			"id": "shared/mesh/character/keen_pogo",
-			"kind": "mesh",
-			"style": "shared",
-			"category": "character",
-			"group": "keen",
-			"path": "characters/keen/keen_pogo.blend",
-			"mesh_id": "shared/mesh/character/keen_pogo"
+			"category": "font",
+			"group": "standard_galactic_alphabet",
+			"path": "fonts/standard_galactic_alphabet/standard-galactic-alphabet-b1-9-pre3.otf"
 		},
 		{
 			"id": "shared/mesh/character/keen_skinned",
@@ -48,6 +29,150 @@
 			"mesh_id": "shared/mesh/debug/cube"
 		},
 		{
+			"id": "shared/mesh/door/keycard_a",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_a",
+			"path": "doors/keycard_a/keycard_a.blend",
+			"mesh_id": "shared/mesh/door/keycard_a"
+		},
+		{
+			"id": "shared/mesh/door/keycard_a_leaf",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_a_leaf",
+			"path": "doors/keycard_a_leaf/keycard_a_leaf.blend",
+			"mesh_id": "shared/mesh/door/keycard_a_leaf"
+		},
+		{
+			"id": "shared/mesh/door/keycard_b",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_b",
+			"path": "doors/keycard_b/keycard_b.blend",
+			"mesh_id": "shared/mesh/door/keycard_b"
+		},
+		{
+			"id": "shared/mesh/door/keycard_b_leaf",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_b_leaf",
+			"path": "doors/keycard_b_leaf/keycard_b_leaf.blend",
+			"mesh_id": "shared/mesh/door/keycard_b_leaf"
+		},
+		{
+			"id": "shared/mesh/door/keycard_c",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_c",
+			"path": "doors/keycard_c/keycard_c.blend",
+			"mesh_id": "shared/mesh/door/keycard_c"
+		},
+		{
+			"id": "shared/mesh/door/keycard_c_leaf",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_c_leaf",
+			"path": "doors/keycard_c_leaf/keycard_c_leaf.blend",
+			"mesh_id": "shared/mesh/door/keycard_c_leaf"
+		},
+		{
+			"id": "shared/mesh/door/keycard_d",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_d",
+			"path": "doors/keycard_d/keycard_d.blend",
+			"mesh_id": "shared/mesh/door/keycard_d"
+		},
+		{
+			"id": "shared/mesh/door/keycard_d_leaf",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_d_leaf",
+			"path": "doors/keycard_d_leaf/keycard_d_leaf.blend",
+			"mesh_id": "shared/mesh/door/keycard_d_leaf"
+		},
+		{
+			"id": "shared/mesh/door/keycard_e",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_e",
+			"path": "doors/keycard_e/keycard_e.blend",
+			"mesh_id": "shared/mesh/door/keycard_e"
+		},
+		{
+			"id": "shared/mesh/door/keycard_e_leaf",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_e_leaf",
+			"path": "doors/keycard_e_leaf/keycard_e_leaf.blend",
+			"mesh_id": "shared/mesh/door/keycard_e_leaf"
+		},
+		{
+			"id": "shared/mesh/door/keycard_f",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_f",
+			"path": "doors/keycard_f/keycard_f.blend",
+			"mesh_id": "shared/mesh/door/keycard_f"
+		},
+		{
+			"id": "shared/mesh/door/keycard_f_leaf",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_f_leaf",
+			"path": "doors/keycard_f_leaf/keycard_f_leaf.blend",
+			"mesh_id": "shared/mesh/door/keycard_f_leaf"
+		},
+		{
+			"id": "shared/mesh/door/keycard_g",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_g",
+			"path": "doors/keycard_g/keycard_g.blend",
+			"mesh_id": "shared/mesh/door/keycard_g"
+		},
+		{
+			"id": "shared/mesh/door/keycard_g_leaf",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_g_leaf",
+			"path": "doors/keycard_g_leaf/keycard_g_leaf.blend",
+			"mesh_id": "shared/mesh/door/keycard_g_leaf"
+		},
+		{
+			"id": "shared/mesh/door/keycard_h",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_h",
+			"path": "doors/keycard_h/keycard_h.blend",
+			"mesh_id": "shared/mesh/door/keycard_h"
+		},
+		{
+			"id": "shared/mesh/door/keycard_h_leaf",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "door",
+			"group": "keycard_h_leaf",
+			"path": "doors/keycard_h_leaf/keycard_h_leaf.blend",
+			"mesh_id": "shared/mesh/door/keycard_h_leaf"
+		},
+		{
 			"id": "shared/mesh/effect/laser_bolt",
 			"kind": "mesh",
 			"style": "shared",
@@ -66,13 +191,49 @@
 			"mesh_id": "shared/mesh/enemy/garg"
 		},
 		{
-			"id": "shared/mesh/enemy/vorticon",
+			"id": "shared/mesh/enemy/robot",
 			"kind": "mesh",
 			"style": "shared",
 			"category": "enemy",
-			"group": "vorticon",
-			"path": "enemies/vorticon/vorticon.blend",
-			"mesh_id": "shared/mesh/enemy/vorticon"
+			"group": "robot",
+			"path": "enemies/robot/robot.blend",
+			"mesh_id": "shared/mesh/enemy/robot"
+		},
+		{
+			"id": "shared/mesh/enemy/vorticon_grunt",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "enemy",
+			"group": "vorticon_grunt",
+			"path": "enemies/vorticon_grunt/vorticon_grunt.blend",
+			"mesh_id": "shared/mesh/enemy/vorticon_grunt"
+		},
+		{
+			"id": "shared/mesh/enemy/vorticon_guard",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "enemy",
+			"group": "vorticon_guard",
+			"path": "enemies/vorticon_guard/vorticon_guard.blend",
+			"mesh_id": "shared/mesh/enemy/vorticon_guard"
+		},
+		{
+			"id": "shared/mesh/enemy/vorticon_ninja",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "enemy",
+			"group": "vorticon_ninja",
+			"path": "enemies/vorticon_ninja/vorticon_ninja.blend",
+			"mesh_id": "shared/mesh/enemy/vorticon_ninja"
+		},
+		{
+			"id": "shared/mesh/enemy/vorticon_woman",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "enemy",
+			"group": "vorticon_woman",
+			"path": "enemies/vorticon_woman/vorticon_woman.blend",
+			"mesh_id": "shared/mesh/enemy/vorticon_woman"
 		},
 		{
 			"id": "shared/mesh/enemy/yorp",
@@ -100,6 +261,78 @@
 			"group": "key",
 			"path": "items/key/key.blend",
 			"mesh_id": "shared/mesh/item/key"
+		},
+		{
+			"id": "shared/mesh/item/keycard_a",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "keycard_a",
+			"path": "items/keycard_a/keycard_a.blend",
+			"mesh_id": "shared/mesh/item/keycard_a"
+		},
+		{
+			"id": "shared/mesh/item/keycard_b",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "keycard_b",
+			"path": "items/keycard_b/keycard_b.blend",
+			"mesh_id": "shared/mesh/item/keycard_b"
+		},
+		{
+			"id": "shared/mesh/item/keycard_c",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "keycard_c",
+			"path": "items/keycard_c/keycard_c.blend",
+			"mesh_id": "shared/mesh/item/keycard_c"
+		},
+		{
+			"id": "shared/mesh/item/keycard_d",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "keycard_d",
+			"path": "items/keycard_d/keycard_d.blend",
+			"mesh_id": "shared/mesh/item/keycard_d"
+		},
+		{
+			"id": "shared/mesh/item/keycard_e",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "keycard_e",
+			"path": "items/keycard_e/keycard_e.blend",
+			"mesh_id": "shared/mesh/item/keycard_e"
+		},
+		{
+			"id": "shared/mesh/item/keycard_f",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "keycard_f",
+			"path": "items/keycard_f/keycard_f.blend",
+			"mesh_id": "shared/mesh/item/keycard_f"
+		},
+		{
+			"id": "shared/mesh/item/keycard_g",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "keycard_g",
+			"path": "items/keycard_g/keycard_g.blend",
+			"mesh_id": "shared/mesh/item/keycard_g"
+		},
+		{
+			"id": "shared/mesh/item/keycard_h",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "keycard_h",
+			"path": "items/keycard_h/keycard_h.blend",
+			"mesh_id": "shared/mesh/item/keycard_h"
 		},
 		{
 			"id": "shared/mesh/item/pizza",

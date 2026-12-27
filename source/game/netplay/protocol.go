@@ -5,7 +5,7 @@ package netplay
 import "gokeen/game/session"
 
 const (
-	ProtocolVersion = 7
+	ProtocolVersion = 11
 	DiscoveryPort   = 27114
 	DefaultPort     = 27115
 	MaxPlayersLimit = 8
@@ -44,6 +44,11 @@ var eventTypeCodes = map[session.EventType]uint8{
 	session.EventShotBeam:          25,
 	session.EventObjectiveComplete: 26,
 	session.EventScript:            27,
+	session.EventVorticonSlash:     28,
+	session.EventVorticonSpit:      29,
+	session.EventBurn:              30,
+	session.EventPlasma: 31,
+	session.EventPlasmaImpact: 32,
 }
 
 var codeEventTypes = func() map[uint8]session.EventType {

@@ -15,7 +15,9 @@ func spawnPointMatches(point_kind string, actor_kind ActorKind) bool {
 		return point_kind == "garg_spawn" || point_kind == "garg"
 
 	case KindVorticon:
-		return point_kind == "vorticon_spawn" || point_kind == "vorticon"
+		return point_kind == "vorticon_spawn" || point_kind == "vorticon" || point_kind == "vorticon_guard_spawn"
+	case KindVorticonGrunt, KindVorticonNinja, KindVorticonWoman, KindRobot:
+		return point_kind == actor_kind.String()+"_spawn" || point_kind == actor_kind.String()
 
 	default:
 		return false

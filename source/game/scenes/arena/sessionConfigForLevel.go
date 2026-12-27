@@ -42,11 +42,19 @@ func sessionConfigForLevel(level *levels.Level, players []session.PlayerConfig, 
 			case "yorp_spawn":
 				cfg.YorpCount++
 
+			case "robot_spawn":
+				cfg.RobotCount++
 			case "garg_spawn":
 				cfg.GargCount++
 
-			case "vorticon_spawn":
+			case "vorticon_spawn", "vorticon_guard_spawn":
 				cfg.VorticonCount++
+			case "vorticon_grunt_spawn":
+				cfg.VorticonGruntCount++
+			case "vorticon_ninja_spawn":
+				cfg.VorticonNinjaCount++
+			case "vorticon_woman_spawn":
+				cfg.VorticonWomanCount++
 
 			}
 

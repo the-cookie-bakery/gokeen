@@ -5,6 +5,7 @@ import "gokeen/engine/animations"
 import "gokeen/engine/fx"
 import maths "gokeen/engine/mathematics"
 import "gokeen/game/session"
+import "gokeen/levels"
 import "math"
 import "testing"
 
@@ -124,10 +125,22 @@ func TestBlendAssetsLoadNewEnemyContent(t *testing.T) {
 
 	store := loadRigStore(t)
 	// Compile-time/runtime sanity that the reworked clips and skeletons exist.
-	_ = animations.ClipID("shared/clip/enemy/vorticon_idle")
-	for _, id := range []assets.MeshID{"shared/mesh/enemy/yorp", "shared/mesh/enemy/garg", "shared/mesh/enemy/vorticon"} {
+	for _, state := range levels.ShowcaseStates("keen") {
+		clip := animations.ClipID("shared/clip/character/keen_" + state)
+		if _, err := store.Clip(clip); err != nil {
+			t.Fatalf("missing animation %s: %v", clip, err)
+		}
+	}
+	for _, kind := range []string{"yorp", "garg", "robot", "vorticon_guard", "vorticon_grunt", "vorticon_ninja", "vorticon_woman"} {
+		id := assets.MeshID("shared/mesh/enemy/" + kind)
 		if _, err := store.Mesh(id); err != nil {
 			t.Fatalf("missing mesh %s: %v", id, err)
+		}
+		for _, state := range levels.ShowcaseStates(kind) {
+			clip := animations.ClipID("shared/clip/enemy/" + kind + "_" + state)
+			if _, err := store.Clip(clip); err != nil {
+				t.Fatalf("missing animation %s: %v", clip, err)
+			}
 		}
 	}
 

@@ -1,11 +1,13 @@
 package arena
 
+import "gokeen/assets"
 import maths "gokeen/engine/mathematics"
 import "gokeen/engine/renderers/vulkan"
+import "gokeen/game/presentation"
 import "gokeen/game/session"
 import "fmt"
 
-func SetupMechanics(renderer *vulkan.Renderer, elevators []session.ElevatorView, doors []session.DoorView) (*Mechanics, error) {
+func SetupMechanics(renderer *vulkan.Renderer, store *assets.Store, elevators []session.ElevatorView, doors []session.DoorView, key_doors []session.KeyDoorView, pickups []session.PickupView) (*Mechanics, error) {
 
 	mv := &Mechanics{}
 	for _, e := range elevators {
@@ -23,6 +25,7 @@ func SetupMechanics(renderer *vulkan.Renderer, elevators []session.ElevatorView,
 		}
 
 	}
+
 	frame_color := [4]float32{0.20, 0.30, 0.46, 1}
 	frame_glow := [3]float32{0.025, 0.10, 0.18}
 	for _, d := range doors {
@@ -59,6 +62,56 @@ func SetupMechanics(renderer *vulkan.Renderer, elevators []session.ElevatorView,
 
 			} else {
 				return nil, fmt.Errorf("arena.SetupMechanics: Door frame %q: %w", d.ID, err)
+			}
+
+		}
+
+	}
+
+	if store != nil {
+
+		for _, kd := range key_doors {
+
+			if kd.Card == "" {
+				continue
+			}
+			mesh_id := assets.MeshID("shared/mesh/door/keycard_" + kd.Card)
+			frame, err := presentation.AddMeshInstance(renderer, store, mesh_id)
+			if err == nil {
+
+				leaf_id := assets.MeshID("shared/mesh/door/keycard_" + kd.Card + "_leaf")
+				leaf, leaf_err := presentation.AddMeshInstance(renderer, store, leaf_id)
+				if leaf_err == nil {
+
+					frame.SetTransform(maths.M4Scale(maths.Vec3{}))
+					leaf.SetTransform(maths.M4Scale(maths.Vec3{}))
+					mv.keyDoors = append(mv.keyDoors, keyDoorVisual{id: kd.ID, frame: frame, leaf: leaf, open: kd.Open})
+
+				} else {
+					return nil, fmt.Errorf("arena.SetupMechanics: Keycard door leaf %q: %w", kd.ID, leaf_err)
+				}
+
+			} else {
+				return nil, fmt.Errorf("arena.SetupMechanics: Keycard door %q: %w", kd.ID, err)
+			}
+
+		}
+		for i, p := range pickups {
+
+			if p.Card == "" {
+				continue
+			}
+			mesh_id := assets.MeshID("shared/mesh/item/keycard_" + p.Card)
+			inst, err := presentation.AddMeshInstance(renderer, store, mesh_id)
+			if err == nil {
+
+				inst.SetTransform(maths.M4Scale(maths.Vec3{}))
+				mv.pickups = append(mv.pickups, pickupVisual{
+					id: p.ID, inst: inst, position: p.Position, phase: float32(i) * 0.73, collected: p.Collected,
+				})
+
+			} else {
+				return nil, fmt.Errorf("arena.SetupMechanics: Keycard pickup %q: %w", p.ID, err)
 			}
 
 		}

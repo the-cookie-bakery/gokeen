@@ -6,6 +6,7 @@ import maths "gokeen/engine/mathematics"
 import "gokeen/engine/renderers/vulkan"
 import "gokeen/game/presentation"
 import "gokeen/game/session"
+import "gokeen/levels"
 import "fmt"
 import "math"
 
@@ -42,9 +43,25 @@ func (v *Visual) handleEvent(ev session.Event, localID session.ActorID) {
 
 		}
 
+	case session.EventPlasma:
+		if ev.Actor == v.actor.ID {
+			v.fireTtl = .16
+		}
 	case session.EventShot:
 		if ev.Actor == v.actor.ID && ev.Actor != localID {
 			v.fireTtl = 0.16
+			if v.actor.Kind == session.KindVorticonGrunt {
+				v.fireTtl = .59
+			}
+		}
+	case session.EventVorticonSlash, session.EventVorticonSpit:
+		if ev.Actor == v.actor.ID {
+			v.attackTtl = .65
+			if ev.Type == session.EventVorticonSpit {
+				v.attackTtl = .79
+			} else if v.actor.Kind == session.KindVorticonNinja {
+				v.attackTtl = .46
+			}
 		}
 
 	case session.EventYorpAttack, session.EventGargBite:
@@ -56,6 +73,7 @@ func (v *Visual) handleEvent(ev session.Event, localID session.ActorID) {
 		if ev.Actor == v.actor.ID {
 
 			v.hitTtl, v.fireTtl, v.attackTtl = 0, 0, 0
+			v.wasAirborne, v.landTTL = false, 0
 			v.zapTTL, v.zapPhase, v.zapSeed, v.zapSeedSet = 0, 0, 0, false
 			v.dissolve, v.mouthOpen = 0, 0
 			v.deathReady, v.splatterStarted, v.splatterFor = false, false, 0
@@ -200,7 +218,7 @@ func (v *Visual) applyZapConvulsion(local []maths.Transform) {
 		apply("eye_r_01", -0.075*amt*j2, 0, 0.065*amt*j3)
 		apply("jaw", 0.060*amt*j3, 0, 0)
 
-	} else if v.actor.Kind == session.KindVorticon {
+	} else if v.actor.Kind.IsVorticon() {
 
 		apply("spine_01", 0.050*amt*j2, 0, 0.045*amt*j1)
 		apply("spine_02", 0.040*amt*j3, 0, 0.035*amt*j2)
@@ -355,7 +373,7 @@ func (v *Visual) beginEnemyDeath() {
 		v.deathStagger = 0.24 + 0.08*r1
 		v.deathFallDur = 0.55 + 0.16*r2
 
-	} else if v.actor.Kind == session.KindVorticon {
+	} else if v.actor.Kind.IsVorticon() {
 
 		v.deathStagger = 0.18 + 0.07*r1
 		v.deathFallDur = 0.50 + 0.14*r2
@@ -426,6 +444,8 @@ type Visual struct {
 	actor          *session.Actor
 	yorp           *vulkan.SkinnedInstance
 	garg           *vulkan.SkinnedInstance
+	robot          *vulkan.SkinnedInstance
+	robotLocked    bool
 	vorticon       *vulkan.SkinnedInstance
 	keen           *vulkan.SkinnedInstance
 	gun            *vulkan.MeshInstance
@@ -445,6 +465,8 @@ type Visual struct {
 	hitDir            maths.Vec3
 	fireTtl           float32
 	attackTtl         float32
+	wasAirborne       bool
+	landTTL           float32
 	eyeImpulsePending bool
 	zapTTL            float32
 	zapPhase          float32
@@ -471,10 +493,11 @@ func NewVisual(store *assets.Store, renderer *vulkan.Renderer, actor *session.Ac
 		switch actor.Kind {
 
 		case session.KindKeen:
-			inst, err := presentation.AddSkinnedInstance(renderer, store, "shared/mesh/character/keen_skinned", map[string]animations.ClipID{
-				"walk": "shared/clip/character/keen_walk", "shoot": "shared/clip/character/keen_shoot",
-				"jump": "shared/clip/character/keen_jump", "die": "shared/clip/character/keen_die",
-			})
+			keen_clips := make(map[string]animations.ClipID)
+			for _, state := range levels.ShowcaseStates("keen") {
+				keen_clips[state] = animations.ClipID("shared/clip/character/keen_" + state)
+			}
+			inst, err := presentation.AddSkinnedInstance(renderer, store, "shared/mesh/character/keen_skinned", keen_clips)
 			if err == nil {
 
 				inst.SetClip("walk")
@@ -499,10 +522,11 @@ func NewVisual(store *assets.Store, renderer *vulkan.Renderer, actor *session.Ac
 			}
 
 		case session.KindYorp:
-			inst, err := presentation.AddSkinnedInstance(renderer, store, "shared/mesh/enemy/yorp", map[string]animations.ClipID{
-				"walk": "shared/clip/enemy/yorp_walk", "think": "shared/clip/enemy/yorp_think",
-				"think2": "shared/clip/enemy/yorp_think2", "conk": "shared/clip/enemy/yorp_conk", "die": "shared/clip/enemy/yorp_die",
-			})
+			yorp_clips := make(map[string]animations.ClipID)
+			for _, state := range levels.ShowcaseStates("yorp") {
+				yorp_clips[state] = animations.ClipID("shared/clip/enemy/yorp_" + state)
+			}
+			inst, err := presentation.AddSkinnedInstance(renderer, store, "shared/mesh/enemy/yorp", yorp_clips)
 			if err == nil {
 
 				inst.SetClip("walk")
@@ -516,13 +540,11 @@ func NewVisual(store *assets.Store, renderer *vulkan.Renderer, actor *session.Ac
 			}
 
 		case session.KindGarg:
-			inst, err := presentation.AddSkinnedInstance(renderer, store, "shared/mesh/enemy/garg", map[string]animations.ClipID{
-				"think": "shared/clip/enemy/garg_think",
-				"walk":  "shared/clip/enemy/garg_walk",
-				"run":   "shared/clip/enemy/garg_run",
-				"die":   "shared/clip/enemy/garg_die",
-				"dead":  "shared/clip/enemy/garg_dead",
-			})
+			garg_clips := make(map[string]animations.ClipID)
+			for _, state := range levels.ShowcaseStates("garg") {
+				garg_clips[state] = animations.ClipID("shared/clip/enemy/garg_" + state)
+			}
+			inst, err := presentation.AddSkinnedInstance(renderer, store, "shared/mesh/enemy/garg", garg_clips)
 			if err == nil {
 
 				inst.SetClip("think")
@@ -534,21 +556,29 @@ func NewVisual(store *assets.Store, renderer *vulkan.Renderer, actor *session.Ac
 				return nil, fmt.Errorf("arena.NewVisual: Add garg visual: %w", err)
 			}
 
-		case session.KindVorticon:
-			inst, err := presentation.AddSkinnedInstance(renderer, store, "shared/mesh/enemy/vorticon", map[string]animations.ClipID{
-				"idle": "shared/clip/enemy/vorticon_idle", "walk": "shared/clip/enemy/vorticon_walk",
-				"run": "shared/clip/enemy/vorticon_run", "aim": "shared/clip/enemy/vorticon_aim",
-				"fire": "shared/clip/enemy/vorticon_fire", "hurt": "shared/clip/enemy/vorticon_hurt",
-				"die": "shared/clip/enemy/vorticon_die",
-			})
+		case session.KindVorticonGuard, session.KindVorticonGrunt, session.KindVorticonNinja, session.KindVorticonWoman, session.KindRobot:
+			name := actor.Kind.String()
+			mesh := assets.MeshID("shared/mesh/enemy/" + name)
+			clips := make(map[string]animations.ClipID)
+			for _, state := range levels.ShowcaseStates(name) {
+				clips[state] = animations.ClipID("shared/clip/enemy/" + name + "_" + state)
+			}
+			inst, err := presentation.AddSkinnedInstance(renderer, store, mesh, clips)
 			if err == nil {
 
 				inst.SetClip("idle")
+				if actor.Kind == session.KindRobot {
+					v.robot = inst
+					break
+				}
 				v.vorticon = inst
-				attachRig(store, v, "shared/mesh/enemy/vorticon", vorticonRigSpec(scales.VorticonScale), "shared/clip/enemy/vorticon_idle")
+				spec := vorticonRigSpec(scales.VorticonScale)
+				spec.Name = name
+				v.dieDuration = alienDeathDuration(store, actor.Kind)
+				attachRig(store, v, mesh, spec, clips["idle"])
 
 			} else {
-				return nil, fmt.Errorf("arena.NewVisual: Add vorticon visual: %w", err)
+				return nil, fmt.Errorf("arena.NewVisual: Add %s visual: %w", name, err)
 			}
 
 		}

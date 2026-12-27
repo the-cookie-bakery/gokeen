@@ -2614,3 +2614,107 @@ int32_t gk_vk_submit_and_wait(VkDevice device, VkQueue queue, VkCommandBuffer cm
     vkDestroyFence(device, fence, NULL);
     return (int32_t)res;
 }
+
+int32_t gk_vk_create_device_headless(VkPhysicalDevice physical, uint32_t family, VkDevice *out) {
+    float priority = 1.0f;
+    VkDeviceQueueCreateInfo queue;
+    memset(&queue, 0, sizeof(queue));
+    queue.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+    queue.queueFamilyIndex = family;
+    queue.queueCount = 1;
+    queue.pQueuePriorities = &priority;
+    VkDeviceCreateInfo info;
+    memset(&info, 0, sizeof(info));
+    info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    info.queueCreateInfoCount = 1;
+    info.pQueueCreateInfos = &queue;
+    info.enabledExtensionCount = 0;
+    info.ppEnabledExtensionNames = NULL;
+    return (int32_t)vkCreateDevice(physical, &info, NULL, out);
+}
+
+int32_t gk_vk_create_offscreen_image(VkDevice device, VkPhysicalDevice physical, uint32_t width, uint32_t height,
+                                     VkFormat format, VkImage *image, VkDeviceMemory *memory, VkImageView *view) {
+    VkImageCreateInfo info;
+    memset(&info, 0, sizeof(info));
+    info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    info.imageType = VK_IMAGE_TYPE_2D;
+    info.extent.width = width;
+    info.extent.height = height;
+    info.extent.depth = 1;
+    info.mipLevels = 1;
+    info.arrayLayers = 1;
+    info.format = format;
+    info.tiling = VK_IMAGE_TILING_OPTIMAL;
+    info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    info.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    info.samples = VK_SAMPLE_COUNT_1_BIT;
+    info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    VkResult res = vkCreateImage(device, &info, NULL, image);
+    if (res != VK_SUCCESS) return (int32_t)res;
+    VkMemoryRequirements req;
+    vkGetImageMemoryRequirements(device, *image, &req);
+    uint32_t type = gk_find_memory_type(physical, req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (type == UINT32_MAX) {
+        vkDestroyImage(device, *image, NULL);
+        return (int32_t)VK_ERROR_FEATURE_NOT_PRESENT;
+    }
+    VkMemoryAllocateInfo alloc;
+    memset(&alloc, 0, sizeof(alloc));
+    alloc.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    alloc.allocationSize = req.size;
+    alloc.memoryTypeIndex = type;
+    res = vkAllocateMemory(device, &alloc, NULL, memory);
+    if (res != VK_SUCCESS) {
+        vkDestroyImage(device, *image, NULL);
+        return (int32_t)res;
+    }
+    vkBindImageMemory(device, *image, *memory, 0);
+    res = gk_vk_create_image_view(device, *image, format, view);
+    if (res != VK_SUCCESS) {
+        vkFreeMemory(device, *memory, NULL);
+        vkDestroyImage(device, *image, NULL);
+        return (int32_t)res;
+    }
+    return (int32_t)VK_SUCCESS;
+}
+
+int32_t gk_vk_create_final_render_pass_offscreen(VkDevice device, VkFormat color_format, VkRenderPass *out) {
+    return gk_create_single_color_pass(device, color_format, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, out);
+}
+
+void gk_vk_cmd_copy_image_to_buffer(VkCommandBuffer cmd, VkImage image, VkBuffer buffer, uint32_t width, uint32_t height) {
+    VkImageMemoryBarrier barrier;
+    memset(&barrier, 0, sizeof(barrier));
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = image;
+    barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    barrier.subresourceRange.baseMipLevel = 0;
+    barrier.subresourceRange.levelCount = 1;
+    barrier.subresourceRange.baseArrayLayer = 0;
+    barrier.subresourceRange.layerCount = 1;
+    barrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         0, 0, NULL, 0, NULL, 1, &barrier);
+    VkBufferImageCopy region;
+    memset(&region, 0, sizeof(region));
+    region.bufferOffset = 0;
+    region.bufferRowLength = 0;
+    region.bufferImageHeight = 0;
+    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.imageSubresource.mipLevel = 0;
+    region.imageSubresource.baseArrayLayer = 0;
+    region.imageSubresource.layerCount = 1;
+    region.imageOffset.x = 0;
+    region.imageOffset.y = 0;
+    region.imageOffset.z = 0;
+    region.imageExtent.width = width;
+    region.imageExtent.height = height;
+    region.imageExtent.depth = 1;
+    vkCmdCopyImageToBuffer(cmd, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer, 1, &region);
+}

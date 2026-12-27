@@ -20,7 +20,7 @@ type CameraRig struct {
 func NewCamera(level *levels.Level, world physics.Space, sim *session.Session, initial engcamera.Mode) *CameraRig {
 
 	first := &gamecamera.FirstPersonRig{FOV: 75 * maths.DegToRad}
-	third := &gamecamera.ThirdPersonRig{Distance: 6, Height: 1.6, Shoulder: 0.8, FOV: 75 * maths.DegToRad, Space: world}
+	third := &gamecamera.ThirdPersonRig{Distance: 4.5, Height: 0.9, Shoulder: 0.5, FOV: 75 * maths.DegToRad, Space: world}
 	controller := gamecamera.NewController(initial, first, third)
 	controller.SetTargetResolver(func(source_id string) (maths.Vec3, bool) {
 

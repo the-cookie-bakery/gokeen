@@ -70,6 +70,7 @@ func run(pack_path, level_dir, sources_root, raw_root string) error {
 							seen_raw := make(map[string]bool)
 							seen_asset_i_ds := make(map[string]bool)
 							raw_assets := 0
+							raw_fonts := 0
 							manifest_styles := make(map[string]bool)
 							for _, entry := range manifest_entries {
 
@@ -91,46 +92,83 @@ func run(pack_path, level_dir, sources_root, raw_root string) error {
 												if seen_asset_i_ds[asset.ID] == false {
 
 													seen_asset_i_ds[asset.ID] = true
-													if filepath.Ext(asset.Path) == ".blend" {
+													full_path := filepath.Join(raw_root, filepath.FromSlash(asset.Path))
+													rel, err := filepath.Rel(raw_root, full_path)
+													if err == nil && strings.HasPrefix(rel, "..") == false {
 
-														full_path := filepath.Join(raw_root, filepath.FromSlash(asset.Path))
-														rel, err := filepath.Rel(raw_root, full_path)
-														if (err != nil || strings.HasPrefix(rel, "..")) == false {
+														if filepath.Ext(asset.Path) == ".blend" {
 
-															info, err := os.Stat(full_path)
-															if err == nil {
+															info, stat_err := os.Stat(full_path)
+															if stat_err == nil {
+
+																if info.Size() == 0 {
+																	return fmt.Errorf("main.Run: Source asset %q is empty", asset.ID)
+																} else if blend_err := verifyBlendHeader(full_path); blend_err == nil {
+
+																	meshID := asset.MeshID
+																	if meshID == "" {
+																		meshID = asset.ID
+																	}
+																	if _, ok := pack.Meshes[assets.MeshID(meshID)]; ok == true {
+
+																		seen_raw[filepath.ToSlash(rel)] = true
+																		raw_assets++
+
+																	} else {
+																		return fmt.Errorf("main.Run: Source manifest references missing mesh %q", meshID)
+																	}
+
+																} else {
+																	return fmt.Errorf("main.Run: Source asset %q: %w", asset.ID, blend_err)
+																}
+
+															} else {
+																return fmt.Errorf("main.Run: Source asset %q: %w", asset.ID, stat_err)
+															}
+
+														} else if asset.Kind == "font" && (strings.EqualFold(filepath.Ext(asset.Path), ".otf") || strings.EqualFold(filepath.Ext(asset.Path), ".ttf")) {
+
+															info, stat_err := os.Stat(full_path)
+															if stat_err == nil {
+
 																if info.Size() == 0 {
 																	return fmt.Errorf("main.Run: Source asset %q is empty", asset.ID)
 																} else {
-																	if err := verifyBlendHeader(full_path); err == nil {
 
-																		meshID := asset.MeshID
-																		if meshID == "" {
-																			meshID = asset.ID
+																	dir := filepath.Dir(full_path)
+																	missing := ""
+																	for _, companion := range []string{"license.txt", "readme.txt"} {
+
+																		ci, ce := os.Stat(filepath.Join(dir, companion))
+																		if ce != nil || ci.Size() == 0 {
+
+																			missing = companion
+																			break
+
 																		}
-																		if _, ok := pack.Meshes[assets.MeshID(meshID)]; ok == true {
 
-																			seen_raw[filepath.ToSlash(rel)] = true
-																			raw_assets++
+																	}
+																	if missing == "" {
 
-																		} else {
-																			return fmt.Errorf("main.Run: Source manifest references missing mesh %q", meshID)
-																		}
+																		seen_raw[filepath.ToSlash(rel)] = true
+																		raw_fonts++
 
 																	} else {
-																		return fmt.Errorf("main.Run: Source asset %q: %w", asset.ID, err)
+																		return fmt.Errorf("main.Run: Font source asset %q is missing non-empty %s", asset.ID, missing)
 																	}
+
 																}
+
 															} else {
-																return fmt.Errorf("main.Run: Source asset %q: %w", asset.ID, err)
+																return fmt.Errorf("main.Run: Source asset %q: %w", asset.ID, stat_err)
 															}
 
 														} else {
-															return fmt.Errorf("main.Run: Source asset %q escapes raw asset root", asset.ID)
+															return fmt.Errorf("main.Run: Source asset %q path %q must be a .blend file (or an .otf/.ttf font with kind font)", asset.ID, asset.Path)
 														}
 
 													} else {
-														return fmt.Errorf("main.Run: Source asset %q path %q must be a .blend file", asset.ID, asset.Path)
+														return fmt.Errorf("main.Run: Source asset %q escapes raw asset root", asset.ID)
 													}
 
 												} else {
@@ -162,7 +200,7 @@ func run(pack_path, level_dir, sources_root, raw_root string) error {
 										return fmt.Errorf("main.Run: Raw .blend source %q is not listed in any source manifest", rel)
 									}
 								}
-								fmt.Printf("raw assets: %d .blend files, %d manifests\n", raw_assets, len(manifest_entries))
+								fmt.Printf("raw assets: %d .blend files, %d font files, %d manifests\n", raw_assets, raw_fonts, len(manifest_entries))
 
 								audio_assets := 0
 								audio_manifest_path := filepath.Join(sources_root, "common", "assets.json")

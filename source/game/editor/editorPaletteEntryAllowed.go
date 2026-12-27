@@ -15,9 +15,6 @@ func editorPaletteEntryAllowed(entry editorPaletteEntry, mode levels.Mode) bool 
 		case "checkpoint", "sublevel_door":
 			return mode == levels.ModeCoop || mode == levels.ModeCampaign
 
-		case "yorp_spawn", "garg_spawn", "vorticon_spawn":
-			return mode != levels.ModeCampaign || true
-
 		default:
 			return true
 

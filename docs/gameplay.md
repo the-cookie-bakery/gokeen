@@ -50,7 +50,9 @@ All entities are decoded through `levels.BuiltinRegistry()`.
 
 - `keen_spawn`: player/co-op spawn. Optional `slot` 1–4 selects an explicit
   player slot; zero falls back to list order.
-- `yorp_spawn`, `garg_spawn`: bot spawn markers. In authored session levels,
+- `yorp_spawn`, `garg_spawn`, `robot_spawn`, `vorticon_guard_spawn`, `vorticon_grunt_spawn`,
+  `vorticon_ninja_spawn`, `vorticon_woman_spawn`: bot spawn markers.
+  Legacy `vorticon_spawn` markers select the guard. In authored session levels,
   each marker adds one alien in solo/playtest.
 - `checkpoint`: optional `size`/`radius`/`offset` and `save_state` (default
   true). Per-player respawn position/yaw and optionally health/magazine.
@@ -58,12 +60,17 @@ All entities are decoded through `levels.BuiltinRegistry()`.
   the campaign.
 - `sublevel_door`: trigger volume with `target_level`, optional `target_spawn`
   and `return_spawn`.
-- `key_door`: trigger volume and `key` color (`blue`, `yellow`, `red`,
-  `green`). Blocks Keen capsules; carrying the matching key consumes it and
-  opens the door.
-- `pickup`: `item`, optional `amount`/`score`. Supported effects include keys,
+- `key_door`: trigger volume (default `[2, 4, 2]`, matching the 4m portal
+  doorways) and `key` keycard (`a`–`h`, or color aliases `yellow`=A, `red`=B,
+  `green`=C, `blue`=D, `magenta`=E, `orange`=F, `brown`=G, `cyan`=H). Blocks
+  Keen capsules; carrying the matching keycard consumes it and opens that door
+  permanently. Renders as a modeled keycard door with a fixed frame/reader/slot
+  and a separate 2m x 4m leaf that swings open around its hinge.
+- `pickup`: `item`, optional `amount`/`score`. Supported effects include
+  keycards (`keycard_a`…`keycard_h` and legacy `blue_key`/`yellow_key`/etc.),
   pogo (when level rule allows), gun/ammo, pizza health, soda ammo, and
-  treasure-style items (lollipop/book/bear).
+  treasure-style items (lollipop/book/bear). Keycard pickups render as 3D
+  card models and are collected on touch.
 
 ### Switches
 
@@ -173,7 +180,8 @@ Behaviour:
 The session pulse rifle is hitscan with magazine/reload/cooldown:
 
 - Each shot ray checks world geometry, enemy body/head hit zones, and portal
-  apertures.
+  apertures. In third-person view, commands include the camera crosshair ray;
+  the shot converges from the actor's eye toward the point under the crosshair.
 - A shot crosses a portal only when the doorway opening is the nearest hit along
   the current segment.
 - Up to 4 consecutive portal crossings are resolved per shot.
@@ -194,6 +202,13 @@ Core mechanics in `gameplay/session`:
 - Human/bot commands: forward, strafe, yaw, pitch, jump, fire, reload, climb.
 - Actor capsule collision, actor-actor separation, respawn/spawn protection.
 - Enemy bots: Yorp movement/attacks, Garg windup/dash/recover charge and bites.
+- Vorticon guards jump high to intercept targets and slash at close range.
+  Ninjas run faster and leap into claw strikes. Grunts fire a zap pistol within
+  16 m. The robot patrols and scans until it has line of sight, then fires
+  three-round green plasma bursts (8 damage, 17 m/s). Mothers spit fire within 8 m; a hit ignites the target for four
+  damage ticks over 1.8 s. Burns refresh rather than stack. All four have
+  jump and landing animations, but only guards and ninjas initiate jumps.
+  LAN protocol 11 carries the distinct actor kinds, plasma, attack and burn events.
 - Pickups/keys/key doors, switches, elevators, hazards, poles, checkpoints.
 - Level/sublevel exits produce `Transition` values; solo/playtest follow them.
 - LAN hosts currently ignore live level transitions (clients receive only the
@@ -225,12 +240,22 @@ and LAN replication.
 - **`elevator_test`** — a rider-activated platform that travels horizontally
   then lifts to an upper ledge, for testing support velocity, jumping off, and
   inherited momentum.
+- **`keycard_test`** — a large central hub surrounded by eight staged locked
+  rooms (A–H). Keycard A sits in the hub, and each unlocked room holds the next
+  card; all doors are 2m wide x 4m tall and swing open on hinges.
 - **`arena`** — symmetric first-party arena with generated geometry, spawn
   markers, lights, and cover/tunnels for solo/LAN combat.
 - **`coop_test`** — two-player co-op smoke level with shared objectives,
   checkpoint, and embedded script.
 - **`campaign_test`** — single-player campaign smoke level with objective,
   third-person default view, and scripted camera flow.
+- **`showcase_test`** — passive asset gallery with no scripts, triggers, or
+  objectives. Each row displays one asset kind (Keen, Yorp, Garg, Vorticons,
+  Robot) and columns run left to right through the canonical and specialized
+  animation states: `idle, walk, run, jump, land, think, alert,
+  aim, attack, hurt, conk, die, dead`. Cells without a matching
+  state for a row are intentionally left empty. Robot `walk` and `run` show
+  the same authored wheel cycle.
 
 ## Editor
 

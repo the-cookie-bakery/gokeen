@@ -3,10 +3,27 @@
 package ui
 
 const (
-	AtlasWidth  = 128
-	AtlasHeight = 128
+	AtlasWidth  = 512
+	AtlasHeight = 256
 	GlyphCell   = 8
 	GlyphCols   = 16
+)
+
+const (
+	// GalacticGlyphCell/GalacticAtlasX place the 16px Standard Galactic glyph
+	// cells in the right half of the shared UI atlas.
+	GalacticGlyphCell = 16
+	GalacticAtlasX    = 256
+)
+
+// FontFace selects one of the bitmap font faces packed into the UI atlas.
+type FontFace int
+
+const (
+	// FontDefault is the built-in pixel font used by existing UI code.
+	FontDefault FontFace = iota
+	// FontGalactic is the Standard Galactic Alphabet generated from the raw OTF.
+	FontGalactic
 )
 
 var glyphRows = map[rune]string{

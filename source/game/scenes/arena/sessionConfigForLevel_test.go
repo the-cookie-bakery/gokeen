@@ -33,6 +33,8 @@ func TestSessionConfigForLevel_AuthoredBotCounts(t *testing.T) {
 		{"coop_test", 0, 0, 0},
 		{"elevator_test", 0, 0, 0},
 		{"portal_test", 0, 0, 0},
+		{"keycard_test", 0, 0, 0},
+		{"showcase_test", 0, 0, 0},
 	}
 	players := []session.PlayerConfig{{Name: "Tester", Team: session.TeamKeen}}
 	for _, tc := range cases {

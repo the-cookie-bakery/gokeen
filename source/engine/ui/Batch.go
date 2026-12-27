@@ -6,6 +6,13 @@ import "unicode"
 type Batch struct {
 	Width, Height float32
 	Vertices      []Vertex
+	// Font selects the atlas face used by Text and its centered/right helpers.
+	Font FontFace
+}
+
+// SetFont selects the atlas face used for subsequent Text calls.
+func (b *Batch) SetFont(face FontFace) {
+	b.Font = face
 }
 
 func (b *Batch) Reset(width, height float32) {
@@ -97,16 +104,42 @@ func (b *Batch) Line(x0, y0, x1, y1, thickness float32, c Color) {
 // uppercase glyphs. Each glyph's advance is 6*scale pixels; the glyph quad is
 // 8*scale pixels wide so the padded atlas cell is sampled without bleeding.
 func (b *Batch) Text(x, y, scale float32, text string, c Color) float32 {
+	return b.textFace(x, y, scale, text, c, b.Font)
+}
+
+// TextFace draws text using an explicit font face without changing Batch.Font.
+func (b *Batch) TextFace(x, y, scale float32, text string, c Color, face FontFace) float32 {
+	return b.textFace(x, y, scale, text, c, face)
+}
+
+func (b *Batch) textFace(x, y, scale float32, text string, c Color, face FontFace) float32 {
 
 	cursor := x
 	col := [4]float32{c.R, c.G, c.B, c.A}
 	start_x := x
+	galactic := face == FontGalactic
+	cell_size := float32(GlyphCell)
+	advance := float32(6)
+	line_height := float32(9)
+	atlas_x := float32(0)
+	inset_w := float32(GlyphCell - 1)
+	inset_h := float32(GlyphCell - 1)
+	if galactic == true {
+
+		cell_size = GalacticGlyphCell
+		advance = 15
+		line_height = 18
+		atlas_x = GalacticAtlasX
+		inset_w = GalacticGlyphCell - 1
+		inset_h = GalacticGlyphCell - 1
+
+	}
 	for _, raw := range text {
 
 		if raw == '\n' {
 
 			x = start_x
-			y += 9 * scale
+			y += line_height * scale
 			cursor = x
 			continue
 
@@ -115,9 +148,13 @@ func (b *Batch) Text(x, y, scale float32, text string, c Color) float32 {
 		if r < 32 || r > 126 {
 			r = '?'
 		}
-		if _, ok := glyphRows[r]; ok == false {
+		rows := glyphRows
+		if galactic == true {
+			rows = galacticGlyphRows
+		}
+		if _, ok := rows[r]; ok == false {
 			if upper := unicode.ToUpper(r); upper >= 32 && upper <= 126 {
-				if _, ok2 := glyphRows[upper]; ok2 == true {
+				if _, ok2 := rows[upper]; ok2 == true {
 					r = upper
 				} else {
 					r = '?'
@@ -127,14 +164,12 @@ func (b *Batch) Text(x, y, scale float32, text string, c Color) float32 {
 			}
 		}
 		cell := int(r - 32)
-		// Inset the sampled UV rectangle by half a texel so linear filtering
-		// never bleeds pixels from the neighbouring atlas cell.
-		u0 := (float32(cell%GlyphCols)*GlyphCell + 0.5) / AtlasWidth
-		v0 := (float32(cell/GlyphCols)*GlyphCell + 0.5) / AtlasHeight
-		u1 := u0 + (GlyphCell-1)/float32(AtlasWidth)
-		v1 := v0 + (GlyphCell-1)/float32(AtlasHeight)
+		u0 := (atlas_x + float32(cell%GlyphCols)*cell_size + 0.5) / AtlasWidth
+		v0 := (float32(cell/GlyphCols)*cell_size + 0.5) / AtlasHeight
+		u1 := u0 + inset_w/AtlasWidth
+		v1 := v0 + inset_h/AtlasHeight
 		x0, y0 := cursor, y
-		x1, y1 := cursor+GlyphCell*scale, y+GlyphCell*scale
+		x1, y1 := cursor+cell_size*scale, y+cell_size*scale
 		if r != ' ' {
 			b.Vertices = append(b.Vertices,
 				Vertex{[2]float32{x0, y0}, [2]float32{u0, v0}, col},
@@ -145,7 +180,7 @@ func (b *Batch) Text(x, y, scale float32, text string, c Color) float32 {
 				Vertex{[2]float32{x0, y1}, [2]float32{u0, v1}, col},
 			)
 		}
-		cursor += 6 * scale
+		cursor += advance * scale
 
 	}
 	return cursor - x
@@ -154,14 +189,14 @@ func (b *Batch) Text(x, y, scale float32, text string, c Color) float32 {
 
 func (b *Batch) TextCentered(cx, y, scale float32, text string, c Color) {
 
-	w := TextWidth(text, scale)
+	w := TextWidthFace(text, scale, b.Font)
 	b.Text(cx-w*0.5, y, scale, text, c)
 
 }
 
 func (b *Batch) TextRight(x_right, y, scale float32, text string, c Color) {
 
-	w := TextWidth(text, scale)
+	w := TextWidthFace(text, scale, b.Font)
 	b.Text(x_right-w, y, scale, text, c)
 
 }

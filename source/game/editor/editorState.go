@@ -1165,7 +1165,7 @@ func (ed *editorState) applyProperties() error {
 								e.Properties, _ = json.Marshal(levels.SpawnProps{Slot: slot})
 							}
 
-						case "yorp_spawn", "garg_spawn", "vorticon_spawn":
+						case "yorp_spawn", "garg_spawn", "vorticon_spawn", "vorticon_guard_spawn", "vorticon_grunt_spawn", "vorticon_ninja_spawn", "vorticon_woman_spawn", "robot_spawn":
 							e.Properties = json.RawMessage(`{}`)
 
 						case "checkpoint":
@@ -1372,7 +1372,7 @@ func (ed *editorState) applyProperties() error {
 									if levels.ValidKeyColor(key) == true {
 										e.Properties, _ = json.Marshal(levels.KeyDoorProps{VolumeProps: vp, Key: key})
 									} else {
-										return errors.New("key must be blue, yellow, red, or green")
+										return errors.New("key must be A-H or yellow, red, green, blue, magenta, orange, brown, or cyan")
 									}
 
 								} else {

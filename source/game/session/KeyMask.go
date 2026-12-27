@@ -1,23 +1,48 @@
 package session
 
-// KeyMask returns the key bit for a color name, or zero for unknown colors.
+import "gokeen/levels"
+import "strings"
+
+// KeyMask returns the key bit for a keycard color, letter, or alias, or zero
+// for unknown values.
 func KeyMask(color string) uint8 {
-	switch color {
 
-	case "blue":
-		return KeyBlue
+	card, ok := levels.KeyCardByID(strings.ToLower(strings.TrimSpace(color)))
+	if ok == true {
 
-	case "yellow":
-		return KeyYellow
+		switch card.ID {
 
-	case "red":
-		return KeyRed
+		case "a":
+			return KeyYellow
 
-	case "green":
-		return KeyGreen
+		case "b":
+			return KeyRed
 
-	default:
+		case "c":
+			return KeyGreen
+
+		case "d":
+			return KeyBlue
+
+		case "e":
+			return KeyMagenta
+
+		case "f":
+			return KeyOrange
+
+		case "g":
+			return KeyBrown
+
+		case "h":
+			return KeyCyan
+
+		default:
+			return 0
+
+		}
+
+	} else {
 		return 0
-
 	}
+
 }

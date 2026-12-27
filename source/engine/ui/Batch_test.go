@@ -30,6 +30,23 @@ func TestFontAtlasAndBatch(t *testing.T) {
 	if atlas[i] != 255 {
 		t.Fatal("white region is not opaque")
 	}
+	// The Standard Galactic Alphabet face occupies the right-hand 16px grid.
+	galactic_opaque := 0
+	gx0 := GalacticAtlasX + (cell%GlyphCols)*GalacticGlyphCell
+	gy0 := (cell / GlyphCols) * GalacticGlyphCell
+	for y := 0; y < GalacticGlyphCell; y++ {
+		for x := 0; x < GalacticGlyphCell; x++ {
+
+			gi := ((gy0+y)*AtlasWidth + gx0 + x) * 4
+			if atlas[gi+3] == 255 {
+				galactic_opaque++
+			}
+
+		}
+	}
+	if galactic_opaque == 0 {
+		t.Fatal("galactic A glyph has no opaque pixels")
+	}
 
 	b := &Batch{}
 	b.Reset(1280, 720)
@@ -73,6 +90,37 @@ func TestFontAtlasAndBatch(t *testing.T) {
 			t.Fatalf("UV out of range: %+v", v.UV)
 		}
 
+	}
+
+}
+
+func TestGalacticFontFaceSelection(t *testing.T) {
+
+	b := &Batch{}
+	b.SetFont(FontGalactic)
+	b.Text(0, 0, 2, "A", ColorWhite)
+	if len(b.Vertices) == 0 {
+		t.Fatal("galactic text produced no vertices")
+	}
+	// 'A' is cell 33 in row 2 of the galactic face (rows 8..13).
+	min_v, max_v := float32(1), float32(0)
+	for _, v := range b.Vertices {
+
+		if v.UV[1] < min_v {
+			min_v = v.UV[1]
+		}
+		if v.UV[1] > max_v {
+			max_v = v.UV[1]
+		}
+
+	}
+	if min_v >= 0.5 || max_v > 0.5 || min_v == max_v {
+		t.Fatalf("galactic UV range = %v..%v, want in top half", min_v, max_v)
+	}
+	b2 := &Batch{}
+	b2.TextFace(0, 0, 1, "A", ColorWhite, FontGalactic)
+	if len(b2.Vertices) == 0 || b2.Font != FontDefault {
+		t.Fatal("TextFace changed batch font or drew nothing")
 	}
 
 }

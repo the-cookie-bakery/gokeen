@@ -42,7 +42,7 @@ func triggerFromProperties(position maths.Vec3, properties any) (components.Trig
 		}, true
 
 	case levels.KeyDoorProps:
-		size, radius := props.ResolveVolume(levels.Vec3{1, 3, 1})
+		size, radius := props.ResolveVolume(levels.Vec3{2, 4, 2})
 		return components.TriggerVolume{
 			Center: position.Add(props.OffsetVector().Vector()),
 			Size:   size.Vector(),

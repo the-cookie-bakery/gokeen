@@ -151,7 +151,7 @@ func (p *Playtest) ApplyLevel(next *levels.Level) error {
 			if _, err := p.scene.sim.PatchLevel(p.host.Store(), p.host.Library().Resolver, p.host.Library().Registry, next); err == nil {
 
 				p.scene.level = next
-				mechanics, err := arenaPres.SetupMechanics(p.host.Renderer(), p.scene.sim.Elevators(), p.scene.sim.Doors())
+				mechanics, err := arenaPres.SetupMechanics(p.host.Renderer(), p.host.Store(), p.scene.sim.Elevators(), p.scene.sim.Doors(), p.scene.sim.KeyDoors(), p.scene.sim.Pickups())
 				if err == nil {
 
 					p.scene.mechVisuals = mechanics

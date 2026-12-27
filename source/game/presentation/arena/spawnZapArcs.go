@@ -15,7 +15,7 @@ func spawnZapArcs(sys *fx.System, ev session.Event, kind session.ActorKind) {
 	size := float32(0.55)
 	if kind == session.KindGarg {
 		size = 0.95
-	} else if kind == session.KindVorticon {
+	} else if kind.IsVorticon() {
 		size = 0.68
 	}
 	seed := mixUint64(uint64(ev.Tick)*0x9e3779b97f4a7c15, uint64(ev.Target)*0xbf58476d1ce4e5b9^uint64(ev.Actor))

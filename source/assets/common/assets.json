@@ -115,6 +115,54 @@
 			"path": "enemies/garg/garg_windup.wav"
 		},
 		{
+			"id": "shared/audio/audio/enemy_robot_break",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/robot/robot_break.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_robot_plasma",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/robot/robot_plasma.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_vorticon_grunt_zap",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/vorticon_grunt/vorticon_grunt_zap.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_vorticon_guard_slash",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/vorticon_guard/vorticon_guard_slash.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_vorticon_ninja_slash",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/vorticon_ninja/vorticon_ninja_slash.wav"
+		},
+		{
+			"id": "shared/audio/audio/enemy_vorticon_woman_spit",
+			"kind": "audio",
+			"style": "shared",
+			"category": "audio",
+			"group": "enemy",
+			"path": "enemies/vorticon_woman/vorticon_woman_spit.wav"
+		},
+		{
 			"id": "shared/audio/audio/enemy_yorp_alert",
 			"kind": "audio",
 			"style": "shared",

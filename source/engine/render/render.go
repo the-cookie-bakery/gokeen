@@ -16,6 +16,9 @@ const (
 // MaterialLayerFlagSurface marks the packed tangent-space surface map slot.
 const MaterialLayerFlagSurface uint32 = 1 << 30
 
+// MaterialLayerFlagUnlit draws albedo without lighting or tone mapping.
+const MaterialLayerFlagUnlit uint32 = 1 << 29
+
 const (
 	LightPoint LightType = "point"
 	LightSpot  LightType = "spot"

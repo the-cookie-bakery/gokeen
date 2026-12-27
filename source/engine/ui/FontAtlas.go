@@ -3,9 +3,9 @@ package ui
 import "strings"
 import "unicode"
 
-// FontAtlas builds a 128x128 RGBA atlas. The upper half contains 8x8 cells for
-// ASCII 32..126; the lower half is solid white for drawing rectangles through
-// the same texture binding.
+// FontAtlas builds a 512x256 RGBA atlas. The default 8px ASCII glyphs live in
+// the top-left 128x48 region, 16px Standard Galactic Alphabet glyphs occupy the
+// top-right 256x96 region, and the lower half is solid white for rectangles.
 func FontAtlas() []byte {
 
 	pix := make([]byte, AtlasWidth*AtlasHeight*4)
@@ -22,39 +22,45 @@ func FontAtlas() []byte {
 	}
 	for ch := rune(32); ch < 127; ch++ {
 
-		rows, ok := glyphRows[ch]
-		if ok == false {
-			if upper := unicode.ToUpper(ch); upper != ch {
-
-				rows, ok = glyphRows[upper]
-				if ok == false {
-					rows, ok = glyphRows['?']
-				}
-
-			} else {
-				rows, ok = glyphRows['?']
-			}
-		}
-		if ok == false {
-			continue
-		}
 		cell := int(ch - 32)
-		ox := (cell % GlyphCols) * GlyphCell
-		oy := (cell / GlyphCols) * GlyphCell
-		lines := strings.Split(rows, "/")
-		for gy := 0; gy < 7 && gy < len(lines); gy++ {
+		draw_face := func(rows map[rune]string, origin_x, origin_y, cell_size, max_w, max_h int) {
 
-			line := lines[gy]
-			for gx := 0; gx < 5 && gx < len(line); gx++ {
-				if line[gx] == '#' {
+			lines, ok := rows[ch]
+			if ok == false {
+				if upper := unicode.ToUpper(ch); upper != ch {
 
-					i := ((oy+gy)*AtlasWidth + ox + gx) * 4
-					pix[i+3] = 255
+					lines, ok = rows[upper]
+					if ok == false {
+						lines, ok = rows['?']
+					}
 
+				} else {
+					lines, ok = rows['?']
 				}
+			}
+			if ok == false {
+				return
+			}
+			glyph_lines := strings.Split(lines, "/")
+			ox := origin_x + (cell%GlyphCols)*cell_size
+			oy := origin_y + (cell/GlyphCols)*cell_size
+			for gy := 0; gy < max_h && gy < len(glyph_lines); gy++ {
+
+				line := glyph_lines[gy]
+				for gx := 0; gx < max_w && gx < len(line); gx++ {
+					if line[gx] == '#' {
+
+						i := ((oy+gy)*AtlasWidth + ox + gx) * 4
+						pix[i+3] = 255
+
+					}
+				}
+
 			}
 
 		}
+		draw_face(glyphRows, 0, 0, GlyphCell, 5, 7)
+		draw_face(galacticGlyphRows, GalacticAtlasX, 0, GalacticGlyphCell, 14, 14)
 
 	}
 	return pix

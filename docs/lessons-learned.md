@@ -125,6 +125,15 @@ changing the engine without reintroducing known failures.
   elevator momentum; `gokeen-levelcheck` scans every JSON in the level
   directory.
 
+## Aiming and Third-Person Crosshair
+
+- Third-person human commands carry the camera crosshair ray (`HasAimRay`,
+  `AimOrigin`, `AimDirection`). `fireHitscan` resolves the world/actor point
+  under the crosshair and converges the actor-eye shot toward it, while
+  first-person rays remain the actor eye/forward ray.
+- `EncodeInput`/`DecodeInput` use a 56-byte packet carrying the aim origin and
+  direction; protocol version 11 adds Vorticon variants, robot plasma, and combat events.
+
 ## LAN and Snapshots
 
 - Protocol changes affect `game/netplay/protocol.go` encode + decode +
@@ -157,11 +166,31 @@ changing the engine without reintroducing known failures.
   `.blend` source manifests are generated under `assets/manifests/`.
 - Skinned clips/rigs are applied through `engine/animations`; locomotion rigs
   derive foot planting/body motion from speed and phase.
+- Headless asset inspection uses `source/build/gokeen-showcase` /
+  `tools/capture_showcase.py` with `vulkan.NewHeadless` offscreen targets and
+  PNG readback. Never add windowed SDL/mouse capture to the showcase helper.
+- Keen is one canonical generated asset
+  (`assets/characters/keen/keen_skinned.blend`, `shared/mesh/character/keen_skinned`)
+  with layered body/outfit meshes and a single material set. Team/armor variants
+  belong in separate assets rather than duplicated base models. The character
+  profile uses `tools/blender/generate_keen.py`; do not reintroduce legacy
+  `keen_pogo`, `keen_dead`, or static duplicate blends.
 - Material runtime IDs referenced by style files (for example
   `arena/material/tile/floor` and keen1 style materials) are preserved via
   explicit manifest `id` fields.
-- Runtime-generated solid boxes for doors/elevators and compiled tile meshes
-  are separate from pack assets; don't expect them in manifests.
+- Runtime-generated solid boxes for portals/elevators and compiled tile meshes
+  are separate from pack assets; keycard doors/items are real raw `.blend`
+  assets (`shared/mesh/door/keycard_<a-h>`,
+  `shared/mesh/item/keycard_<a-h>`) with packed textures.
+- The raw SGA OTF under `assets/fonts/standard_galactic_alphabet/` is the only
+  approved non-Blender raw asset; keep `license.txt` and `readme.txt` beside it.
+  Regenerate `source/engine/ui/galacticGlyphRows.go` with
+  `make generate-font`; door/card symbol art must come from the OTF through the
+  generator, not hand-drawn substitutes.
+- Keycards A-H map to legacy key bits/colors: A=yellow, B=red, C=green,
+  D=blue, E=magenta, F=orange, G=brown, H=cyan. Keys are still consumed on
+  opening one matching door. Snapshot key-door/pickup state uses authored IDs
+  (protocol version 9).
 - FX atlas/blood atlas are generated in `engine/fx`, not pack textures.
 
 ## Platform, Input, and Lifecycle

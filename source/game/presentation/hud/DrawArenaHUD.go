@@ -2,6 +2,7 @@ package hud
 
 import "gokeen/engine/ui"
 import "gokeen/game/session"
+import "gokeen/levels"
 import "fmt"
 
 func DrawArenaHUD(b *ui.Batch, w, h float32, keen_score, alien_score int, winner session.Team, human *session.Actor, hud State) {
@@ -107,6 +108,39 @@ func DrawArenaHUD(b *ui.Batch, w, h float32, keen_score, alien_score int, winner
 		rx, ry, rw, rh := ammo_x+18, panel_y+58, float32(222), float32(6)
 		b.Rect(rx, ry, rw, rh, ui.RGBA(0.12, 0.14, 0.18, 0.95))
 		b.Rect(rx, ry, rw*frac, rh, ui.ColorLine)
+
+	}
+
+	// Keycard inventory strip at the bottom centre.
+	if human != nil {
+
+		cards := levels.KeyCards()
+		slot_w := float32(34)
+		strip_w := float32(len(cards))*slot_w + 18
+		strip_x := cx - strip_w*0.5
+		strip_y := h - 72
+		panel(b, strip_x, strip_y, strip_w, 54)
+		for i, card := range cards {
+
+			x := strip_x + 9 + float32(i)*slot_w
+			y := strip_y + 8
+			owned := human.Keys&session.KeyMask(card.ID) != 0
+			col := keyCardColor(card.ID)
+			if owned == true {
+
+				b.Rect(x, y, 28, 38, col)
+				b.Outline(x, y, 28, 38, 2, ui.ColorInk)
+				b.TextFace(x+3, y+4, 1.5, card.Letter, ui.ColorInk, ui.FontGalactic)
+
+			} else {
+
+				b.Rect(x, y, 28, 38, ui.RGBA(0.08, 0.10, 0.14, 0.90))
+				b.Outline(x, y, 28, 38, 1, ui.RGBA(0.26, 0.30, 0.36, 0.85))
+				b.TextFace(x+3, y+4, 1.5, card.Letter, ui.RGBA(0.30, 0.34, 0.40, 0.95), ui.FontGalactic)
+
+			}
+
+		}
 
 	}
 

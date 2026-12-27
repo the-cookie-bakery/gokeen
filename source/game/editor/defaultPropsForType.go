@@ -34,7 +34,7 @@ func defaultPropsForType(type_name string, level *levels.Level, pos maths.Vec3) 
 		}
 		props = levels.SpawnProps{Slot: slot}
 
-	case "yorp_spawn", "garg_spawn", "vorticon_spawn":
+	case "yorp_spawn", "garg_spawn", "vorticon_spawn", "vorticon_guard_spawn", "vorticon_grunt_spawn", "vorticon_ninja_spawn", "vorticon_woman_spawn", "robot_spawn":
 		props = levels.EmptyProps{}
 
 	case "checkpoint":
@@ -59,8 +59,8 @@ func defaultPropsForType(type_name string, level *levels.Level, pos maths.Vec3) 
 		}
 
 	case "key_door":
-		size := &levels.Vec3{1, 3, 1}
-		props = levels.KeyDoorProps{VolumeProps: levels.VolumeProps{Size: size}, Key: "blue"}
+		size := &levels.Vec3{2, 4, 2}
+		props = levels.KeyDoorProps{VolumeProps: levels.VolumeProps{Size: size}, Key: "d"}
 
 	case "switch":
 		link := ""

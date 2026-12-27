@@ -104,6 +104,10 @@ void main() {
 
     vec4 sceneSample = texture(sceneTexture, sceneUV);
     vec3 color = sceneSample.rgb;
+    if (sceneSample.a > 1.5) {
+        outColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+        return;
+    }
     float aoWeight = sceneSample.a;
 
     // Ambient occlusion only darkens surfaces that actually receive ambient

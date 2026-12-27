@@ -11,7 +11,7 @@ import sys
 import tempfile
 import zlib
 from math import pi, sin, cos
-from mathutils import Vector
+from mathutils import Vector, Euler
 
 import numpy as np
 
@@ -288,10 +288,15 @@ TMP_TEXTURE_DIR = tempfile.mkdtemp(prefix="gokeen_blend_tex_")
 
 
 def make_material(name, kind, size=512, specular=(0.25, 0.25, 0.25), shininess=32.0,
-                  emissive=(0.0, 0.0, 0.0), double_sided=False):
+                  emissive=(0.0, 0.0, 0.0), double_sided=False, tint=None):
     albedo_name = name + "_albedo"
     surface_name = name + "_surface"
-    albedo_arr, surface_arr = texture_for(kind, size, abs(hash(name)) % 100000)
+    albedo_arr, surface_arr = texture_for(kind, size, zlib.crc32(name.encode()) % 100000)
+    if tint:
+        rgb = albedo_arr[:, :, :3].astype(float)
+        value = rgb.mean(axis=2, keepdims=True)
+        grain = np.clip(1 + 0.48 * (value / max(value.mean(), 1) - 1), 0.65, 1.3)
+        albedo_arr[:, :, :3] = np.clip(grain * np.array(tint), 0, 255)
     paths = {}
     for image_name, arr, colorspace in (
         (albedo_name, albedo_arr, "sRGB"),
@@ -635,6 +640,7 @@ def create_actions(asset, rig, clip_specs):
 
 
 def save_blend(asset):
+    bpy.context.preferences.filepaths.save_version = 0
     out_dir = os.path.join(RAW_ROOT, asset)
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, asset + ".blend")
@@ -656,7 +662,7 @@ def build_yorp():
     scene, export, source = reset_scene(asset)
     root = bpy.data.objects.new("yorp_root", None)
     export.objects.link(root)
-    skin = make_material("yorp_skin", "yorp_green", 1024, (0.34, 0.42, 0.24), 58)
+    skin = make_material("yorp_skin", "yorp_green", 1024, (0.34, 0.42, 0.24), 58, tint=(108, 222, 52))
     eye = make_material("yorp_eye", "eye_white", 512, (0.42, 0.42, 0.42), 104)
     pupil = make_material("yorp_pupil", "pupil_black", 256, (0.25, 0.25, 0.25), 90)
     mouth = make_material("yorp_mouth", "mouth_inner", 512, (0.20, 0.20, 0.20), 40)
@@ -695,7 +701,7 @@ def build_yorp():
                segments=48, rings=26, local_deform=yorp_body, subsurf=1)
     join_part(body_parts, "yorp_body", root, rig, export)
 
-    # Shorter, thicker neck that carries the curved eye-stem rig.
+    # Sweep the stalk forward from the shoulders into the eye socket.
     def neck_weight(co):
         z = co.z
         if z <= 0.73:
@@ -712,7 +718,18 @@ def build_yorp():
         return {"head": 1.0}
 
     neck_parts = []
-    add_capsule(neck_parts, "yorp_neck", (0, -0.005, 0.73), (0, -0.038, 1.10), 0.095, 0.068, skin, neck_weight, segments=36)
+    verts, faces = [], []
+    for i in range(17):
+        t = i/16
+        r = .076+.095*(1-t)**3
+        y = -.038*t + .045*sin(pi*t)
+        for j in range(32):
+            theta = j*pi/16
+            verts.append((r*math.cos(theta), y+r*sin(theta), .73+.39*t))
+            if i:
+                a, b = (i-1)*32+j, (i-1)*32+(j+1)%32
+                faces.append((a,b,b+32,a+32))
+    add_polygon(neck_parts, "yorp_neck", verts, faces, skin, neck_weight, export)
     join_part(neck_parts, "yorp_neck", root, rig, export)
 
     # Larger green head ball with the dominant white eye and black pupil.
@@ -726,26 +743,34 @@ def build_yorp():
 
     pupil_parts = []
     add_sphere(pupil_parts, "yorp_pupil", (0, -0.241, 1.215), (0.050, 0.022, 0.054), pupil, {"eye": 1.0}, segments=30, rings=18)
+    for x, z, r in [(-.017, 1.238, .014), (.018, 1.201, .006)]:
+        add_sphere(pupil_parts, "catchlight", (x, -.26, z), (r, .005, r), eye, {"eye": 1}, 14, 8)
     join_part(pupil_parts, "yorp_pupil", root, rig, export)
 
-    # Wide black V-shaped mouth on the lower front of the body and the single
-    # square white tooth from the original texture.
+    # Project the grin onto the same tapered cross sections as the belly.
     mouth_parts = []
-    add_polygon(
-        mouth_parts, "yorp_mouth_patch",
-        [(-0.255, -0.292, 0.505), (0.255, -0.292, 0.505), (0.0, -0.332, 0.275), (0.0, -0.368, 0.395)],
-        [(0, 2, 3), (2, 1, 3), (0, 3, 1)],
-        mouth, {"pelvis": 1.0}, collection=export,
-    )
+    verts, faces = [], []
+    for i in range(33):
+        u = i/16-1
+        for j in range(9):
+            z = .485+.052*u*u-(.178*(1-u*u)+.009)*(1-j/8)
+            cross = Vector((1, 1, (z-.45)/.41))
+            yorp_body(cross)
+            x = .27*u
+            y = -.35*cross.y*math.sqrt(1-cross.z**2-(x/(.41*cross.x))**2)
+            k = len(verts)
+            if i and j:
+                faces.append((k-10, k-1, k, k-9))
+            verts.append((x, y-.006, z))
+    add_polygon(mouth_parts, "yorp_smile", verts, faces, mouth, {"pelvis": 1}, export)
     join_part(mouth_parts, "yorp_mouth", root, rig, export)
 
     tongue_parts = []
-    add_sphere(tongue_parts, "yorp_tongue_base", (0, -0.350, 0.362), (0.075, 0.018, 0.032), tongue, {"pelvis": 1.0}, segments=28, rings=14)
-    add_sphere(tongue_parts, "yorp_tongue_tip", (0, -0.360, 0.350), (0.040, 0.012, 0.022), tongue, {"pelvis": 1.0}, segments=22, rings=12)
+    add_sphere(tongue_parts, "yorp_tongue", (0, -.281, .35), (.085, .019, .032), tongue, {"pelvis": 1}, 28, 14)
     join_part(tongue_parts, "yorp_tongue", root, rig, export)
 
     tooth_parts = []
-    add_box(tooth_parts, "yorp_tooth", (0.0, -0.392, 0.335), (0.082, 0.028, 0.072), teeth, {"pelvis": 1.0}, bevel=0.012, collection=export)
+    add_box(tooth_parts, "yorp_tooth", (.056, -.29, .458), (.076, .032, .075), teeth, {"pelvis": 1}, bevel=.012, collection=export)
     join_part(tooth_parts, "yorp_tooth", root, rig, export)
 
     # Simple little green feet with two soft toes, no claws.
@@ -760,27 +785,34 @@ def build_yorp():
     def yorp_pose(kind):
         def fn(t, f, n):
             p = {}
-            if kind == "walk":
-                s = wave(t)
-                p["pelvis"] = {"loc": (0.035 * wave(t, pi / 2), 0, 0.015 * abs(s)), "rot": (0, 0, 0.06 * s)}
-                p["leg_l_01"] = {"rot": (0.56 * s, 0, 0)}
-                p["leg_r_01"] = {"rot": (-0.56 * s, 0, 0)}
+            if kind in ("walk", "run"):
+                cycles = 2 if kind == "run" else 1
+                stride = 1.25 if kind == "run" else 1.0
+                s = wave(t, 0, cycles)
+                p["pelvis"] = {"loc": (0.035 * stride * wave(t, pi / 2, cycles), 0, 0.015 * stride * abs(s)), "rot": (0, 0, 0.06 * stride * s)}
+                p["leg_l_01"] = {"rot": (0.56 * stride * s, 0, 0)}
+                p["leg_r_01"] = {"rot": (-0.56 * stride * s, 0, 0)}
                 p["leg_l_02"] = {"rot": (-0.25 * max(0, s), 0, 0)}
                 p["leg_r_02"] = {"rot": (-0.25 * max(0, -s), 0, 0)}
-                p["neck_01"] = {"rot": (0.08 * wave(t, -0.4), 0, 0.06 * wave(t, pi / 2))}
-                p["neck_02"] = {"rot": (0.06 * wave(t, 0.5), 0, -0.08 * wave(t))}
-                p["head"] = {"rot": (0.04 * wave(t, pi), 0, 0.05 * wave(t, 0.3))}
+                p["neck_01"] = {"rot": (0.08 * wave(t, -0.4, cycles), 0, 0.06 * wave(t, pi / 2, cycles))}
+                p["neck_02"] = {"rot": (0.06 * wave(t, 0.5, cycles), 0, -0.08 * wave(t, 0, cycles))}
+                p["head"] = {"rot": (0.04 * wave(t, pi, cycles), 0, 0.05 * wave(t, 0.3, cycles))}
             elif kind == "alert":
                 p["pelvis"] = {"loc": (0, 0, 0.045), "rot": (-0.06, 0, 0)}
-                p["neck_01"] = {"rot": (-0.22 + 0.04 * wave(t, 0, 2), 0, 0.10 * wave(t))}
+                p["neck_01"] = {
+                    "rot": (-0.22 + 0.04 * wave(t, 0, 2), 0, 0.10 * wave(t))
+                }
                 p["neck_02"] = {"rot": (-0.12, 0, -0.14 * wave(t))}
                 p["head"] = {"rot": (-0.08, 0, 0.10 * wave(t, 0.5))}
                 p["eye"] = {"rot": (0.06 * wave(t, 0, 2), 0, 0.16 * wave(t))}
                 p["leg_l_01"] = {"rot": (-0.18, 0, 0)}
                 p["leg_r_01"] = {"rot": (-0.18, 0, 0)}
-            elif kind == "lunge":
+            elif kind == "attack":
                 base = sin(pi * t)
-                p["pelvis"] = {"loc": (0, 0.18 * base, 0.12 * base), "rot": (-0.28 * base, 0, 0)}
+                p["pelvis"] = {
+                    "loc": (0, 0.18 * base, 0.12 * base),
+                    "rot": (-0.28 * base, 0, 0),
+                }
                 p["neck_01"] = {"rot": (-0.38 * base, 0, 0)}
                 p["neck_02"] = {"rot": (0.20 * base, 0, 0)}
                 p["head"] = {"rot": (-0.14 * base, 0, 0)}
@@ -788,7 +820,10 @@ def build_yorp():
                 p["leg_r_01"] = {"rot": (-0.55 * base, 0, 0)}
             elif kind == "hurt":
                 base = sin(pi * min(1.0, t * 1.6))
-                p["pelvis"] = {"loc": (0, 0.09 * base, 0), "rot": (0.24 * base, 0, 0.16 * base)}
+                p["pelvis"] = {
+                    "loc": (0, 0.09 * base, 0),
+                    "rot": (0.24 * base, 0, 0.16 * base),
+                }
                 p["neck_01"] = {"rot": (0.30 * base, 0, -0.24 * base)}
                 p["neck_02"] = {"rot": (0.22 * base, 0, 0.22 * base)}
                 p["head"] = {"rot": (0.18 * base, 0, 0.20 * base)}
@@ -797,27 +832,42 @@ def build_yorp():
                 # fall so it can vary direction, roll, and timing per hit.
                 wobble = sin(2 * pi * 2.0 * t) * (1.0 - t)
                 stagger = sin(pi * min(1.0, t * 1.3))
-                p["pelvis"] = {"loc": (0.028 * wobble, 0.015 * stagger, -0.025 * stagger), "rot": (0.10 * stagger, 0, 0.18 * wobble)}
+                p["pelvis"] = {
+                    "loc": (0.028 * wobble, 0.015 * stagger, -0.025 * stagger),
+                    "rot": (0.10 * stagger, 0, 0.18 * wobble),
+                }
                 p["leg_l_01"] = {"rot": (0.22 * stagger + 0.12 * wobble, 0, 0)}
                 p["leg_r_01"] = {"rot": (-0.18 * stagger - 0.12 * wobble, 0, 0)}
                 p["neck_01"] = {"rot": (0.22 * stagger, 0, 0.28 * wobble)}
                 p["neck_02"] = {"rot": (-0.18 * stagger, 0, 0.22 * wobble)}
                 p["head"] = {"rot": (0.25 * stagger, 0, 0.18 * wobble)}
             else:
-                speed = 1.0 if kind != "think2" else 2.0
-                s = wave(t, 0, speed)
-                p["pelvis"] = {"loc": (0, 0, 0.016 * s), "rot": (0.02 * s, 0, 0.035 * wave(t, pi / 2, 1.0))}
-                p["neck_01"] = {"rot": (0.010 * wave(t, 0.2, speed), 0, 0.08 * s)}
-                p["neck_02"] = {"rot": (0.008 * wave(t, 0.5, speed), 0, -0.10 * wave(t, pi / 4, speed))}
-                p["head"] = {"rot": (0.015 * wave(t, pi, speed), 0, 0.06 * s)}
+                s = wave(t)
+                p["pelvis"] = {
+                    "loc": (0, 0, 0.016 * s),
+                    "rot": (0.02 * s, 0, 0.035 * wave(t, pi / 2)),
+                }
+                p["neck_01"] = {"rot": (0.010 * wave(t, 0.2), 0, 0.08 * s)}
+                p["neck_02"] = {
+                    "rot": (
+                        0.008 * wave(t, 0.5),
+                        0,
+                        -0.10 * wave(t, pi / 4),
+                    )
+                }
+                p["head"] = {"rot": (0.015 * wave(t, pi), 0, 0.06 * s)}
                 p["eye"] = {"rot": (0.05 * wave(t, pi / 2, 2), 0, 0.12 * s)}
             return p
+
         return fn
 
     def conk(t, f, n):
         base = sin(pi * min(1.0, t * 1.5))
         return {
-            "pelvis": {"loc": (0, 0.06 * base, -0.05 * base), "rot": (0.30 * base, 0, -0.2 * base)},
+            "pelvis": {
+                "loc": (0, 0.06 * base, -0.05 * base),
+                "rot": (0.30 * base, 0, -0.2 * base),
+            },
             "neck_01": {"rot": (0.55 * base, 0, 0.40 * base)},
             "neck_02": {"rot": (0.45 * base, 0, 0.0)},
             "head": {"rot": (0.35 * base, 0, 0.2 * base)},
@@ -825,11 +875,11 @@ def build_yorp():
 
     clips = {
         "walk": (30, True, yorp_pose("walk")),
+        "run": (24, True, yorp_pose("run")),
         "think": (30, True, yorp_pose("think")),
-        "think2": (30, True, yorp_pose("think2")),
         "idle": (30, True, yorp_pose("idle")),
         "alert": (30, True, yorp_pose("alert")),
-        "lunge": (24, False, yorp_pose("lunge")),
+        "attack": (24, False, yorp_pose("attack")),
         "hurt": (18, False, yorp_pose("hurt")),
         "conk": (24, False, conk),
         "die": (15, False, yorp_pose("die")),
@@ -842,7 +892,9 @@ def build_yorp():
             {"hip": "leg_l_01", "knee": "leg_l_02", "end": "leg_l_03", "side": 1},
             {"hip": "leg_r_01", "knee": "leg_r_02", "end": "leg_r_03", "side": -1},
         ],
-        "eyes": [{"pivot": "eye", "gaze": "eye", "origin": [0.0, 1.215, 0.175], "side": 0}],
+        "eyes": [
+            {"pivot": "eye", "gaze": "eye", "origin": [0.0, 1.215, 0.175], "side": 0}
+        ],
     }
     add_manifest(asset, rig_manifest, clip_manifest, TEXTURES)
     return save_blend(asset)
@@ -852,15 +904,21 @@ def build_yorp():
 # Garg
 # ---------------------------------------------------------------------------
 
+
 def build_garg():
     asset = "garg"
     scene, export, source = reset_scene(asset)
     root = bpy.data.objects.new("garg_root", None)
     export.objects.link(root)
     # Garg and Yorp share the same bright green palette.
-    skin = make_material("garg_skin", "yorp_green", 1024, (0.34, 0.42, 0.24), 58)
+    skin = make_material(
+        "garg_skin", "garg_green", 1024, (0.34, 0.42, 0.24), 58, tint=(56, 187, 69)
+    )
+    pupil = make_material("garg_pupil", "pupil_black", 128)
     eye = make_material("garg_eye", "eye_white", 512, (0.45, 0.45, 0.40), 96)
-    iris = make_material("garg_iris", "iris_red", 512, (0.28, 0.28, 0.28), 80, (0.10, 0.015, 0.0))
+    iris = make_material(
+        "garg_iris", "iris_red", 512, (0.28, 0.28, 0.28), 80, (0.10, 0.015, 0.0)
+    )
     mouth = make_material("garg_mouth", "mouth_inner", 512, (0.22, 0.22, 0.22), 40)
     gums = make_material("garg_gums", "gums_pink", 512, (0.35, 0.35, 0.35), 48)
     tongue = make_material("garg_tongue", "tongue_red", 512, (0.34, 0.34, 0.34), 62)
@@ -906,8 +964,18 @@ def build_garg():
         return {"spine": 1.0}
 
     body_parts = []
-    add_sphere(body_parts, "garg_body_core", (0, 0.02, 0.82), (0.62, 0.50, 0.62), skin, body_weight,
-               segments=60, rings=34, local_deform=garg_body, subsurf=1)
+    add_sphere(
+        body_parts,
+        "garg_body_core",
+        (0, 0.02, 0.82),
+        (0.62, 0.50, 0.62),
+        skin,
+        body_weight,
+        segments=60,
+        rings=34,
+        local_deform=garg_body,
+        subsurf=1,
+    )
     join_part(body_parts, "garg_body", root, rig, export)
 
     # Thick eye stalks integrated into green hoods, matching the original
@@ -922,25 +990,119 @@ def build_garg():
                     t = (z - zs[i]) / (zs[i + 1] - zs[i])
                     return {names[i]: 1 - t, names[i + 1]: t}
             return {names[-1]: 1.0}
+
         return fn
 
     stalk_l = []
-    wl = stalk_weight_factory([1.23, 1.52, 1.78, 1.93], ["spine", "eye_l_01", "eye_l_02", "eye_l_03"])
-    add_capsule(stalk_l, "garg_stalk_l", (-0.22, -0.06, 1.21), (-0.28, -0.12, 1.78), 0.135, 0.105, skin, wl, segments=36, endcaps=False)
-    add_sphere(stalk_l, "garg_hood_l", (-0.28, -0.135, 1.825), (0.155, 0.145, 0.145), skin, {"eye_l_03": 1.0}, segments=32, rings=18)
+    wl = stalk_weight_factory(
+        [1.23, 1.52, 1.78, 1.93], ["spine", "eye_l_01", "eye_l_02", "eye_l_03"]
+    )
+    add_capsule(
+        stalk_l,
+        "garg_stalk_l",
+        (-0.22, -0.06, 1.21),
+        (-0.28, -0.12, 1.78),
+        0.135,
+        0.105,
+        skin,
+        wl,
+        segments=36,
+        endcaps=False,
+    )
+    add_sphere(
+        stalk_l,
+        "garg_hood_l",
+        (-0.28, -0.135, 1.825),
+        (0.155, 0.145, 0.145),
+        skin,
+        {"eye_l_03": 1.0},
+        segments=32,
+        rings=18,
+    )
     join_part(stalk_l, "garg_stalk_l", root, rig, export)
 
     stalk_r = []
-    wr = stalk_weight_factory([1.23, 1.45, 1.66, 1.80], ["spine", "eye_r_01", "eye_r_02", "eye_r_03"])
-    add_capsule(stalk_r, "garg_stalk_r", (0.23, -0.04, 1.21), (0.32, -0.10, 1.66), 0.125, 0.095, skin, wr, segments=36, endcaps=False)
-    add_sphere(stalk_r, "garg_hood_r", (0.32, -0.115, 1.705), (0.140, 0.130, 0.130), skin, {"eye_r_03": 1.0}, segments=32, rings=18)
+    wr = stalk_weight_factory(
+        [1.23, 1.45, 1.66, 1.80], ["spine", "eye_r_01", "eye_r_02", "eye_r_03"]
+    )
+    add_capsule(
+        stalk_r,
+        "garg_stalk_r",
+        (0.23, -0.04, 1.21),
+        (0.32, -0.10, 1.66),
+        0.125,
+        0.095,
+        skin,
+        wr,
+        segments=36,
+        endcaps=False,
+    )
+    add_sphere(
+        stalk_r,
+        "garg_hood_r",
+        (0.32, -0.115, 1.705),
+        (0.140, 0.130, 0.130),
+        skin,
+        {"eye_r_03": 1.0},
+        segments=32,
+        rings=18,
+    )
     join_part(stalk_r, "garg_stalk_r", root, rig, export)
 
     eyes = []
-    add_sphere(eyes, "garg_sclera_l", (-0.28, -0.225, 1.790), (0.108, 0.080, 0.110), eye, {"eye_l_03": 1.0}, segments=36, rings=20)
-    add_sphere(eyes, "garg_iris_l", (-0.28, -0.296, 1.790), (0.045, 0.019, 0.047), iris, {"eye_l_03": 1.0}, segments=26, rings=14)
-    add_sphere(eyes, "garg_sclera_r", (0.32, -0.195, 1.670), (0.098, 0.072, 0.100), eye, {"eye_r_03": 1.0}, segments=36, rings=20)
-    add_sphere(eyes, "garg_iris_r", (0.32, -0.259, 1.670), (0.041, 0.017, 0.043), iris, {"eye_r_03": 1.0}, segments=26, rings=14)
+    add_sphere(
+        eyes,
+        "garg_sclera_l",
+        (-0.28, -0.225, 1.790),
+        (0.108, 0.080, 0.110),
+        eye,
+        {"eye_l_03": 1.0},
+        segments=36,
+        rings=20,
+    )
+    add_sphere(
+        eyes,
+        "garg_iris_l",
+        (-0.28, -0.296, 1.790),
+        (0.045, 0.019, 0.047),
+        iris,
+        {"eye_l_03": 1.0},
+        segments=26,
+        rings=14,
+    )
+    add_sphere(
+        eyes,
+        "garg_sclera_r",
+        (0.32, -0.195, 1.670),
+        (0.098, 0.072, 0.100),
+        eye,
+        {"eye_r_03": 1.0},
+        segments=36,
+        rings=20,
+    )
+    add_sphere(
+        eyes,
+        "garg_iris_r",
+        (0.32, -0.259, 1.670),
+        (0.041, 0.017, 0.043),
+        iris,
+        {"eye_r_03": 1.0},
+        segments=26,
+        rings=14,
+    )
+    for side, x, y, z in [("l", -0.28, -0.313, 1.79), ("r", 0.32, -0.274, 1.67)]:
+        w = {"eye_" + side + "_03": 1}
+        add_sphere(eyes, "pupil", (x, y, z), (0.024, 0.009, 0.032), pupil, w, 18, 10)
+        add_sphere(
+            eyes,
+            "glint",
+            (x - 0.012, y - 0.008, z + 0.015),
+            (0.01, 0.004, 0.01),
+            eye,
+            w,
+            12,
+            8,
+        )
     join_part(eyes, "garg_eyes", root, rig, export)
 
     # Huge open mouth with a wet cavity, pink gums, a two-segment tongue, and
@@ -951,18 +1113,93 @@ def build_garg():
         return -0.415 - 0.100 * math.sqrt(t)
 
     mouth_parts = []
-    add_sphere(mouth_parts, "garg_mouth_cavity", (0, -0.405, 0.895), (0.455, 0.125, 0.268), mouth, {"spine": 1.0}, segments=44, rings=24)
-    add_sphere(mouth_parts, "garg_throat", (0, -0.30, 0.875), (0.28, 0.10, 0.17), mouth, {"spine": 1.0}, segments=32, rings=18)
+    for sign in (-1, 1):
+        add_sphere(
+            mouth_parts,
+            "cheek",
+            (sign * 0.414, -0.308, 0.91),
+            (0.128, 0.148, 0.183),
+            skin,
+            {"spine": 1},
+            24,
+            14,
+        )
+    add_sphere(
+        mouth_parts,
+        "chin",
+        (0, -0.345, 0.683),
+        (0.412, 0.167, 0.105),
+        skin,
+        {"jaw": 1},
+        32,
+        16,
+    )
+    add_sphere(
+        mouth_parts,
+        "garg_mouth_cavity",
+        (0, -0.405, 0.895),
+        (0.455, 0.125, 0.268),
+        mouth,
+        {"spine": 1.0},
+        segments=44,
+        rings=24,
+    )
+    add_sphere(
+        mouth_parts,
+        "garg_throat",
+        (0, -0.30, 0.875),
+        (0.28, 0.10, 0.17),
+        mouth,
+        {"spine": 1.0},
+        segments=32,
+        rings=18,
+    )
     join_part(mouth_parts, "garg_mouth", root, rig, export)
 
     gum_parts = []
-    add_sphere(gum_parts, "garg_gum_upper", (0, -0.482, 1.035), (0.365, 0.075, 0.050), gums, {"spine": 1.0}, segments=40, rings=16)
-    add_sphere(gum_parts, "garg_gum_upper_ridge", (0, -0.512, 1.010), (0.325, 0.048, 0.040), gums, {"spine": 1.0}, segments=36, rings=14)
+    add_sphere(
+        gum_parts,
+        "garg_gum_upper",
+        (0, -0.482, 1.035),
+        (0.365, 0.075, 0.050),
+        gums,
+        {"spine": 1.0},
+        segments=40,
+        rings=16,
+    )
+    add_sphere(
+        gum_parts,
+        "garg_gum_upper_ridge",
+        (0, -0.512, 1.010),
+        (0.325, 0.048, 0.040),
+        gums,
+        {"spine": 1.0},
+        segments=36,
+        rings=14,
+    )
     join_part(gum_parts, "garg_gums_upper", root, rig, export)
 
     lower_gum_parts = []
-    add_sphere(lower_gum_parts, "garg_gum_lower", (0, -0.470, 0.760), (0.345, 0.072, 0.050), gums, {"jaw": 1.0}, segments=40, rings=16)
-    add_sphere(lower_gum_parts, "garg_gum_lower_ridge", (0, -0.502, 0.785), (0.305, 0.045, 0.038), gums, {"jaw": 1.0}, segments=36, rings=14)
+    add_sphere(
+        lower_gum_parts,
+        "garg_gum_lower",
+        (0, -0.470, 0.760),
+        (0.345, 0.072, 0.050),
+        gums,
+        {"jaw": 1.0},
+        segments=40,
+        rings=16,
+    )
+    add_sphere(
+        lower_gum_parts,
+        "garg_gum_lower_ridge",
+        (0, -0.502, 0.785),
+        (0.305, 0.045, 0.038),
+        gums,
+        {"jaw": 1.0},
+        segments=36,
+        rings=14,
+    )
     join_part(lower_gum_parts, "garg_gums_lower", root, rig, export)
 
     tongue_parts = []
@@ -976,9 +1213,36 @@ def build_garg():
             return {"tongue_01": 1 - t, "tongue_02": t}
         return {"tongue_02": 1.0}
 
-    add_sphere(tongue_parts, "garg_tongue_base", (0, -0.438, 0.842), (0.205, 0.125, 0.068), tongue, tongue_weight, segments=36, rings=18)
-    add_sphere(tongue_parts, "garg_tongue_mid", (0, -0.505, 0.850), (0.150, 0.105, 0.052), tongue, tongue_weight, segments=32, rings=16)
-    add_sphere(tongue_parts, "garg_tongue_tip", (0, -0.565, 0.864), (0.105, 0.072, 0.038), tongue, tongue_weight, segments=28, rings=14)
+    add_sphere(
+        tongue_parts,
+        "garg_tongue_base",
+        (0, -0.438, 0.842),
+        (0.205, 0.125, 0.068),
+        tongue,
+        tongue_weight,
+        segments=36,
+        rings=18,
+    )
+    add_sphere(
+        tongue_parts,
+        "garg_tongue_mid",
+        (0, -0.505, 0.850),
+        (0.150, 0.105, 0.052),
+        tongue,
+        tongue_weight,
+        segments=32,
+        rings=16,
+    )
+    add_sphere(
+        tongue_parts,
+        "garg_tongue_tip",
+        (0, -0.565, 0.864),
+        (0.105, 0.072, 0.038),
+        tongue,
+        tongue_weight,
+        segments=28,
+        rings=14,
+    )
     join_part(tongue_parts, "garg_tongue", root, rig, export)
 
     def add_tooth(parts, name, x, y, base_z, length, width, depth, upper, weights):
@@ -986,22 +1250,73 @@ def build_garg():
         tip_z = base_z + direction * length
         tilt = 0.010 * math.sin((x * 37.0) + (1.7 if upper else 4.1))
         tip = (x + tilt, y - 0.012, tip_z)
-        add_cone(parts, name, (x, y, base_z), tip, width, width * 0.36, teeth, weights, vertices=18, collection=export)
-        add_sphere(parts, name + "_tip", tip, (width * 0.38, width * 0.36, width * 0.38), teeth, weights, segments=14, rings=8)
-        add_sphere(parts, name + "_root", (x, y, base_z - direction * 0.008), (width * 1.04, depth * 0.85, width * 0.72), teeth, weights, segments=16, rings=8)
+        add_cone(
+            parts,
+            name,
+            (x, y, base_z),
+            tip,
+            width,
+            width * 0.36,
+            teeth,
+            weights,
+            vertices=18,
+            collection=export,
+        )
+        add_sphere(
+            parts,
+            name + "_tip",
+            tip,
+            (width * 0.38, width * 0.36, width * 0.38),
+            teeth,
+            weights,
+            segments=14,
+            rings=8,
+        )
+        add_sphere(
+            parts,
+            name + "_root",
+            (x, y, base_z - direction * 0.008),
+            (width * 1.04, depth * 0.85, width * 0.72),
+            teeth,
+            weights,
+            segments=16,
+            rings=8,
+        )
 
     upper_teeth = []
     for i, x in enumerate([-0.315, -0.158, 0.0, 0.158, 0.315]):
         y = mouth_front_y(x) - 0.018
         length = 0.115 + 0.020 * (i % 2) + (0.018 if i in (0, 4) else 0.0)
-        add_tooth(upper_teeth, "garg_upper_tooth_%d" % i, x, y, 1.025, length, 0.056 + 0.004 * (i % 3), 0.050, True, {"spine": 1.0})
+        add_tooth(
+            upper_teeth,
+            "garg_upper_tooth_%d" % i,
+            x,
+            y,
+            1.025,
+            length,
+            0.056 + 0.004 * (i % 3),
+            0.050,
+            True,
+            {"spine": 1.0},
+        )
     join_part(upper_teeth, "garg_teeth_upper", root, rig, export)
 
     lower_teeth = []
-    for i, x in enumerate([-0.285, -0.142, 0.0, 0.142, 0.285]):
+    for i, x in enumerate([-0.243, -0.081, 0.081, 0.243]):
         y = mouth_front_y(x) - 0.018
         length = 0.098 + 0.016 * ((i + 1) % 2) + (0.022 if i in (0, 4) else 0.0)
-        add_tooth(lower_teeth, "garg_lower_tooth_%d" % i, x, y, 0.770, length, 0.052 + 0.004 * ((i + 1) % 3), 0.047, False, {"jaw": 1.0})
+        add_tooth(
+            lower_teeth,
+            "garg_lower_tooth_%d" % i,
+            x,
+            y,
+            0.770,
+            length,
+            0.052 + 0.004 * ((i + 1) % 3),
+            0.047,
+            False,
+            {"jaw": 1.0},
+        )
     join_part(lower_teeth, "garg_teeth_lower", root, rig, export)
 
     # Short hidden legs and simple rounded green feet.
@@ -1018,10 +1333,57 @@ def build_garg():
                 return {("leg_%s_02" % side): 1 - t, ("leg_%s_01" % side): t}
             return {("leg_%s_02" % side): 0.55, ("leg_%s_03" % side): 0.45}
 
-        add_capsule(foot_parts, "garg_leg_" + side, (0.28 * sx, 0.0, 0.45), (0.31 * sx, -0.04, 0.19), 0.155, 0.140, skin, leg_w, segments=24)
-        add_sphere(foot_parts, "garg_foot_%s" % side, (0.30 * sx, -0.13, 0.115), (0.190, 0.285, 0.115), skin, w, segments=34, rings=18)
-        add_sphere(foot_parts, "garg_toe_%s_in" % side, (0.30 * sx - 0.075, -0.355, 0.086), (0.080, 0.110, 0.078), skin, w, segments=22, rings=12)
-        add_sphere(foot_parts, "garg_toe_%s_out" % side, (0.30 * sx + 0.075, -0.355, 0.086), (0.080, 0.110, 0.078), skin, w, segments=22, rings=12)
+        add_capsule(
+            foot_parts,
+            "garg_leg_" + side,
+            (0.28 * sx, 0.0, 0.45),
+            (0.31 * sx, -0.04, 0.19),
+            0.186,
+            0.144,
+            skin,
+            leg_w,
+            segments=24,
+        )
+        add_sphere(
+            foot_parts,
+            "garg_calf_" + side,
+            (0.294 * sx, 0.028, 0.34),
+            (0.183, 0.19, 0.207),
+            skin,
+            leg_w,
+            22,
+            14,
+        )
+        add_sphere(
+            foot_parts,
+            "garg_foot_%s" % side,
+            (0.30 * sx, -0.13, 0.115),
+            (0.190, 0.285, 0.115),
+            skin,
+            w,
+            segments=34,
+            rings=18,
+        )
+        add_sphere(
+            foot_parts,
+            "garg_toe_%s_in" % side,
+            (0.30 * sx - 0.075, -0.355, 0.086),
+            (0.080, 0.110, 0.078),
+            skin,
+            w,
+            segments=22,
+            rings=12,
+        )
+        add_sphere(
+            foot_parts,
+            "garg_toe_%s_out" % side,
+            (0.30 * sx + 0.075, -0.355, 0.086),
+            (0.080, 0.110, 0.078),
+            skin,
+            w,
+            segments=22,
+            rings=12,
+        )
         join_part(foot_parts, "garg_foot_" + side, root, rig, export)
 
     def garg_pose(kind):
@@ -1030,7 +1392,10 @@ def build_garg():
             if kind in ("walk", "run"):
                 s = wave(t)
                 amp = 1.0 if kind == "walk" else 1.55
-                p["pelvis"] = {"loc": (0.055 * wave(t, pi / 2), 0, 0.030 * abs(s)), "rot": (0.05 * amp * abs(s), 0, 0.09 * s)}
+                p["pelvis"] = {
+                    "loc": (0.055 * wave(t, pi / 2), 0, 0.030 * abs(s)),
+                    "rot": (0.05 * amp * abs(s), 0, 0.09 * s),
+                }
                 p["spine"] = {"rot": (-0.04 * amp * s, 0, -0.075 * s)}
                 p["leg_l_01"] = {"rot": (0.40 * amp * s, 0, 0)}
                 p["leg_r_01"] = {"rot": (-0.40 * amp * s, 0, 0)}
@@ -1041,17 +1406,28 @@ def build_garg():
                 p["eye_r_01"] = {"rot": (0.09 * wave(t, 1.2), 0, -0.12 * wave(t, 0.8))}
                 p["eye_r_02"] = {"rot": (0.08 * wave(t, 2.1), 0, 0.12 * wave(t, 0.2))}
                 p["jaw"] = {"rot": (0.025 * abs(s), 0, 0)}
-            elif kind == "bite":
+                if kind == "run":
+                    p["spine"] = {"rot": (0.23 + 0.06 * abs(s), 0, -0.09 * s)}
+                    p["jaw"] = {"rot": (0.2 + 0.06 * abs(s), 0, 0)}
+            elif kind == "alert":
+                p["spine"] = {"rot": (0.12, 0, 0.04 * wave(t))}
+                p["eye_l_01"] = {"rot": (0.19, 0, 0.09 * wave(t))}
+                p["eye_r_01"] = {"rot": (0.15, 0, -0.07 * wave(t))}
+                p["jaw"] = {"rot": (0.14 + 0.04 * wave(t), 0, 0)}
+            elif kind == "attack":
                 wind = sin(pi * min(1.0, t / 0.55))
                 snap = sin(pi * max(0.0, (t - 0.5) / 0.5))
                 p["pelvis"] = {"loc": (0, 0.10 * snap, 0), "rot": (-0.14 * snap, 0, 0)}
                 p["spine"] = {"rot": (-0.18 * snap, 0, 0)}
-                p["jaw"] = {"rot": (0.22 * wind - 0.08 * snap, 0, 0)}
+                p["jaw"] = {"rot": (0.36 * wind - 0.08 * snap, 0, 0)}
                 p["eye_l_01"] = {"rot": (-0.16 * snap, 0, 0)}
                 p["eye_r_01"] = {"rot": (-0.16 * snap, 0, 0)}
             elif kind == "hurt":
                 base = sin(pi * min(1.0, t * 1.6))
-                p["pelvis"] = {"loc": (0, 0.10 * base, 0), "rot": (0.22 * base, 0, 0.12 * base)}
+                p["pelvis"] = {
+                    "loc": (0, 0.10 * base, 0),
+                    "rot": (0.22 * base, 0, 0.12 * base),
+                }
                 p["spine"] = {"rot": (0.24 * base, 0, -0.16 * base)}
                 p["jaw"] = {"rot": (0.12 * base, 0, 0)}
                 p["eye_l_01"] = {"rot": (0.28 * base, 0, -0.22 * base)}
@@ -1060,7 +1436,10 @@ def build_garg():
                 # Off-balance stagger; runtime rotates the root to the floor.
                 wobble = sin(2 * pi * 2.0 * t) * (1.0 - t)
                 stagger = sin(pi * min(1.0, t * 1.3))
-                p["pelvis"] = {"loc": (0.04 * wobble, 0.02 * stagger, -0.03 * stagger), "rot": (0.10 * stagger, 0, 0.14 * wobble)}
+                p["pelvis"] = {
+                    "loc": (0.04 * wobble, 0.02 * stagger, -0.03 * stagger),
+                    "rot": (0.10 * stagger, 0, 0.14 * wobble),
+                }
                 p["spine"] = {"rot": (0.12 * stagger, 0, 0.20 * wobble)}
                 p["jaw"] = {"rot": (0.16 * stagger, 0, 0)}
                 p["eye_l_01"] = {"rot": (0.25 * stagger, 0, 0.28 * wobble)}
@@ -1079,7 +1458,10 @@ def build_garg():
             else:
                 s = wave(t)
                 s2 = wave(t, 0, 2)
-                p["pelvis"] = {"loc": (0, 0, 0.016 * s), "rot": (0.02 * s, 0, 0.035 * wave(t, pi / 2, 1.0))}
+                p["pelvis"] = {
+                    "loc": (0, 0, 0.016 * s),
+                    "rot": (0.02 * s, 0, 0.035 * wave(t, pi / 2, 1.0)),
+                }
                 p["spine"] = {"rot": (0.025 * s2, 0, 0)}
                 p["jaw"] = {"rot": (0.018 + 0.022 * max(0, s2), 0, 0)}
                 p["eye_l_01"] = {"rot": (0.08 * wave(t, 0.2), 0, 0.12 * s)}
@@ -1087,6 +1469,7 @@ def build_garg():
                 p["eye_r_01"] = {"rot": (0.09 * wave(t, 2.0), 0, -0.13 * s)}
                 p["eye_r_02"] = {"rot": (0.08 * wave(t, 1.4), 0, 0.10 * wave(t, 0.7))}
             return p
+
         return fn
 
     clips = {
@@ -1094,7 +1477,8 @@ def build_garg():
         "idle": (30, True, garg_pose("idle")),
         "walk": (30, True, garg_pose("walk")),
         "run": (24, True, garg_pose("run")),
-        "bite": (30, False, garg_pose("bite")),
+        "attack": (30, False, garg_pose("attack")),
+        "alert": (30, True, garg_pose("alert")),
         "hurt": (20, False, garg_pose("hurt")),
         "die": (15, False, garg_pose("die")),
         "dead": (30, True, garg_pose("dead")),
@@ -1109,8 +1493,18 @@ def build_garg():
             {"hip": "leg_r_01", "knee": "leg_r_02", "end": "leg_r_03", "side": -1},
         ],
         "eyes": [
-            {"pivot": "eye_l_01", "gaze": "eye_l_03", "origin": [-0.28, 1.79, 0.22], "side": -1},
-            {"pivot": "eye_r_01", "gaze": "eye_r_03", "origin": [0.32, 1.67, 0.20], "side": 1},
+            {
+                "pivot": "eye_l_01",
+                "gaze": "eye_l_03",
+                "origin": [-0.28, 1.79, 0.22],
+                "side": -1,
+            },
+            {
+                "pivot": "eye_r_01",
+                "gaze": "eye_r_03",
+                "origin": [0.32, 1.67, 0.20],
+                "side": 1,
+            },
         ],
     }
     add_manifest(asset, rig_manifest, clip_manifest, TEXTURES)
@@ -1118,23 +1512,44 @@ def build_garg():
 
 
 # ---------------------------------------------------------------------------
-# Vorticon grunt
+# Vorticon family
 # ---------------------------------------------------------------------------
 
-def build_vorticon():
-    asset = "vorticon"
+
+def build_vorticon(role):
+    asset = "vorticon_" + role
+    armed = role == "grunt"
+    ninja = role == "ninja"
+    mother = role == "woman"
+    guard = role == "guard"
     scene, export, source = reset_scene(asset)
-    root = bpy.data.objects.new("vorticon_root", None)
+    root = bpy.data.objects.new(asset + "_root", None)
     export.objects.link(root)
-    skin = make_material("vorticon_skin", "skin_blue", 1024, (0.32, 0.34, 0.38), 56)
-    uniform = make_material("vorticon_uniform", "uniform_navy", 1024, (0.18, 0.19, 0.22), 28)
-    gear = make_material("vorticon_gear", "gear_teal", 512, (0.30, 0.30, 0.28), 54)
-    weapon = make_material("vorticon_weapon", "weapon_metal", 512, (0.55, 0.55, 0.60), 96)
-    eye = make_material("vorticon_eye", "eye_white", 256, (0.45, 0.45, 0.45), 90)
-    iris = make_material("vorticon_iris", "iris_amber", 256, (0.30, 0.30, 0.30), 80, (0.08, 0.04, 0.0))
-    mouth = make_material("vorticon_mouth", "mouth_inner", 256, (0.20, 0.20, 0.20), 40)
-    tongue = make_material("vorticon_tongue", "tongue_red", 256, (0.34, 0.34, 0.34), 60)
-    teeth = make_material("vorticon_teeth", "teeth_ivory", 256, (0.44, 0.44, 0.40), 70)
+    colors = {
+        "guard": ((48, 62, 187), (32, 161, 181), (122, 214, 248)),
+        "grunt": ((244, 179, 30), (23, 102, 122), (204, 54, 35)),
+        "ninja": ((35, 34, 53), (62, 62, 86), (185, 26, 47)),
+        "woman": ((64, 150, 73), (44, 85, 74), (250, 169, 41)),
+    }
+    cloth, leather, trim = colors[role]
+
+    def material(key, color, kind="uniform_navy", size=128):
+        return make_material(asset + "_" + key, kind, size, tint=color)
+
+    skin = material(
+        "skin", (39, 151, 167) if not mother else (28, 158, 143), "skin_blue", 512
+    )
+    uniform = material("uniform", cloth, size=512)
+    gear = material("gear", leather, "gear_teal", 256)
+    accent = material("trim", trim)
+    muzzle = material("muzzle", (129, 210, 206), "skin_blue", 256)
+    dark = material("dark", (19, 22, 38))
+    metal = material("metal", (151, 166, 184), "weapon_metal")
+    eye = material("eye", (255, 249, 218), "eye_white")
+    iris = material("iris", (254, 145, 22), "iris_amber")
+    mouth = material("mouth", (68, 15, 41), "mouth_inner")
+    tongue = material("tongue", (228, 70, 91), "tongue_red")
+    teeth = material("teeth", (247, 232, 197), "teeth_ivory")
 
     bones = [
         ("root", (0, 0, 0), (0, 0, 0.18), None),
@@ -1158,143 +1573,408 @@ def build_vorticon():
         ("calf_r", (-0.17, -0.02, 0.52), (-0.17, 0.0, 0.13), "thigh_r"),
         ("foot_r", (-0.17, 0.0, 0.13), (-0.17, -0.24, 0.07), "calf_r"),
     ]
+    if not armed:
+        bones = [b for b in bones if b[0] not in ("forearm_r", "hand_r", "weapon_r")]
+        bones.extend(
+            [
+                (
+                    "forearm_r",
+                    (-0.42, -0.02, 1.25),
+                    (-0.42, -0.16, 1.05),
+                    "upper_arm_r",
+                ),
+                ("hand_r", (-0.42, -0.16, 1.05), (-0.42, -0.24, 0.98), "forearm_r"),
+            ]
+        )
+    for side, sign in (("l", 1), ("r", -1)):
+        bones.append(
+            (
+                "eye_" + side,
+                (0.092 * sign, -0.227, 1.855),
+                (0.092 * sign, -0.29, 1.855),
+                "head",
+            )
+        )
     rig = make_rig(asset, root, export, bones)
 
-    # Pelvis and legs.
-    def leg_parts(side, sx):
-        foot = []
-        pelvis_w = {"pelvis": 1.0}
-        add_sphere(foot, "vort_pelvis_" + side, (0.145 * sx, 0, 0.90), (0.20, 0.20, 0.18), uniform, pelvis_w, segments=28, rings=16)
-        def thigh_w(co, side=side):
-            t = max(0.0, min(1.0, (co.z - 0.48) / 0.45))
-            return {("thigh_%s" % side): 1.0} if co.z < 0.9 else {"thigh_%s" % side: 0.55, "pelvis": 0.45}
-        add_capsule(foot, "vort_thigh_" + side, (0.155 * sx, -0.01, 0.88), (0.17 * sx, -0.02, 0.53), 0.125, 0.095, uniform, thigh_w, segments=22)
-        add_sphere(foot, "vort_knee_" + side, (0.17 * sx, -0.035, 0.52), (0.10, 0.105, 0.105), uniform, {"calf_%s" % side: 0.55, "thigh_%s" % side: 0.45}, segments=22, rings=12)
-        add_capsule(foot, "vort_calf_" + side, (0.17 * sx, -0.02, 0.51), (0.17 * sx, 0.0, 0.19), 0.095, 0.070, uniform, {"calf_%s" % side: 1.0}, segments=22)
-        # Teal high boot and sole.
-        add_capsule(foot, "vort_boot_shaft_" + side, (0.17 * sx, 0.0, 0.28), (0.17 * sx, 0.0, 0.10), 0.092, 0.095, gear, {"calf_%s" % side: 0.35, "foot_%s" % side: 0.65}, segments=24)
-        add_sphere(foot, "vort_boot_" + side, (0.17 * sx, -0.09, 0.090), (0.105, 0.21, 0.090), gear, {"foot_%s" % side: 1.0}, segments=28, rings=16)
-        add_sphere(foot, "vort_boot_toe_" + side, (0.17 * sx, -0.255, 0.070), (0.10, 0.085, 0.062), gear, {"foot_%s" % side: 1.0}, segments=20, rings=12)
-        join_part(foot, "vorticon_leg_" + side, root, rig, export)
+    parts = []
 
-    leg_parts("l", 1.0)
-    leg_parts("r", -1.0)
+    def finish(name):
+        join_part(parts, asset + "_" + name, root, rig, export)
+        parts.clear()
 
-    # Torso uniform, belt, collar.
-    torso = []
-    def torso_w(co):
-        z = co.z
-        if z < 1.02:
-            return {"pelvis": 1.0}
-        if z < 1.25:
-            t = (z - 1.02) / 0.23
+    def weights(bone):
+        return {bone: 1.0} if isinstance(bone, str) else bone
+
+    def oval(bone, mat, center, radii, tilt=0, n=16):
+        add_sphere(
+            parts,
+            "oval",
+            center,
+            radii,
+            mat,
+            weights(bone),
+            segments=n,
+            rings=n // 2,
+            rotation=(0, tilt, 0),
+        )
+
+    def block(bone, mat, center, size, bevel=0.009, tilt=0):
+        add_box(
+            parts,
+            "panel",
+            center,
+            size,
+            mat,
+            weights(bone),
+            rotation=(0, tilt, 0),
+            bevel=bevel,
+        )
+
+    def sweep(bone, mat, rows, n=16):
+        """Elliptical cross sections, with one continuous cylindrical UV strip."""
+        verts, faces = [], []
+        for i, (x, y, z, rx, ry) in enumerate(rows):
+            for j in range(n):
+                angle = 2 * pi * j / n
+                verts.append((x + rx * cos(angle), y + ry * sin(angle), z))
+                if i:
+                    a = (i - 1) * n + j
+                    b = (i - 1) * n + (j + 1) % n
+                    faces.append((a, b, b + n, a + n))
+        faces.extend(
+            [tuple(reversed(range(n))), tuple(range(len(verts) - n, len(verts)))]
+        )
+        if rows[-1][2] < rows[0][2]:
+            faces = [tuple(reversed(face)) for face in faces]
+        obj = add_polygon(parts, "loft", verts, faces, mat, weights(bone), export)
+        mesh = obj.data
+        for poly in list(mesh.polygons)[:-2]:
+            for li in poly.loop_indices:
+                row, col = divmod(mesh.loops[li].vertex_index, n)
+                if col == 0 and poly.index % n == n - 1:
+                    col = n
+                mesh.uv_layers[0].data[li].uv = (col / n, row / (len(rows) - 1))
+
+    def segment(bone, mat, a, b, r, tip):
+        add_cone(parts, "segment", a, b, r, tip, mat, weights(bone), vertices=14)
+
+    def torso_weights(v):
+        if v.z < 1.1:
+            return {"pelvis": 1}
+        t = min(1, (v.z - 1.1) / 0.2)
+        if t < 1:
             return {"pelvis": 1 - t, "spine_01": t}
-        if z < 1.47:
-            t = (z - 1.25) / 0.22
-            return {"spine_01": 1 - t, "spine_02": t}
-        return {"spine_02": 1.0}
-    add_sphere(torso, "vort_torso", (0, 0, 1.28), (0.33, 0.22, 0.34), uniform, torso_w, segments=40, rings=24, subsurf=1)
-    add_sphere(torso, "vort_chest_plate", (0, -0.19, 1.38), (0.23, 0.075, 0.13), uniform, {"spine_02": 1.0}, segments=28, rings=16)
-    add_sphere(torso, "vort_waist", (0, 0, 1.03), (0.235, 0.185, 0.10), uniform, {"pelvis": 1.0}, segments=28, rings=14)
-    # Shoulder pads.
-    add_sphere(torso, "vort_shoulder_l", (0.27, 0, 1.48), (0.13, 0.15, 0.11), uniform, {"spine_02": 1.0}, segments=24, rings=14)
-    add_sphere(torso, "vort_shoulder_r", (-0.27, 0, 1.48), (0.13, 0.15, 0.11), uniform, {"spine_02": 1.0}, segments=24, rings=14)
-    join_part(torso, "vorticon_torso", root, rig, export)
+        t = min(1, (v.z - 1.3) / 0.16)
+        return {"spine_01": 1 - t, "spine_02": t}
 
-    gear_parts = []
-    add_sphere(gear_parts, "vort_belt", (0, 0, 1.045), (0.255, 0.205, 0.045), gear, {"pelvis": 1.0}, segments=32, rings=12)
-    add_sphere(gear_parts, "vort_buckle", (0, -0.205, 1.045), (0.065, 0.035, 0.055), weapon, {"pelvis": 1.0}, segments=20, rings=12)
-    add_sphere(gear_parts, "vort_collar", (0, 0, 1.60), (0.155, 0.135, 0.045), uniform, {"neck": 0.5, "spine_02": 0.5}, segments=28, rings=12)
-    # Belt pouches.
-    add_sphere(gear_parts, "vort_pouch_l", (0.24, -0.06, 1.01), (0.065, 0.07, 0.075), gear, {"pelvis": 1.0}, segments=20, rings=12)
-    add_sphere(gear_parts, "vort_pouch_r", (-0.24, -0.06, 1.01), (0.065, 0.07, 0.075), gear, {"pelvis": 1.0}, segments=20, rings=12)
-    join_part(gear_parts, "vorticon_gear", root, rig, export)
+    width = 0.357 if guard else 0.273 if ninja else 0.31
+    waist = 0.285 if mother else 0.21 if ninja else 0.244
+    sweep(
+        torso_weights,
+        uniform,
+        [
+            (0, 0, z, x, y)
+            for z, x, y in [
+                (0.79, 0.228, 0.148),
+                (0.86, 0.285, 0.195),
+                (0.97, waist + 0.03, 0.192),
+                (1.07, waist, 0.17),
+                (1.18, waist + 0.012, 0.19),
+                (1.36, width, 0.22),
+                (1.47, width, 0.203),
+                (1.55, 0.243, 0.16),
+                (1.59, 0.15, 0.12),
+            ]
+        ],
+        32,
+    )
+    if mother:
+        sweep(
+            "pelvis",
+            uniform,
+            [
+                (0, 0, 0.674, 0.382, 0.25),
+                (0, 0, 0.76, 0.36, 0.24),
+                (0, 0, 1.02, 0.293, 0.189),
+            ],
+            32,
+        )
+        sweep(
+            "pelvis",
+            accent,
+            [(0, 0, 0.67, 0.385, 0.253), (0, 0, 0.702, 0.38, 0.252)],
+            32,
+        )
+    sweep(
+        "pelvis",
+        dark,
+        [(0, 0, 1, waist + 0.035, 0.202), (0, 0, 1.095, waist + 0.024, 0.193)],
+        32,
+    )
+    block("pelvis", metal, (0, -0.2, 1.05), (0.134, 0.045, 0.1))
+    block("pelvis", accent, (0, -0.227, 1.05), (0.075, 0.018, 0.055))
+    for s in (-1, 1):
+        block("pelvis", gear, (0.193 * s, -0.134, 1.02), (0.098, 0.103, 0.14), 0.016)
+        block("pelvis", dark, (0.193 * s, -0.185, 1.045), (0.102, 0.017, 0.05))
+        oval("pelvis", metal, (0.193 * s, -0.196, 1.04), (0.012, 0.007, 0.012), n=10)
+        block(
+            "spine_02",
+            accent,
+            (0.076 * s, -0.218, 1.395),
+            (0.191, 0.026, 0.043),
+            0.008,
+            -0.47 * s,
+        )
+    oval("spine_02", dark, (0, -0.221, 1.37), (0.053, 0.023, 0.06))
+    oval("spine_02", accent, (0, -0.241, 1.37), (0.031, 0.012, 0.036))
+    oval("neck", skin, (0, 0, 1.624), (0.127, 0.12, 0.13))
+    oval("neck", accent if ninja else gear, (0, 0, 1.574), (0.212, 0.173, 0.061))
+    if ninja:
+        for s in (-1, 1):
+            sweep(
+                "neck",
+                accent,
+                [
+                    (0, 0.153, 1.56, 0.055, 0.028),
+                    (0.126 * s, 0.26, 1.43, 0.068, 0.024),
+                    (0.199 * s, 0.36, 1.26 + 0.04 * s, 0.016, 0.009),
+                ],
+            )
+    finish("uniform")
 
-    # Arms: uniform sleeves, blue hands, anatomical hands with fingers.
-    def arm_parts(side, sx, holding=False):
-        parts = []
-        hip = (0.25 * sx, 0, 1.48)
-        elbow = (0.42 * sx, -0.02, 1.25)
-        wrist = (0.42 * sx, -0.16, 1.05) if side == "l" else (-0.38 * sx * -1 if False else -0.38, -0.22, 1.16)
-        # Define explicit right arm geometry to match bone chain.
-        if side == "r":
-            elbow = (-0.42, -0.02, 1.25)
-            wrist = (-0.38, -0.22, 1.16)
-            hand_tip = (-0.36, -0.32, 1.12)
-        else:
-            elbow = (0.42, -0.02, 1.25)
-            wrist = (0.42, -0.16, 1.05)
-            hand_tip = (0.42, -0.24, 0.98)
-        add_capsule(parts, "vort_upper_arm_" + side, hip, elbow, 0.115, 0.09, uniform, {"upper_arm_%s" % side: 1.0}, segments=22)
-        add_sphere(parts, "vort_elbow_" + side, elbow, (0.09, 0.09, 0.09), uniform, {"upper_arm_%s" % side: 0.5, "forearm_%s" % side: 0.5}, segments=20, rings=12)
-        add_capsule(parts, "vort_forearm_" + side, elbow, wrist, 0.088, 0.068, uniform, {"forearm_%s" % side: 1.0}, segments=22)
-        add_sphere(parts, "vort_palm_" + side, hand_tip, (0.062, 0.075, 0.048) if side == "r" else (0.060, 0.050, 0.075), skin, {"hand_%s" % side: 1.0}, segments=22, rings=12)
-        # Four fingers and thumb as small tapered capsules.
-        if side == "r":
+    for side, s in (("l", 1), ("r", -1)):
+        thigh, calf, foot = ("thigh_" + side, "calf_" + side, "foot_" + side)
+        x = 0.17 * s
+        sweep(
+            thigh,
+            uniform,
+            [
+                (x, -0.02, 0.49, 0.097, 0.101),
+                (x, 0, 0.65, 0.125, 0.139),
+                (x, 0, 0.79, 0.142, 0.154),
+                (0.146 * s, 0, 0.94, 0.133, 0.14),
+            ],
+        )
+        oval({thigh: 0.5, calf: 0.5}, uniform, (x, -0.02, 0.526), (0.105, 0.112, 0.107))
+        sweep(
+            calf,
+            uniform,
+            [
+                (x, 0, 0.17, 0.078, 0.08),
+                (x, 0.013, 0.36, 0.108, 0.117),
+                (x, -0.015, 0.52, 0.093, 0.096),
+            ],
+        )
+        sweep(
+            calf,
+            gear,
+            [
+                (x, 0, 0.11, 0.097, 0.105),
+                (x, 0, 0.24, 0.10, 0.112),
+                (x, 0, 0.38, 0.122, 0.138),
+            ],
+        )
+        sweep(calf, dark, [(x, 0, 0.355, 0.125, 0.141), (x, 0, 0.397, 0.126, 0.141)])
+        if guard or ninja:
+            oval(calf, gear, (x, -0.108, 0.516), (0.092, 0.053, 0.097))
+            block(calf, accent, (x, -0.162, 0.519), (0.103, 0.012, 0.022))
+        sweep(
+            foot,
+            dark,
+            [(x, -0.096, 0, 0.132, 0.232), (x, -0.096, 0.046, 0.14, 0.24)],
+            24,
+        )
+        sweep(
+            foot,
+            gear,
+            [
+                (x, -0.096, 0.044, 0.138, 0.238),
+                (x, -0.101, 0.093, 0.136, 0.226),
+                (x, -0.066, 0.147, 0.112, 0.18),
+                (x, 0, 0.194, 0.092, 0.101),
+            ],
+            24,
+        )
+        for i in (-1, 0, 1):
+            segment(
+                foot,
+                teeth,
+                (x + 0.066 * i, -0.263, 0.091),
+                (x + 0.078 * i, -0.37 + 0.032 * abs(i), 0.048),
+                0.035,
+                0.004,
+            )
+        finish("leg_" + side)
+
+        upper, lower, hand = "upper_arm_" + side, "forearm_" + side, "hand_" + side
+        holding = armed and s < 0
+        elbow = (0.42 * s, -0.02, 1.25)
+        wrist = (-0.38, -0.22, 1.16) if holding else (0.42 * s, -0.16, 1.05)
+        radius = 0.152 if guard else 0.112 if ninja else 0.13
+        oval(
+            upper,
+            gear if guard else uniform,
+            (0.291 * s, 0, 1.461),
+            (radius, radius, radius),
+        )
+        segment(upper, uniform, (0.28 * s, 0, 1.48), elbow, radius * 0.92, 0.082)
+        oval({upper: 0.5, lower: 0.5}, uniform, elbow, (0.092, 0.094, 0.096))
+        segment(lower, skin if mother else gear, elbow, wrist, 0.102, 0.067)
+        cuff = Vector(wrist).lerp(Vector(elbow), 0.23)
+        segment(lower, dark, cuff, wrist, 0.083, 0.08)
+        segment(lower, accent, cuff, cuff.lerp(Vector(wrist), 0.27), 0.086, 0.085)
+        oval(hand, skin, wrist, (0.071, 0.07, 0.069))
+        if holding:
+            oval(hand, skin, (-0.394, -0.281, 1.14), (0.067, 0.082, 0.082))
             for i in range(4):
-                fx = hand_tip[0] - 0.045 + i * 0.03
-                add_capsule(parts, "vort_finger_r%d" % i, (fx, hand_tip[1] - 0.035, hand_tip[2]), (fx, hand_tip[1] - 0.10, hand_tip[2] - 0.025), 0.018, 0.012, skin, {"hand_r": 1.0}, segments=12)
+                z = 1.19 - 0.035 * i
+                oval(hand, skin, (-0.368, -0.35, z), (0.065, 0.027, 0.019), n=12)
+                segment(
+                    hand,
+                    teeth,
+                    (-0.321, -0.35, z),
+                    (-0.299, -0.326, z - 0.019),
+                    0.015,
+                    0.002,
+                )
+            oval(hand, skin, (-0.32, -0.278, 1.157), (0.029, 0.066, 0.028))
         else:
+            oval(hand, skin, (0.435 * s, -0.202, 0.995), (0.102, 0.079, 0.102))
             for i in range(4):
-                fy = hand_tip[1] - 0.025 + i * 0.018
-                add_capsule(parts, "vort_finger_l%d" % i, (hand_tip[0] - 0.04 + i * 0.027, fy, hand_tip[2] - 0.03), (hand_tip[0] - 0.04 + i * 0.027, fy - 0.02, hand_tip[2] - 0.11), 0.018, 0.012, skin, {"hand_l": 1.0}, segments=12)
-        add_capsule(parts, "vort_thumb_" + side, (hand_tip[0] + (0.055 if side == "l" else -0.055), hand_tip[1] - 0.01, hand_tip[2] + 0.01),
-                    (hand_tip[0] + (0.085 if side == "l" else -0.085), hand_tip[1] - 0.05, hand_tip[2] - 0.01), 0.022, 0.015, skin, {"hand_%s" % side: 1.0}, segments=12)
-        join_part(parts, "vorticon_arm_" + side, root, rig, export)
+                dx = i - 1.5
+                fx = (0.44 + 0.043 * dx) * s
+                z = 0.91 + 0.022 * abs(dx)
+                oval(hand, skin, (fx, -0.246, z + 0.026), (0.025, 0.04, 0.059), n=12)
+                length = 0.179 if ninja else 0.13 if guard else 0.103
+                sweep(
+                    hand,
+                    teeth,
+                    [
+                        (fx, -0.264, z, 0.023, 0.025),
+                        (fx + 0.006 * dx * s, -0.303, z - 0.037, 0.021, 0.023),
+                        (fx + 0.009 * dx * s, -0.32, z - length * 0.7, 0.014, 0.016),
+                        (fx, -0.297, z - length, 0.002, 0.002),
+                    ],
+                    10,
+                )
+            oval(hand, skin, (0.352 * s, -0.236, 0.995), (0.04, 0.056, 0.04))
+            segment(
+                hand,
+                teeth,
+                (0.34 * s, -0.27, 1),
+                (0.31 * s, -0.315, 0.944),
+                0.024,
+                0.002,
+            )
+        finish("arm_" + side)
+    if armed:
+        gun = "weapon_r"
+        block(gun, dark, (-0.36, -0.303, 1.136), (0.067, 0.078, 0.202))
+        block(gun, accent, (-0.36, -0.389, 1.238), (0.131, 0.277, 0.126), 0.027)
+        segment(
+            gun, metal, (-0.36, -0.495, 1.238), (-0.36, -0.696, 1.238), 0.039, 0.021
+        )
+        for i in range(3):
+            y = -0.532 - 0.047 * i
+            segment(
+                gun,
+                dark,
+                (-0.36, y, 1.238),
+                (-0.36, y - 0.018, 1.238),
+                0.066 - 0.01 * i,
+                0.066 - 0.01 * i,
+            )
+        oval(gun, iris, (-0.36, -0.691, 1.238), (0.028, 0.03, 0.028))
+        block(gun, dark, (-0.36, -0.344, 1.307), (0.031, 0.079, 0.025))
+        finish("weapon")
 
-    arm_parts("l", 1.0)
-    arm_parts("r", -1.0, True)
-
-    # Sidearm in the right hand, rigid to weapon_r.
-    wparts = []
-    wpos = {"weapon_r": 1.0}
-    # Stock / body and barrel point toward -Y (front).
-    add_capsule(wparts, "vort_gun_body", (-0.36, -0.30, 1.15), (-0.36, -0.49, 1.15), 0.052, 0.045, weapon, wpos, segments=20)
-    add_capsule(wparts, "vort_gun_barrel", (-0.36, -0.48, 1.15), (-0.36, -0.68, 1.15), 0.028, 0.022, weapon, wpos, segments=18)
-    add_sphere(wparts, "vort_gun_grip", (-0.36, -0.29, 1.085), (0.034, 0.045, 0.075), gear, wpos, segments=18, rings=10, rotation=(0.22, 0, 0))
-    add_sphere(wparts, "vort_gun_cell", (-0.36, -0.39, 1.195), (0.028, 0.065, 0.022), iris, wpos, segments=18, rings=10)
-    join_part(wparts, "vorticon_weapon", root, rig, export)
-
-    # Neck, head, face, elongated ears/crest.
-    head_parts = []
-    add_capsule(head_parts, "vort_neck", (0, 0, 1.53), (0, -0.005, 1.68), 0.09, 0.10, skin, {"neck": 0.6, "head": 0.4}, segments=20)
-    add_sphere(head_parts, "vort_head", (0, -0.02, 1.79), (0.155, 0.175, 0.195), skin, {"head": 1.0}, segments=36, rings=20, subsurf=1)
-    add_sphere(head_parts, "vort_brow", (0, -0.155, 1.84), (0.135, 0.065, 0.045), skin, {"head": 1.0}, segments=24, rings=12)
-    add_sphere(head_parts, "vort_cheek_l", (0.11, -0.11, 1.73), (0.065, 0.08, 0.075), skin, {"head": 0.7, "jaw": 0.3}, segments=20, rings=12)
-    add_sphere(head_parts, "vort_cheek_r", (-0.11, -0.11, 1.73), (0.065, 0.08, 0.075), skin, {"head": 0.7, "jaw": 0.3}, segments=20, rings=12)
-    # Long swept-back pointed ears (distinct Vorticon silhouette).
-    for side, sx in (("l", 1.0), ("r", -1.0)):
-        add_cone(head_parts, "vort_ear_" + side, (0.12 * sx, 0.02, 1.83), (0.29 * sx, 0.12, 1.98), 0.065, 0.012, skin, {"head": 1.0}, vertices=18)
-        add_sphere(head_parts, "vort_ear_base_" + side, (0.12 * sx, 0.02, 1.83), (0.065, 0.065, 0.065), skin, {"head": 1.0}, segments=18, rings=10)
-    add_sphere(head_parts, "vort_nose", (0, -0.20, 1.76), (0.05, 0.055, 0.065), skin, {"head": 1.0}, segments=20, rings=12)
-    join_part(head_parts, "vorticon_head", root, rig, export)
-
-    # Lower jaw and lips.
-    mouth_parts = []
-    add_sphere(mouth_parts, "vort_mouth_inner", (0, -0.15, 1.70), (0.082, 0.070, 0.038), mouth, {"head": 0.6, "jaw": 0.4}, segments=24, rings=12)
-    join_part(mouth_parts, "vorticon_mouth", root, rig, export)
-
-    tongue_parts = []
-    add_sphere(tongue_parts, "vort_tongue", (0, -0.180, 1.678), (0.056, 0.070, 0.024), tongue, {"jaw": 1.0}, segments=24, rings=12)
-    join_part(tongue_parts, "vorticon_tongue", root, rig, export)
-
-    jaw_parts = []
-    add_sphere(jaw_parts, "vort_jaw", (0, -0.095, 1.665), (0.11, 0.125, 0.060), skin, {"jaw": 1.0}, segments=28, rings=14)
-    add_sphere(jaw_parts, "vort_lip_lower", (0, -0.188, 1.658), (0.082, 0.034, 0.022), skin, {"jaw": 1.0}, segments=22, rings=10)
-    add_sphere(jaw_parts, "vort_lip_upper", (0, -0.190, 1.725), (0.086, 0.030, 0.020), skin, {"head": 1.0}, segments=22, rings=10)
-    for i in range(4):
-        x = -0.048 + i * 0.032
-        add_capsule(jaw_parts, "vort_tooth_upper_%d" % i, (x, -0.202, 1.724), (x, -0.208, 1.695), 0.014, 0.007, teeth, {"head": 1.0}, segments=12)
-        add_capsule(jaw_parts, "vort_tooth_lower_%d" % i, (x + 0.012, -0.204, 1.660), (x + 0.012, -0.210, 1.686), 0.013, 0.007, teeth, {"jaw": 1.0}, segments=12)
-    join_part(jaw_parts, "vorticon_jaw", root, rig, export)
-
-    # Eyes: sclera, amber iris, dark pupil.
-    eye_parts = []
-    for side, sx in (("l", 1.0), ("r", -1.0)):
-        add_sphere(eye_parts, "vort_sclera_" + side, (0.067 * sx, -0.17, 1.805), (0.042, 0.036, 0.036), eye, {"head": 1.0}, segments=22, rings=12)
-        add_sphere(eye_parts, "vort_iris_" + side, (0.067 * sx, -0.201, 1.805), (0.024, 0.010, 0.024), iris, {"head": 1.0}, segments=18, rings=10)
-        add_sphere(eye_parts, "vort_pupil_" + side, (0.067 * sx, -0.210, 1.805), (0.010, 0.006, 0.012), uniform, {"head": 1.0}, segments=14, rings=8)
-    join_part(eye_parts, "vorticon_eyes", root, rig, export)
+    # Broad canine forehead, swept ears with inset pinnae, cheek ruffs and
+    # a two-lobed muzzle. Lower teeth and tongue follow the jaw, not the skull.
+    head = "head"
+    oval(head, skin, (0, -0.034, 1.806), (0.224, 0.216, 0.225), n=28)
+    for s in (-1, 1):
+        tip = 0.385 if mother else 0.328 if guard else 0.302
+        sweep(
+            head,
+            skin,
+            [
+                (0.132 * s, 0, 1.84, 0.09, 0.084),
+                (0.193 * s, 0.01, 1.97, 0.102, 0.069),
+                (0.26 * s, 0.044, 2.062, 0.06, 0.041),
+                (tip * s, 0.092, 2.145, 0.005, 0.006),
+            ],
+        )
+        sweep(
+            head,
+            dark,
+            [
+                (0.172 * s, -0.062, 1.921, 0.042, 0.014),
+                (0.201 * s, -0.052, 1.97, 0.07, 0.016),
+                (0.26 * s, 0.007, 2.05, 0.035, 0.011),
+                ((tip - 0.022) * s, 0.064, 2.123, 0.003, 0.003),
+            ],
+        )
+        oval(head, skin, (0.154 * s, -0.106, 1.757), (0.098, 0.104, 0.107))
+        for i in range(2):
+            segment(
+                head,
+                skin,
+                (0.163 * s, -0.103, 1.80 - 0.065 * i),
+                ((0.302 - 0.035 * i) * s, -0.053, 1.745 - 0.108 * i),
+                0.077,
+                0.003,
+            )
+        oval(head, dark, (0.092 * s, -0.211, 1.858), (0.078, 0.043, 0.074), -0.27 * s)
+        oval(
+            head, eye, (0.092 * s, -0.227, 1.855), (0.067, 0.044, 0.065), -0.27 * s, 20
+        )
+        gaze = "eye_l" if s > 0 else "eye_r"
+        oval(gaze, iris, (0.082 * s, -0.267, 1.85), (0.034, 0.012, 0.042))
+        oval(gaze, dark, (0.082 * s, -0.278, 1.85), (0.017, 0.009, 0.032))
+        oval(gaze, eye, (0.082 * s - 0.008, -0.286, 1.867), (0.008, 0.005, 0.01), n=10)
+        oval(head, dark, (0.095 * s, -0.24, 1.908), (0.108, 0.041, 0.028), -0.32 * s)
+        oval(head, muzzle, (0.063 * s, -0.276, 1.751), (0.085, 0.116, 0.07), n=20)
+        for i in range(3):
+            oval(
+                head,
+                gear,
+                ((0.057 + 0.02 * i) * s, -0.39 + 0.007 * i, 1.746 + 0.01 * (i % 2)),
+                (0.005, 0.005, 0.005),
+                n=8,
+            )
+    oval(head, dark, (0, -0.38, 1.806), (0.072, 0.048, 0.042), n=22)
+    oval(head, metal, (0, -0.416, 1.822), (0.029, 0.009, 0.009), n=12)
+    oval({"head": 0.55, "jaw": 0.45}, mouth, (0, -0.212, 1.69), (0.131, 0.129, 0.085))
+    oval("jaw", mouth, (0, -0.207, 1.66), (0.123, 0.127, 0.05))
+    oval("jaw", muzzle, (0, -0.22, 1.633), (0.131, 0.145, 0.045), n=22)
+    oval("jaw", tongue, (0, -0.302, 1.661), (0.083, 0.067, 0.019))
+    for s in (-1, 1):
+        segment(
+            head,
+            teeth,
+            (0.096 * s, -0.351, 1.724),
+            (0.087 * s, -0.373, 1.642),
+            0.027,
+            0.002,
+        )
+        segment(
+            "jaw",
+            teeth,
+            (0.119 * s, -0.295, 1.64),
+            (0.127 * s, -0.317, 1.7),
+            0.017,
+            0.002,
+        )
+    if ninja:
+        oval(head, dark, (0, -0.031, 1.977), (0.208, 0.201, 0.057))
+        block(head, accent, (0, -0.234, 1.977), (0.074, 0.018, 0.051))
+    if mother:
+        for s in (-1, 1):
+            oval(head, accent, (0.227 * s, -0.112, 1.674), (0.024, 0.024, 0.043))
+        for i in range(-2, 3):
+            oval(head, dark, (0.056 * i, -0.073, 2.012), (0.061, 0.128, 0.06), 0.23 * i)
+    finish("head")
 
     def vort_pose(kind):
         def fn(t, f, n):
@@ -1302,7 +1982,10 @@ def build_vorticon():
             if kind in ("walk", "run"):
                 s = wave(t)
                 amp = 1.0 if kind == "walk" else 1.5
-                p["pelvis"] = {"loc": (0.025 * wave(t, pi / 2), 0, 0.03 * abs(s) * amp), "rot": (0.05 * amp * abs(s), 0, 0.08 * s)}
+                p["pelvis"] = {
+                    "loc": (0.025 * wave(t, pi / 2), 0, 0.03 * abs(s) * amp),
+                    "rot": (0.05 * amp * abs(s), 0, 0.08 * s),
+                }
                 p["spine_01"] = {"rot": (-0.04 * amp * s, 0, -0.06 * s)}
                 p["spine_02"] = {"rot": (0.03 * s, 0, -0.05 * s)}
                 p["head"] = {"rot": (0.04 * s, 0, 0.03 * s)}
@@ -1316,29 +1999,45 @@ def build_vorticon():
                 p["upper_arm_r"] = {"rot": (0.42 * amp * s, 0, -0.08)}
                 p["forearm_l"] = {"rot": (-0.20, 0, 0)}
                 p["forearm_r"] = {"rot": (-0.20, 0, 0)}
-            elif kind == "aim":
-                p["spine_01"] = {"rot": (-0.06, 0, 0.02 * wave(t))}
-                p["spine_02"] = {"rot": (-0.05, 0, 0)}
-                p["head"] = {"rot": (-0.04, 0, 0.03 * wave(t, 0.5))}
-                p["upper_arm_r"] = {"rot": (-1.05, 0, 0.15)}
-                p["forearm_r"] = {"rot": (-0.18, 0, 0)}
-                p["upper_arm_l"] = {"rot": (-0.85, 0, -0.22)}
-                p["forearm_l"] = {"rot": (-0.30, 0, 0)}
-                p["thigh_l"] = {"rot": (-0.16, 0, 0)}
-                p["thigh_r"] = {"rot": (-0.16, 0, 0)}
-            elif kind == "fire":
-                kick = sin(pi * min(1.0, t * 1.5))
-                p["pelvis"] = {"loc": (0, 0.055 * kick, 0), "rot": (0.06 * kick, 0, 0)}
-                p["spine_02"] = {"rot": (-0.18 * kick, 0, 0)}
-                p["head"] = {"rot": (-0.12 * kick, 0, 0)}
-                p["upper_arm_r"] = {"rot": (-1.05 + 0.22 * kick, 0, 0.15)}
-                p["forearm_r"] = {"rot": (-0.18 - 0.25 * kick, 0, 0)}
-                p["upper_arm_l"] = {"rot": (-0.85 + 0.10 * kick, 0, -0.22)}
-                p["forearm_l"] = {"rot": (-0.30, 0, 0)}
-                p["jaw"] = {"rot": (-0.15 * kick, 0, 0)}
+            elif kind in ("jump", "land"):
+                tuck = sin(pi * t) if kind == "jump" else sin(pi * t) * (1 - t) * 1.6
+                p["pelvis"] = {"loc": (0, -0.145 * tuck if kind == "land" else 0, 0)}
+                p["spine_01"] = {"rot": (0.24 * tuck, 0, 0)}
+                for side, sign in (("l", 1), ("r", -1)):
+                    bend = 0.61 if kind == "land" else 1.07 + sign * 0.24
+                    p["thigh_" + side] = {"rot": (-bend * tuck, -0.13 * sign * tuck, 0)}
+                    p["calf_" + side] = {"rot": (1.22 * tuck, 0, 0)}
+                    p["foot_" + side] = {
+                        "rot": ((bend - 1.22) * tuck, 0.13 * sign * tuck, 0)
+                    }
+                    p["upper_arm_" + side] = {
+                        "rot": (-0.75 * tuck, -0.52 * sign * tuck, 0)
+                    }
+            elif kind == "attack" and not mother and not armed:
+                swing = sin(pi * t)
+                p["spine_02"] = {"rot": (0.18 * swing, 0, -0.44 * sin(2 * pi * t))}
+                p["upper_arm_r"] = {"rot": (-1.65 * swing, 0, -0.74 * sin(2 * pi * t))}
+                p["forearm_r"] = {"rot": (0.29 * swing, 0, 0.36 * swing)}
+                p["jaw"] = {"rot": (0.23 * swing, 0, 0)}
+            elif kind == "attack" and mother:
+                puff = sin(pi * t)
+                p["head"] = {"rot": (-0.26 * sin(2 * pi * t), 0, 0)}
+                p["jaw"] = {"rot": (0.36 * puff, 0, 0)}
+                p["spine_02"] = {"rot": (0.18 * puff, 0, 0)}
+            elif kind in ("aim", "attack"):
+                kick = sin(pi * min(1, t * 2)) if kind == "attack" else 0
+                p["spine_02"] = {"rot": (-0.06 * kick, 0, 0.02 * wave(t))}
+                p["head"] = {"rot": (0.04 * kick, 0, -0.02 * wave(t))}
+                p["upper_arm_r"] = {"rot": (-1.06 + 0.16 * kick, 0, 0.17)}
+                p["forearm_r"] = {"rot": (0.74 - 0.24 * kick, 0, 0)}
+                p["hand_r"] = {"rot": (0.32, 0, -0.17)}
+                p["upper_arm_l"] = {"rot": (-0.22, -0.12, 0)}
             elif kind == "hurt":
                 base = sin(pi * min(1.0, t * 1.5))
-                p["pelvis"] = {"loc": (0, 0.10 * base, -0.02 * base), "rot": (0.16 * base, 0, 0.08 * base)}
+                p["pelvis"] = {
+                    "loc": (0, 0.10 * base, -0.02 * base),
+                    "rot": (0.16 * base, 0, 0.08 * base),
+                }
                 p["spine_01"] = {"rot": (0.24 * base, 0, -0.14 * base)}
                 p["spine_02"] = {"rot": (0.22 * base, 0, -0.12 * base)}
                 p["head"] = {"rot": (0.28 * base, 0, 0.18 * base)}
@@ -1349,64 +2048,330 @@ def build_vorticon():
                 # Stagger and buckle before the runtime gravity fall.
                 wobble = sin(2 * pi * 2.0 * t) * (1.0 - t)
                 stagger = sin(pi * min(1.0, t * 1.3))
-                p["pelvis"] = {"loc": (0.03 * wobble, 0.02 * stagger, -0.035 * stagger), "rot": (0.10 * stagger, 0, 0.12 * wobble)}
+                p["pelvis"] = {
+                    "loc": (0.03 * wobble, 0.02 * stagger, -0.035 * stagger),
+                    "rot": (0.10 * stagger, 0, 0.12 * wobble),
+                }
                 p["spine_01"] = {"rot": (0.14 * stagger, 0, 0.16 * wobble)}
                 p["spine_02"] = {"rot": (0.12 * stagger, 0, 0.12 * wobble)}
                 p["head"] = {"rot": (0.22 * stagger, 0, 0.18 * wobble)}
-                p["thigh_l"] = {"rot": (0.22 * stagger + 0.10 * wobble, 0, 0.08 * wobble)}
-                p["thigh_r"] = {"rot": (-0.18 * stagger - 0.10 * wobble, 0, -0.08 * wobble)}
+                p["thigh_l"] = {
+                    "rot": (0.22 * stagger + 0.10 * wobble, 0, 0.08 * wobble)
+                }
+                p["thigh_r"] = {
+                    "rot": (-0.18 * stagger - 0.10 * wobble, 0, -0.08 * wobble)
+                }
                 p["calf_l"] = {"rot": (0.22 * stagger, 0, 0)}
                 p["upper_arm_l"] = {"rot": (-0.25 * stagger, 0, 0.28 * wobble)}
                 p["upper_arm_r"] = {"rot": (-0.20 * stagger, 0, -0.24 * wobble)}
             else:  # idle
                 s = wave(t)
                 s2 = wave(t, 0, 2)
-                p["pelvis"] = {"loc": (0, 0, 0.014 * s), "rot": (0.02 * s, 0, 0.03 * wave(t, pi / 2, 1.0))}
+                p["pelvis"] = {
+                    "loc": (0, 0, 0.014 * s),
+                    "rot": (0.02 * s, 0, 0.03 * wave(t, pi / 2, 1.0)),
+                }
                 p["spine_01"] = {"rot": (0.02 * s2, 0, 0)}
                 p["spine_02"] = {"rot": (0.02 * s2, 0, 0)}
-                p["head"] = {"rot": (0.03 * wave(t, 0.4), 0, 0.10 * wave(t, pi / 2, 1.0))}
+                p["head"] = {
+                    "rot": (0.03 * wave(t, 0.4), 0, 0.10 * wave(t, pi / 2, 1.0))
+                }
                 p["upper_arm_l"] = {"rot": (0.04 * s, 0, 0.02 * s2)}
                 p["upper_arm_r"] = {"rot": (0.04 * s, 0, -0.02 * s2)}
                 p["forearm_l"] = {"rot": (-0.08 + 0.04 * s, 0, 0)}
                 p["forearm_r"] = {"rot": (-0.10 + 0.04 * s, 0, 0)}
+            # Author joint deltas in character axes, then account for each
+            # bone's rest roll (especially the mirrored shoulders and knees).
+            for name, transform in p.items():
+                if "rot" not in transform:
+                    continue
+                axes = rig.data.bones[name].matrix_local.to_3x3()
+                delta = Euler(transform["rot"]).to_matrix()
+                transform["rot"] = (axes.transposed() @ delta @ axes).to_euler()
             return p
+
         return fn
 
     clips = {
         "idle": (30, True, vort_pose("idle")),
         "walk": (30, True, vort_pose("walk")),
         "run": (24, True, vort_pose("run")),
-        "aim": (30, True, vort_pose("aim")),
-        "fire": (18, False, vort_pose("fire")),
+        "jump": (24, False, vort_pose("jump")),
+        "land": (10, False, vort_pose("land")),
         "hurt": (18, False, vort_pose("hurt")),
         "die": (18, False, vort_pose("die")),
     }
+    if armed:
+        clips["aim"] = (30, True, vort_pose("aim"))
+        clips["attack"] = (18, False, vort_pose("attack"))
+    else:
+        clips["attack"] = (14 if ninja else 20, False, vort_pose("attack"))
     create_actions(asset, rig, clips)
     clip_manifest = {k: {"loop": bool(v[1])} for k, v in clips.items()}
     rig_manifest = {
         "body": "pelvis",
         "head": "head",
         "jaw": "jaw",
-        "weapon": "weapon_r",
         "legs": [
-            {"hip": "thigh_l", "knee": "calf_l", "end": "foot_l", "foot": "foot_l", "side": 1},
-            {"hip": "thigh_r", "knee": "calf_r", "end": "foot_r", "foot": "foot_r", "side": -1},
+            {
+                "hip": "thigh_l",
+                "knee": "calf_l",
+                "end": "foot_l",
+                "foot": "foot_l",
+                "side": 1,
+            },
+            {
+                "hip": "thigh_r",
+                "knee": "calf_r",
+                "end": "foot_r",
+                "foot": "foot_r",
+                "side": -1,
+            },
         ],
         "arms": [
             {"upper": "upper_arm_l", "lower": "forearm_l", "hand": "hand_l", "side": 1},
-            {"upper": "upper_arm_r", "lower": "forearm_r", "hand": "hand_r", "side": -1},
+            {
+                "upper": "upper_arm_r",
+                "lower": "forearm_r",
+                "hand": "hand_r",
+                "side": -1,
+            },
         ],
-        "eyes": [],
+        "eyes": [
+            {"pivot": "head", "gaze": "eye_l", "side": 1},
+            {"pivot": "head", "gaze": "eye_r", "side": -1},
+        ],
     }
+    if armed:
+        rig_manifest["weapon"] = "weapon_r"
     add_manifest(asset, rig_manifest, clip_manifest, TEXTURES)
     return save_blend(asset)
 
 
+def build_robot():
+    asset = "robot"
+    _, export, _ = reset_scene(asset)
+    root = bpy.data.objects.new("robot_root", None)
+    export.objects.link(root)
+
+    def metal(name, rgb, glow=(0, 0, 0)):
+        return make_material(
+            "robot_" + name, "gear_teal", 256, (0.56, 0.57, 0.6), 96, glow, tint=rgb
+        )
+
+    steel = metal("steel", (168, 183, 197))
+    armor = metal("armor", (74, 88, 106))
+    black = metal("rubber", (22, 28, 37))
+    red = metal("sensor", (255, 31, 16), (0.94, 0.012, 0.002))
+    lime = metal("plasma", (104, 255, 33), (0.17, 0.94, 0.01))
+    bones = []
+
+    def joint(name, x, y, z, parent):
+        bones.append((name, (x, y, z), (x, y, z + 0.12), parent))
+
+    joint("root", 0, 0, 0, None)
+    joint("base", 0, 0, 0.24, "root")
+    joint("turret", 0, 0, 0.61, "base")
+    joint("neck", 0, 0, 1.27, "turret")
+    joint("optic", 0, 0, 1.69, "neck")
+    joint("cannon", -0.32, 0, 1.12, "turret")
+    for sign, side in [(-1, "r"), (1, "l")]:
+        joint("wheel_" + side, 0.41 * sign, 0, 0.24, "base")
+    rig = make_rig(asset, root, export, bones)
+    parts = []
+
+    def box(pos, size, mat, bevel=0.015, rot=(0, 0, 0)):
+        add_box(parts, "panel", pos, size, mat, {bone: 1}, rot, bevel)
+
+    def tube(start, end, r, mat, r2=None, count=32):
+        add_cone(
+            parts,
+            "lathe",
+            start,
+            end,
+            r,
+            r if r2 is None else r2,
+            mat,
+            {bone: 1},
+            count,
+        )
+
+    def finish():
+        join_part(parts, "robot_" + bone, root, rig, export)
+        parts.clear()
+
+    bone = "base"
+    box((0, 0, 0.25), (0.72, 0.78, 0.35), black, 0.08)
+    box((0, 0, 0.405), (0.72, 0.79, 0.29), armor, 0.085)
+    box((0, 0, 0.298), (0.76, 0.83, 0.067), steel, 0.024)
+    for i in range(-3, 4):
+        box((i * 0.067, -0.395, 0.426), (0.038, 0.018, 0.101), black, 0.006)
+    for s in [-1, 1]:
+        box((s * 0.286, -0.383, 0.428), (0.074, 0.027, 0.048), red)
+        box((s * 0.415, 0, 0.514), (0.23, 0.62, 0.106), armor, 0.04)
+    tube((0, 0, 0.51), (0, 0, 0.65), 0.314, steel, 0.198)
+    finish()
+    for s, side in [(-1, "r"), (1, "l")]:
+        bone = "wheel_" + side
+        for a, b, r, mat in [
+            (0.31, 0.513, 0.225, black),
+            (0.51, 0.525, 0.174, steel),
+            (0.525, 0.54, 0.138, armor),
+            (0.54, 0.56, 0.07, black),
+            (0.56, 0.57, 0.047, steel),
+        ]:
+            tube((a * s, 0, 0.24), (b * s, 0, 0.24), r, mat)
+        for i in range(20):
+            t = i * pi / 10
+            box(
+                (0.421 * s, -0.225 * sin(t), 0.24 + 0.225 * math.cos(t)),
+                (0.197, 0.05, 0.03),
+                black,
+                0.005,
+                (t, 0, 0),
+            )
+            if i % 4 == 0:
+                tube(
+                    (0.54 * s, 0.104 * sin(t), 0.24 + 0.104 * math.cos(t)),
+                    (0.552 * s, 0.104 * sin(t), 0.24 + 0.104 * math.cos(t)),
+                    0.018,
+                    steel,
+                    count=6,
+                )
+        finish()
+    bone = "turret"
+    tube((0, 0, 0.615), (0, 0, 0.99), 0.12, black)
+    for i in range(4):
+        z = 0.635 + 0.077 * i
+        tube((0, 0, z), (0, 0, z + 0.045), 0.161, steel)
+    tube((0, 0, 0.885), (0, 0, 1.055), 0.163, armor, 0.296)
+    tube((0, 0, 1.05), (0, 0, 1.27), 0.296, steel, 0.249)
+    tube((0, 0, 1.25), (0, 0, 1.323), 0.265, armor, 0.18)
+    box((0, -0.256, 1.154), (0.245, 0.078, 0.147), black, 0.029)
+    for i in [-1, 0, 1]:
+        box((i * 0.058, -0.296, 1.154), (0.035, 0.013, 0.072), lime, 0.005)
+    tube((-0.345, 0, 1.12), (0.362, 0, 1.12), 0.132, black)
+    tube((0.312, 0, 1.12), (0.397, 0, 1.12), 0.162, armor, 0.119)
+    tube((0.396, 0, 1.12), (0.412, 0, 1.12), 0.078, steel)
+    finish()
+    bone = "cannon"
+    box((-0.339, 0, 1.12), (0.245, 0.412, 0.311), armor, 0.055)
+    for a, b, r, mat in [
+        (0.18, 0.37, 0.134, steel),
+        (0.37, 0.65, 0.089, black),
+        (0.41, 0.44, 0.103, lime),
+        (0.5, 0.53, 0.103, lime),
+        (0.58, 0.68, 0.122, armor),
+        (0.68, 0.704, 0.106, steel),
+        (0.704, 0.71, 0.084, black),
+        (0.71, 0.72, 0.055, lime),
+    ]:
+        tube((-0.339, -a, 1.12), (-0.339, -b, 1.12), r, mat)
+    finish()
+    bone = "neck"
+    tube((0, 0, 1.29), (0, 0, 1.69), 0.078, black)
+    for i in range(4):
+        z = 1.335 + i * 0.062
+        tube((0, 0, z), (0, 0, z + 0.038), 0.102, steel)
+    finish()
+    bone = "optic"
+    box((0, 0.02, 1.69), (0.46, 0.456, 0.291), steel, 0.089)
+    box((0, 0.026, 1.69), (0.479, 0.199, 0.31), armor, 0.038)
+    for a, b, r, mat in [
+        (0.17, 0.24, 0.167, black),
+        (0.24, 0.292, 0.143, steel),
+        (0.292, 0.31, 0.118, black),
+    ]:
+        tube((0, -a, 1.69), (0, -b, 1.69), r, mat)
+    add_sphere(parts, "lens", (0, -0.305, 1.69), (0.097, 0.05, 0.097), red, {bone: 1})
+    add_sphere(
+        parts,
+        "glint",
+        (-0.032, -0.349, 1.725),
+        (0.022, 0.008, 0.019),
+        steel,
+        {bone: 1},
+        16,
+        8,
+    )
+    finish()
+
+    def pose(state):
+        def fn(t, f, n):
+            sway = wave(t)
+            kick = sin(pi * t)
+            yaw = {"think": 0.87 * sway, "idle": 0.13 * sway, "hurt": -0.38 * kick}.get(
+                state, 0
+            )
+            drop = t * t if state == "die" else float(state == "dead")
+            p = {
+                "turret": {
+                    "rot": (0.74 * drop, yaw * 0.38, 0),
+                    "loc": (0, -0.14 * drop, 0),
+                },
+                "neck": {"rot": (0.73 * drop + 0.055 * sway, yaw, 0)},
+                "optic": {
+                    "rot": (
+                        -0.24 * kick if state == "alert" else -0.04 * sway,
+                        yaw * 0.38,
+                        0,
+                    )
+                },
+            }
+            if state == "run":
+                for side in "lr":
+                    p["wheel_" + side] = {"rot": (2 * pi * t, 0, 0)}
+            if state in ("aim", "attack"):
+                recoil = kick if state == "attack" else 0
+                p["cannon"] = {
+                    "rot": (-0.055 - 0.1 * recoil, 0, 0),
+                    "loc": (0, 0, -0.106 * recoil),
+                }
+                p["optic"] = {"rot": (0.092, 0, 0)}
+            return p
+
+        return fn
+
+    clips = {
+        name: (frames, loop, pose(name))
+        for name, frames, loop in [
+            ("idle", 48, True),
+            ("think", 72, True),
+            ("run", 24, True),
+            ("alert", 12, False),
+            ("aim", 24, True),
+            ("attack", 5, False),
+            ("hurt", 9, False),
+            ("die", 18, False),
+            ("dead", 24, True),
+        ]
+    }
+    create_actions(asset, rig, clips)
+    clip_manifest = {k: {"loop": v[1]} for k, v in clips.items()}
+    clip_manifest["walk"] = {"loop": True, "action": asset + "_run"}
+    add_manifest(
+        asset,
+        {
+            "body": "base",
+            "eyes": [
+                {"pivot": "neck", "gaze": "optic", "origin": [0, 1.69, 0.31], "side": 0}
+            ],
+        },
+        clip_manifest,
+        TEXTURES,
+    )
+    save_blend(asset)
+
+
 def main():
     os.makedirs(RAW_ROOT, exist_ok=True)
-    build_yorp()
-    build_garg()
-    build_vorticon()
+    if "vorticons" not in args:
+        build_yorp()
+        build_garg()
+        build_robot()
+    if "martians" not in args:
+        for role in ("guard", "grunt", "ninja", "woman"):
+            build_vorticon(role)
     shutil.rmtree(TMP_TEXTURE_DIR, ignore_errors=True)
 
 

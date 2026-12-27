@@ -5,11 +5,21 @@ import maths "gokeen/engine/mathematics"
 import "gokeen/game/session"
 import "math"
 
+const keenGunScale = float32(0.41)
+
+// Centre of the curled fingers in keen_model.py, converted from Blender to engine axes.
+var keenHandGripBind = maths.V3(-0.2382, 0.3770, 0)
+
+// Midpoint of gun_grip in unscaled engine coordinates.
+var keenGunGripLocal = maths.V3(0.04, -0.17, 0.395)
+
 func updateKeenVisual(v *Visual, scale, offset_y, dt float32) {
 
 	v.tickImpulses(dt)
 	a := v.actor
 	speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
+	var grip_model maths.Vec3
+	grip_model_ok := false
 	if a.Alive == false {
 
 		v.deadFor += dt
@@ -53,6 +63,16 @@ func updateKeenVisual(v *Visual, scale, offset_y, dt float32) {
 			})
 			local := v.rig.Evaluate(nil)
 			v.applyFlinch(local, "ShoulderC", 1.0)
+			aim := session.AimDirection(a.Yaw, a.Pitch)
+			kick := clampValue(v.fireTtl/0.16, 0, 1)
+			alignKeenHoldingHand(local, v.rigSkeleton, a, aim, kick)
+			pose := animations.BuildPose(v.rigSkeleton, local)
+			if hi := animations.BoneIndex(v.rigSkeleton, "HandR"); hi >= 0 {
+
+				grip_model = pose.Skin[hi].TransformPoint(keenHandGripBind)
+				grip_model_ok = true
+
+			}
 			v.keen.SetLocalPose(local)
 
 		}
@@ -75,19 +95,17 @@ func updateKeenVisual(v *Visual, scale, offset_y, dt float32) {
 			v.gun.SetTransform(maths.M4Scale(maths.Vec3{}))
 		} else if hand, ok := v.keen.BoneModelPosition("HandR"); ok == true {
 
-			hand_world := model.TransformPoint(hand)
 			aim := session.AimDirection(a.Yaw, a.Pitch)
-			right := aim.Cross(maths.V3(0, 1, 0))
-			if right.LengthSquared() < 1e-6 {
-				right = maths.V3(1, 0, 0)
-			}
-			right = right.Normalize()
 			kick := clampValue(v.fireTtl/0.16, 0, 1)
-			gun_pos := hand_world.Add(aim.Scale(0.10 - 0.07*kick)).Add(right.Scale(-0.035))
+			grip_world := model.TransformPoint(hand)
+			if grip_model_ok == true {
+				grip_world = model.TransformPoint(grip_model)
+			}
 			gun_rot := QuatFromForward(aim).Mul(maths.QFromAxisAngle(maths.V3(1, 0, 0), -0.16*kick))
+			gun_pos := grip_world.Sub(gun_rot.Rotate(keenGunGripLocal.Scale(keenGunScale)))
 			v.gun.SetTransform(maths.M4Translate(gun_pos).
 				Mul(maths.M4Rotation(gun_rot)).
-				Mul(maths.M4Scale(maths.V3(0.45, 0.45, 0.45))))
+				Mul(maths.M4Scale(maths.V3(keenGunScale, keenGunScale, keenGunScale))))
 
 		}
 	}

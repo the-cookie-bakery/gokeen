@@ -39,7 +39,29 @@ func updateVorticonVisual(v *Visual, scale, offset_y, dt float32, lookup func(se
 		v.deadExploded = false
 		v.explodePending = false
 		v.deathReady, v.splatterStarted, v.splatterFor, v.dissolve = false, false, 0, 0
-		if v.rig == nil {
+		if v.wasAirborne && a.Grounded {
+			v.landTTL = .32
+		}
+		v.wasAirborne = !a.Grounded
+		v.landTTL -= dt
+		state := ""
+		switch {
+		case v.attackTtl > 0 || v.fireTtl > 0:
+			state = "attack"
+		case !a.Grounded:
+			state = "jump"
+		case v.landTTL > 0:
+			state = "land"
+		case a.Kind == session.KindVorticonGrunt && a.Focus != 0 && speed < .35:
+			state = "aim"
+		}
+		if state != "" {
+			v.vorticon.ClearLocalPose()
+			v.vorticon.SetPaused(false)
+			v.vorticon.SetSpeed(1)
+			v.vorticon.SetClip(state)
+			v.vorticon.Update(dt)
+		} else if v.rig == nil {
 
 			v.vorticon.ClearLocalPose()
 			if speed > 0.35 {
@@ -71,13 +93,6 @@ func updateVorticonVisual(v *Visual, scale, offset_y, dt float32, lookup func(se
 			}
 			local := v.rig.Evaluate(base)
 			v.applyFlinch(local, "pelvis", 0.6)
-			if v.fireTtl > 0 {
-
-				amt := clampValue(v.fireTtl/0.16, 0, 1)
-				applyBodyPoseOffset(local, v.rigSkeleton, "spine_02", -0.11*amt, 0, 0, v.rigModelUnits(0.003*amt))
-				applyBodyPoseOffset(local, v.rigSkeleton, "upper_arm_r", 0.16*amt, 0, 0, 0)
-
-			}
 			v.applyZapConvulsion(local)
 			v.vorticon.SetLocalPose(local)
 			v.vorticon.Update(dt)

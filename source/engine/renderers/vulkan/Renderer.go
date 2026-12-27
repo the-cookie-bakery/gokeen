@@ -14,6 +14,8 @@ import "image"
 import "image/draw"
 import "image/png"
 import "math"
+import "os"
+import "path/filepath"
 import "unsafe"
 
 func (r *Renderer) createBlood() error {
@@ -1854,6 +1856,16 @@ func (r *Renderer) SetClipPlanes(near, far float32) {
 
 func (r *Renderer) Frame() error {
 
+	if r.is_headless == true {
+		return r.headlessFrame()
+	} else {
+		return r.windowFrame()
+	}
+
+}
+
+func (r *Renderer) windowFrame() error {
+
 	if res := C.vkWaitForFences(r.device, 1, &r.inFlight, 1, ^C.uint64_t(0)); res != C.VK_SUCCESS {
 		return fmt.Errorf("vulkan.Renderer.Frame: VkWaitForFences: %d", int(res))
 	} else {
@@ -2201,6 +2213,12 @@ func (r *Renderer) UploadScene(scene renderScene) error {
 		r.destroyScene()
 		C.vkDestroyDescriptorPool(r.device, r.descriptorPool, nil)
 		r.descriptorPool = nil
+		for _, pool := range r.extraDescriptorPools {
+
+			C.vkDestroyDescriptorPool(r.device, pool, nil)
+
+		}
+		r.extraDescriptorPools = nil
 
 	}
 	r.meshes = make(map[renderMeshID]*gpuMesh)
@@ -2297,7 +2315,13 @@ func (r *Renderer) UploadScene(scene renderScene) error {
 							gm.descriptorSet = sets[i]
 							gm.baseColor = item.mat.BaseColor
 							gm.parameters = [4]float32{0, item.mat.Shininess, 0, 1}
-							gm.emissive = [4]float32{item.mat.Emissive[0], item.mat.Emissive[1], item.mat.Emissive[2], 1}
+							emissive_alpha := float32(1)
+							if materialUnlit(item.mat) == true {
+
+								emissive_alpha = 0
+
+							}
+							gm.emissive = [4]float32{item.mat.Emissive[0], item.mat.Emissive[1], item.mat.Emissive[2], emissive_alpha}
 							base, lightmap, texture_mode, err := r.materialTextures(resources, item.mat)
 							if err == nil {
 
@@ -2516,10 +2540,10 @@ func (r *Renderer) AddSolidBoxInstance(color [4]float32, emissive [3]float32) (*
 				baseView:   r.whiteTexture.view, baseSampler: r.whiteTexture.sampler,
 				lightmapView: r.whiteTexture.view, lightmapSampler: r.whiteTexture.sampler,
 			}
-			sets := make([]C.VkDescriptorSet, 1)
-			if res := C.gk_vk_allocate_descriptor_sets(r.device, r.descriptorPool, r.descriptorLayout, 1, &sets[0]); res == 0 {
+			set, alloc_err := r.allocateMaterialDescriptorSet()
+			if alloc_err == nil {
 
-				gm.descriptorSet = sets[0]
+				gm.descriptorSet = set
 				sv, ss := r.shadowDescriptorViews()
 				C.gk_vk_update_descriptors_shadow(r.device, gm.descriptorSet, r.uniformBuffer,
 					r.whiteTexture.view, r.whiteTexture.sampler, r.whiteTexture.view, r.whiteTexture.sampler,
@@ -2538,7 +2562,7 @@ func (r *Renderer) AddSolidBoxInstance(color [4]float32, emissive [3]float32) (*
 				return inst, nil
 
 			} else {
-				return nil, fmt.Errorf("vulkan.Renderer.AddSolidBoxInstance: Solid box descriptor: %d", int(res))
+				return nil, fmt.Errorf("vulkan.Renderer.AddSolidBoxInstance: Solid box descriptor: %w", alloc_err)
 			}
 
 		} else {
@@ -2558,10 +2582,10 @@ func (r *Renderer) ensureDefaultMaterial() (*gpuMaterial, error) {
 		fallback := &gpuMaterial{baseColor: [4]float32{1, 1, 1, 1}, parameters: [4]float32{0, 16, 0, 1}}
 		fallback.baseView, fallback.baseSampler = r.whiteTexture.view, r.whiteTexture.sampler
 		fallback.lightmapView, fallback.lightmapSampler = r.whiteTexture.view, r.whiteTexture.sampler
-		sets := make([]C.VkDescriptorSet, 1)
-		if res := C.gk_vk_allocate_descriptor_sets(r.device, r.descriptorPool, r.descriptorLayout, 1, &sets[0]); res == 0 {
+		set, alloc_err := r.allocateMaterialDescriptorSet()
+		if alloc_err == nil {
 
-			fallback.descriptorSet = sets[0]
+			fallback.descriptorSet = set
 			sv, ss := r.shadowDescriptorViews()
 			C.gk_vk_update_descriptors_shadow(r.device, fallback.descriptorSet, r.uniformBuffer,
 				r.whiteTexture.view, r.whiteTexture.sampler, r.whiteTexture.view, r.whiteTexture.sampler,
@@ -2576,11 +2600,55 @@ func (r *Renderer) ensureDefaultMaterial() (*gpuMaterial, error) {
 			return fallback, nil
 
 		} else {
-			return nil, fmt.Errorf("vulkan.Renderer.EnsureDefaultMaterial: Allocate fallback descriptor set: %d", int(res))
+			return nil, fmt.Errorf("vulkan.Renderer.EnsureDefaultMaterial: Allocate fallback descriptor set: %w", alloc_err)
 		}
 
 	} else {
 		return mat, nil
+	}
+
+}
+
+// allocateMaterialDescriptorSet returns a descriptor set for a new material.
+// If the scene's initial descriptor pool is exhausted (for example a tiled
+// level with no geometry followed by many dynamically added door/card meshes),
+// grow the material pool instead of failing to render.
+func (r *Renderer) allocateMaterialDescriptorSet() (C.VkDescriptorSet, error) {
+
+	if r.descriptorPool != nil {
+
+		var set C.VkDescriptorSet
+		if res := C.gk_vk_allocate_descriptor_sets(r.device, r.descriptorPool, r.descriptorLayout, 1, &set); res == 0 {
+
+			return set, nil
+
+		}
+
+	}
+	const extra_sets = 512
+	var pool C.VkDescriptorPool
+	if res := C.gk_vk_create_descriptor_pool(r.device, extra_sets, &pool); res == 0 {
+
+		var set C.VkDescriptorSet
+		if alloc_res := C.gk_vk_allocate_descriptor_sets(r.device, pool, r.descriptorLayout, 1, &set); alloc_res == 0 {
+
+			if r.descriptorPool != nil {
+
+				r.extraDescriptorPools = append(r.extraDescriptorPools, r.descriptorPool)
+
+			}
+			r.descriptorPool = pool
+			return set, nil
+
+		} else {
+
+			C.vkDestroyDescriptorPool(r.device, pool, nil)
+			return nil, fmt.Errorf("vulkan.Renderer.EnsureMaterial: Allocate descriptor set: %d", int(alloc_res))
+
+		}
+
+	} else {
+		return nil, fmt.Errorf("vulkan.Renderer.EnsureMaterial: Allocate descriptor pool: %d", int(res))
 	}
 
 }
@@ -2593,6 +2661,12 @@ func (r *Renderer) ensureMaterial(resources renderResources, id renderMaterialID
 		if err == nil {
 
 			gm := &gpuMaterial{baseColor: src.BaseColor, parameters: [4]float32{0, src.Shininess, 0, 0}}
+			gm.emissive = [4]float32{src.Emissive[0], src.Emissive[1], src.Emissive[2], 1}
+			if materialUnlit(src) == true {
+
+				gm.emissive[3] = 0
+
+			}
 			if gm.parameters[1] < 1 {
 				gm.parameters[1] = 16
 			}
@@ -2602,10 +2676,10 @@ func (r *Renderer) ensureMaterial(resources renderResources, id renderMaterialID
 				gm.baseView, gm.baseSampler = base.view, base.sampler
 				gm.lightmapView, gm.lightmapSampler = lightmap.view, lightmap.sampler
 				gm.parameters[0] = float32(texture_mode)
-				sets := make([]C.VkDescriptorSet, 1)
-				if res := C.gk_vk_allocate_descriptor_sets(r.device, r.descriptorPool, r.descriptorLayout, 1, &sets[0]); res == 0 {
+				set, alloc_err := r.allocateMaterialDescriptorSet()
+				if alloc_err == nil {
 
-					gm.descriptorSet = sets[0]
+					gm.descriptorSet = set
 					sv, ss := r.shadowDescriptorViews()
 					C.gk_vk_update_descriptors_shadow(r.device, gm.descriptorSet, r.uniformBuffer,
 						base.view, base.sampler, lightmap.view, lightmap.sampler,
@@ -2614,7 +2688,7 @@ func (r *Renderer) ensureMaterial(resources renderResources, id renderMaterialID
 					return gm, nil
 
 				} else {
-					return nil, fmt.Errorf("vulkan.Renderer.EnsureMaterial: Allocate descriptor set for %q: %d", id, int(res))
+					return nil, fmt.Errorf("vulkan.Renderer.EnsureMaterial: Allocate descriptor set for %q: %w", id, alloc_err)
 				}
 
 			} else {
@@ -3760,6 +3834,13 @@ func (r *Renderer) drawUI(cmd C.VkCommandBuffer) {
 }
 
 type Renderer struct {
+	is_headless           bool
+	offscreenImage        C.VkImage
+	offscreenMemory       C.VkDeviceMemory
+	offscreenView         C.VkImageView
+	readbackBuffer        C.VkBuffer
+	readbackMemory        C.VkDeviceMemory
+	readbackMapped        unsafe.Pointer
 	instance              C.VkInstance
 	surface               C.VkSurfaceKHR
 	physical              C.VkPhysicalDevice
@@ -3800,6 +3881,7 @@ type Renderer struct {
 	boneLayout            C.VkDescriptorSetLayout
 	bonePool              C.VkDescriptorPool
 	descriptorPool        C.VkDescriptorPool
+	extraDescriptorPools  []C.VkDescriptorPool
 	uniformBuffer         C.VkBuffer
 	uniformMemory         C.VkDeviceMemory
 	uniformMapped         unsafe.Pointer
@@ -3849,9 +3931,17 @@ type Renderer struct {
 }
 
 func New(window *sdl2Window, width, height int) (*Renderer, error) {
+	return newRenderer(window, width, height, false)
+}
+
+func NewHeadless(width, height int) (*Renderer, error) {
+	return newRenderer(nil, width, height, true)
+}
+
+func newRenderer(window *sdl2Window, width, height int, is_headless bool) (*Renderer, error) {
 
 	r := &Renderer{
-		window: window, width: width, height: height,
+		window: window, width: width, height: height, is_headless: is_headless,
 		shadowsEnabled: true, ssaoEnabled: true,
 		bloomEnabled: true, fxaaEnabled: true, exposure: 0.9, bloomStrength: 0.5, vignette: 0.5,
 		nearPlane: 0.05, farPlane: 250,
@@ -3862,11 +3952,13 @@ func New(window *sdl2Window, width, height int) (*Renderer, error) {
 		return nil, err
 
 	}
-	if err := r.createSurface(); err != nil {
+	if is_headless == false {
+		if err := r.createSurface(); err != nil {
 
-		r.Destroy()
-		return nil, err
+			r.Destroy()
+			return nil, err
 
+		}
 	}
 	if err := r.pickDevice(); err != nil {
 
@@ -3883,11 +3975,20 @@ func New(window *sdl2Window, width, height int) (*Renderer, error) {
 	r.meshes = make(map[renderMeshID]*gpuMesh)
 	r.materials = make(map[renderMaterialID]*gpuMaterial)
 	r.textures = make(map[renderTextureID]*gpuTexture)
-	if err := r.createSwapchain(); err != nil {
+	if is_headless == true {
+		if err := r.createOffscreenTargets(); err != nil {
 
-		r.Destroy()
-		return nil, err
+			r.Destroy()
+			return nil, err
 
+		}
+	} else {
+		if err := r.createSwapchain(); err != nil {
+
+			r.Destroy()
+			return nil, err
+
+		}
 	}
 	if res := C.gk_vk_find_depth_format(r.physical, &r.depthFormat); res != 0 {
 
@@ -3943,7 +4044,7 @@ func New(window *sdl2Window, width, height int) (*Renderer, error) {
 		return nil, fmt.Errorf("vulkan.New: Bone descriptor layout: %d", int(res))
 
 	}
-	if res := C.gk_vk_create_descriptor_pool(r.device, 64, &r.bonePool); res != 0 {
+	if res := C.gk_vk_create_descriptor_pool(r.device, 512, &r.bonePool); res != 0 {
 
 		r.Destroy()
 		return nil, fmt.Errorf("vulkan.New: Bone descriptor pool: %d", int(res))
@@ -4009,6 +4110,22 @@ func New(window *sdl2Window, width, height int) (*Renderer, error) {
 
 func (r *Renderer) createInstance() error {
 
+	if r.is_headless == true {
+
+		var instance C.VkInstance
+		res := C.gk_vk_create_instance(nil, 0, &instance)
+		if res == 0 {
+
+			r.instance = instance
+			return nil
+
+		} else {
+
+			return fmt.Errorf("vulkan.Renderer.CreateInstance: VkCreateInstance: %d", int(res))
+
+		}
+
+	}
 	exts, err := r.window.VulkanExtensions()
 	if err == nil {
 
@@ -4109,13 +4226,20 @@ func (r *Renderer) findQueueFamily(dev C.VkPhysicalDevice) (uint32, bool) {
 		C.vkGetPhysicalDeviceQueueFamilyProperties(dev, &count, &props[0])
 		for i, prop := range props {
 
-			if prop.queueFlags&C.VK_QUEUE_GRAPHICS_BIT == 0 {
-				continue
-			}
-			var supported C.VkBool32
-			res := C.vkGetPhysicalDeviceSurfaceSupportKHR(dev, C.uint32_t(i), r.surface, &supported)
-			if res == C.VK_SUCCESS && supported != 0 {
-				return uint32(i), true
+			if prop.queueFlags&C.VK_QUEUE_GRAPHICS_BIT != 0 {
+
+				if r.is_headless == true {
+					return uint32(i), true
+				} else {
+
+					var supported C.VkBool32
+					res := C.vkGetPhysicalDeviceSurfaceSupportKHR(dev, C.uint32_t(i), r.surface, &supported)
+					if res == C.VK_SUCCESS && supported != 0 {
+						return uint32(i), true
+					}
+
+				}
+
 			}
 
 		}
@@ -4130,7 +4254,13 @@ func (r *Renderer) findQueueFamily(dev C.VkPhysicalDevice) (uint32, bool) {
 func (r *Renderer) createDevice() error {
 
 	var device C.VkDevice
-	if res := C.gk_vk_create_device(r.physical, C.uint32_t(r.queueFamily), &device); res == 0 {
+	var res C.int32_t
+	if r.is_headless == true {
+		res = C.gk_vk_create_device_headless(r.physical, C.uint32_t(r.queueFamily), &device)
+	} else {
+		res = C.gk_vk_create_device(r.physical, C.uint32_t(r.queueFamily), &device)
+	}
+	if res == 0 {
 
 		r.device = device
 		C.vkGetDeviceQueue(device, C.uint32_t(r.queueFamily), 0, &r.graphicsQueue)
@@ -4138,7 +4268,9 @@ func (r *Renderer) createDevice() error {
 		return nil
 
 	} else {
+
 		return fmt.Errorf("vulkan.Renderer.CreateDevice: VkCreateDevice: %d", int(res))
+
 	}
 
 }
@@ -4188,7 +4320,13 @@ func (r *Renderer) createRenderPass() error {
 	if res := C.gk_vk_create_hdr_render_pass(r.device, hdr_format, r.depthFormat, &scene_pass); res == 0 {
 
 		var final_pass C.VkRenderPass
-		if res := C.gk_vk_create_final_render_pass(r.device, r.swapFormat, &final_pass); res == 0 {
+		var final_res C.int32_t
+		if r.is_headless == true {
+			final_res = C.gk_vk_create_final_render_pass_offscreen(r.device, r.swapFormat, &final_pass)
+		} else {
+			final_res = C.gk_vk_create_final_render_pass(r.device, r.swapFormat, &final_pass)
+		}
+		if final_res == 0 {
 
 			var post_pass C.VkRenderPass
 			if res := C.gk_vk_create_post_render_pass(r.device, hdr_format, &post_pass); res == 0 {
@@ -4240,6 +4378,24 @@ func (r *Renderer) createDepth() error {
 
 func (r *Renderer) createFramebuffers() error {
 
+	if r.is_headless == true {
+
+		r.imageViews = []C.VkImageView{r.offscreenView}
+		r.framebuffers = make([]C.VkFramebuffer, 1)
+		var fb C.VkFramebuffer
+		if res := C.gk_vk_create_framebuffer_color(r.device, r.renderPass, r.offscreenView,
+			C.uint32_t(r.width), C.uint32_t(r.height), &fb); res == 0 {
+
+			r.framebuffers[0] = fb
+			return nil
+
+		} else {
+
+			return fmt.Errorf("vulkan.Renderer.CreateFramebuffers: Headless framebuffer: %d", int(res))
+
+		}
+
+	}
 	views := make([]C.VkImageView, len(r.images))
 	for i, image := range r.images {
 
@@ -4313,7 +4469,7 @@ func (r *Renderer) createSync() error {
 
 func (r *Renderer) Resize(width, height int) error {
 
-	if (width <= 0 || height <= 0) == false {
+	if r.is_headless == false && (width <= 0 || height <= 0) == false {
 
 		C.vkDeviceWaitIdle(r.device)
 		r.destroyPortalTargets()
@@ -4321,6 +4477,7 @@ func (r *Renderer) Resize(width, height int) error {
 		r.destroyPost()
 		r.destroyFramebuffers()
 		r.destroyImageView()
+		r.destroyHeadless()
 		r.destroyDepth()
 		if r.swapchain != nil {
 
@@ -4413,6 +4570,12 @@ func (r *Renderer) Destroy() {
 		if r.descriptorPool != nil {
 			C.vkDestroyDescriptorPool(r.device, r.descriptorPool, nil)
 		}
+		for _, pool := range r.extraDescriptorPools {
+
+			C.vkDestroyDescriptorPool(r.device, pool, nil)
+
+		}
+		r.extraDescriptorPools = nil
 		if r.descriptorLayout != nil {
 			C.vkDestroyDescriptorSetLayout(r.device, r.descriptorLayout, nil)
 		}
@@ -4439,6 +4602,7 @@ func (r *Renderer) Destroy() {
 		}
 		r.destroyFramebuffers()
 		r.destroyImageView()
+		r.destroyHeadless()
 		r.destroyDepth()
 		if r.renderPass != nil {
 			C.vkDestroyRenderPass(r.device, r.renderPass, nil)
@@ -4509,6 +4673,209 @@ func (r *Renderer) destroyDepth() {
 		C.vkFreeMemory(r.device, r.depthMemory, nil)
 		r.depthMemory = nil
 
+	}
+
+}
+
+func (r *Renderer) createOffscreenTargets() error {
+
+	format := C.VkFormat(C.VK_FORMAT_B8G8R8A8_SRGB)
+	r.swapFormat = format
+	r.swapExtent = C.VkExtent2D{width: C.uint32_t(r.width), height: C.uint32_t(r.height)}
+	var image C.VkImage
+	var memory C.VkDeviceMemory
+	var view C.VkImageView
+	res := C.gk_vk_create_offscreen_image(r.device, r.physical, C.uint32_t(r.width), C.uint32_t(r.height),
+		format, &image, &memory, &view)
+	if res == 0 {
+
+		r.offscreenImage = image
+		r.offscreenMemory = memory
+		r.offscreenView = view
+		r.images = []C.VkImage{image}
+		size := C.VkDeviceSize(r.width * r.height * 4)
+		if buf_res := C.gk_vk_create_buffer(r.device, r.physical, size, C.VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+			&r.readbackBuffer, &r.readbackMemory, &r.readbackMapped); buf_res == 0 {
+			return nil
+		} else {
+			return fmt.Errorf("vulkan.Renderer.CreateOffscreen: Readback buffer: %d", int(buf_res))
+		}
+
+	} else {
+		return fmt.Errorf("vulkan.Renderer.CreateOffscreen: %d", int(res))
+	}
+
+}
+
+func (r *Renderer) destroyHeadless() {
+
+	if r.readbackMapped != nil && r.device != nil && r.readbackMemory != nil {
+
+		C.gk_vk_unmap(r.device, r.readbackMemory)
+		r.readbackMapped = nil
+
+	}
+	if r.device != nil && (r.readbackBuffer != nil || r.readbackMemory != nil) {
+
+		C.gk_vk_destroy_buffer(r.device, r.readbackBuffer, r.readbackMemory)
+		r.readbackBuffer, r.readbackMemory = nil, nil
+
+	}
+	if r.device != nil && r.offscreenImage != nil {
+
+		C.vkDestroyImage(r.device, r.offscreenImage, nil)
+		r.offscreenImage = nil
+
+	}
+	if r.device != nil && r.offscreenMemory != nil {
+
+		C.vkFreeMemory(r.device, r.offscreenMemory, nil)
+		r.offscreenMemory = nil
+
+	}
+
+}
+
+func (r *Renderer) headlessFrame() error {
+
+	if err := r.preparePortalResources(); err == nil {
+
+		if err := r.uploadUI(); err == nil {
+
+			if err := r.uploadFX(); err == nil {
+
+				if err := r.uploadBlood(); err == nil {
+
+					r.time += 0.016
+					if r.time > 10000 {
+						r.time -= 10000
+					}
+					r.computeShadowMatrix()
+					r.updateUniforms()
+					portal_err := error(nil)
+					if r.portal != nil && len(r.portal.frame.Views) > 0 && r.portalCmd != nil {
+
+						pcmd := r.portalCmd
+						for slot := range r.portal.frame.Views {
+
+							C.vkResetCommandBuffer(pcmd, 0)
+							if res := C.gk_vk_begin_command_buffer(pcmd); res != 0 {
+
+								portal_err = fmt.Errorf("vulkan.Renderer.HeadlessFrame: Begin portal command buffer: %d", int(res))
+								break
+
+							}
+							r.drawPortalView(pcmd, slot)
+							if res := C.gk_vk_cmd_finish(pcmd); res != 0 {
+
+								portal_err = fmt.Errorf("vulkan.Renderer.HeadlessFrame: End portal command buffer: %d", int(res))
+								break
+
+							}
+							if res := C.gk_vk_submit_and_wait(r.device, r.graphicsQueue, pcmd); res != 0 {
+
+								portal_err = fmt.Errorf("vulkan.Renderer.HeadlessFrame: Submit portal view %d: %d", slot, int(res))
+								break
+
+							}
+
+						}
+
+					}
+					if portal_err == nil {
+
+						cmd := r.commandBuffers[0]
+						C.vkResetCommandBuffer(cmd, 0)
+						if res := C.gk_vk_begin_command_buffer(cmd); res == 0 {
+
+							r.drawShadowPass(cmd)
+							r.drawScenePass(cmd)
+							r.drawFXPass(cmd)
+							r.drawPost(cmd, 0)
+							C.gk_vk_cmd_copy_image_to_buffer(cmd, r.offscreenImage, r.readbackBuffer, C.uint32_t(r.width), C.uint32_t(r.height))
+							if finish_res := C.gk_vk_cmd_finish(cmd); finish_res == 0 {
+
+								if submit_res := C.gk_vk_submit_and_wait(r.device, r.graphicsQueue, cmd); submit_res == 0 {
+									return nil
+								} else {
+									return fmt.Errorf("vulkan.Renderer.HeadlessFrame: Submit frame: %d", int(submit_res))
+								}
+
+							} else {
+								return fmt.Errorf("vulkan.Renderer.HeadlessFrame: End frame: %d", int(finish_res))
+							}
+
+						} else {
+							return fmt.Errorf("vulkan.Renderer.HeadlessFrame: Begin command buffer: %d", int(res))
+						}
+
+					} else {
+						return portal_err
+					}
+
+				} else {
+					return err
+				}
+
+			} else {
+				return err
+			}
+
+		} else {
+			return err
+		}
+
+	} else {
+		return err
+	}
+
+}
+
+// SavePNG writes the last headless frame to path as an RGBA PNG.
+func (r *Renderer) SavePNG(path string) error {
+
+	if r != nil && r.is_headless == true && r.readbackMapped != nil {
+
+		raw := unsafe.Slice((*byte)(r.readbackMapped), r.width*r.height*4)
+		img := image.NewNRGBA(image.Rect(0, 0, r.width, r.height))
+		for y := 0; y < r.height; y++ {
+
+			src_row := y * r.width * 4
+			dst_row := y * img.Stride
+			for x := 0; x < r.width; x++ {
+
+				si := src_row + x*4
+				di := dst_row + x*4
+				img.Pix[di+0] = raw[si+2]
+				img.Pix[di+1] = raw[si+1]
+				img.Pix[di+2] = raw[si+0]
+				img.Pix[di+3] = 255
+
+			}
+
+		}
+		dir := filepath.Dir(path)
+		if dir != "." {
+
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+
+				return err
+
+			}
+
+		}
+		f, err := os.Create(path)
+		if err == nil {
+
+			defer f.Close()
+			return png.Encode(f, img)
+
+		} else {
+			return err
+		}
+
+	} else {
+		return fmt.Errorf("vulkan.Renderer.SavePNG: Headless frame not available")
 	}
 
 }

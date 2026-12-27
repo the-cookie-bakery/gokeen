@@ -3,6 +3,7 @@ package editor
 import maths "gokeen/engine/mathematics"
 import "gokeen/engine/ui"
 import "gokeen/levels"
+import "strings"
 
 func editorEntityMeta(type_name string) editorEntityInfo {
 	switch type_name {
@@ -25,9 +26,9 @@ func editorEntityMeta(type_name string) editorEntityInfo {
 			Footprint: maths.V3(1, 1, 1), Color: ui.RGB(0.86, 0.24, 0.44), SortVolume: 1,
 		}
 
-	case "vorticon_spawn":
+	case "vorticon_spawn", "vorticon_guard_spawn", "vorticon_grunt_spawn", "vorticon_ninja_spawn", "vorticon_woman_spawn", "robot_spawn":
 		return editorEntityInfo{
-			Display: "VORTICON SPAWN", Shape: "POINT", SizeLabel: "1X1X1",
+			Display: strings.ToUpper(strings.ReplaceAll(type_name, "_", " ")), Shape: "POINT", SizeLabel: "1X1X1",
 			Footprint: maths.V3(1, 1, 1), Color: ui.RGB(0.28, 0.58, 0.95), SortVolume: 1,
 		}
 
@@ -57,8 +58,8 @@ func editorEntityMeta(type_name string) editorEntityInfo {
 
 	case "key_door":
 		return editorEntityInfo{
-			Display: "KEY DOOR", Shape: "DOOR", SizeLabel: "1X3X1",
-			Footprint: maths.V3(1, 3, 1), Color: ui.RGB(0.98, 0.86, 0.28), SortVolume: 3,
+			Display: "KEY DOOR", Shape: "DOOR", SizeLabel: "2X4X2",
+			Footprint: maths.V3(2, 4, 2), Color: ui.RGB(0.98, 0.86, 0.28), SortVolume: 3,
 		}
 
 	case "switch":

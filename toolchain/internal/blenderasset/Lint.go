@@ -480,6 +480,9 @@ func Lint(c *Capture) Report {
 			if namePattern.MatchString(clip) == false {
 				add(SeverityError, "CLIP001", "clips."+clip, "clip name must be snake_case")
 			}
+			if replacement, retired := RetiredClipAliases[clip]; retired {
+				add(SeverityError, "CLIP011", "clips."+clip, "clip name %q is retired; use common state %q", clip, replacement)
+			}
 			action_name := cm.Action
 			if action_name == "" {
 				action_name = asset + "_" + clip
@@ -487,6 +490,22 @@ func Lint(c *Capture) Report {
 			declared_clips[action_name] = true
 			declared_actions[action_name] = true
 
+		}
+		if RequiresCommonClips(profile) && (c.Armature != nil || len(m.Clips) > 0) {
+
+			for _, state := range RequiredCommonClips {
+
+				if _, ok := m.Clips[state]; ok == false {
+					add(SeverityError, "CLIP010", "clips", "missing required common state %q (required: %s)", state, strings.Join(RequiredCommonClips, ", "))
+				}
+
+			}
+
+		}
+		_, has_jump := m.Clips["jump"]
+		_, has_land := m.Clips["land"]
+		if has_jump != has_land {
+			add(SeverityError, "CLIP012", "clips", "jump and land must be authored as a pair")
 		}
 		seen_actions := map[string]bool{}
 		sample_by_action := map[string]CaptureClip{}
@@ -622,13 +641,21 @@ const (
 )
 
 var triangleLimits = map[string]int{
-	"yorp":     30000,
-	"garg":     50000,
-	"vorticon": 60000,
+	"yorp":           30000,
+	"garg":           50000,
+	"robot":          30000,
+	"vorticon_guard": 60000,
+	"vorticon_grunt": 60000,
+	"vorticon_ninja": 60000,
+	"vorticon_woman": 60000,
 }
 
 var triangleMinimums = map[string]int{
-	"yorp":     4000,
-	"garg":     8000,
-	"vorticon": 8000,
+	"yorp":           4000,
+	"garg":           8000,
+	"robot":          6000,
+	"vorticon_guard": 8000,
+	"vorticon_grunt": 8000,
+	"vorticon_ninja": 8000,
+	"vorticon_woman": 8000,
 }

@@ -21,7 +21,10 @@ func validCapture(asset string) *Capture {
 		Rig: RigManifest{
 			Body: "pelvis",
 		},
-		Clips: map[string]ClipManifest{"idle": {Loop: true}},
+		Clips: map[string]ClipManifest{
+			"idle": {Loop: true}, "walk": {Loop: true}, "run": {Loop: true},
+			"attack": {Loop: false}, "hurt": {Loop: false}, "die": {Loop: false},
+		},
 		Materials: map[string]MaterialManifest{
 			asset + "_skin": {
 				Albedo: asset + "_skin_albedo", Surface: asset + "_skin_surface",
@@ -32,7 +35,19 @@ func validCapture(asset string) *Capture {
 	raw, _ := json.Marshal(manifest)
 	identity := []float64{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
 	meshName := asset + "_body"
-	clipName := asset + "_idle"
+	clipNames := []string{"idle", "walk", "run", "attack", "hurt", "die"}
+	actions := make([]string, len(clipNames))
+	captureClips := make([]CaptureClip, len(clipNames))
+	for i, state := range clipNames {
+		actions[i] = asset + "_" + state
+		captureClips[i] = CaptureClip{
+			Action: actions[i], FPS: 30, Start: 0, End: 1,
+			Frames: []CaptureFrame{
+				{Frame: 0, Matrices: [][]float64{identity, identity}},
+				{Frame: 1, Matrices: [][]float64{identity, identity}},
+			},
+		}
+	}
 	matName := asset + "_skin"
 	return &Capture{
 		BlenderVersion: "5.3.1",
@@ -50,7 +65,7 @@ func validCapture(asset string) *Capture {
 					Modifiers: []string{"ARMATURE"}, MaterialSlots: []string{matName}, VertexGroups: []string{"pelvis"},
 					UVLayers: []string{"uv0"}, Collections: []string{asset + "_export"}},
 			},
-			ActionNames: []string{clipName}, AnimationClipNames: []string{clipName},
+			ActionNames: append([]string(nil), actions...), AnimationClipNames: append([]string(nil), actions...),
 			MaterialNames: []string{matName}, ImageNames: []string{asset + "_skin_albedo", asset + "_skin_surface"},
 			TextNames: []string{ManifestTextName},
 		},
@@ -67,13 +82,7 @@ func validCapture(asset string) *Capture {
 			{Name: "root", Deform: true, Matrix: identity},
 			{Name: "pelvis", Parent: "root", Deform: true, Matrix: identity},
 		}},
-		Clips: []CaptureClip{{
-			Action: clipName, FPS: 30, Start: 0, End: 1,
-			Frames: []CaptureFrame{
-				{Frame: 0, Matrices: [][]float64{identity, identity}},
-				{Frame: 1, Matrices: [][]float64{identity, identity}},
-			},
-		}},
+		Clips: captureClips,
 		Materials: map[string]CaptureMaterial{
 			matName: {Images: []string{asset + "_skin_albedo", asset + "_skin_surface"}, HasPrincipled: true},
 		},
@@ -134,6 +143,31 @@ func TestLintRejectsContractViolations(t *testing.T) {
 
 			c.Audit.ExportObjects[2].Name = "Body"
 			c.Meshes[0].Object = "Body"
+
+		}},
+		{"missing common state", "CLIP010", func(c *Capture) {
+
+			c.ManifestRaw = strings.Replace(c.ManifestRaw, `"attack":`, `"unused":`, 1)
+
+		}},
+		{"retired clip alias", "CLIP011", func(c *Capture) {
+
+			c.ManifestRaw = strings.Replace(c.ManifestRaw, `"attack":`, `"shoot":`, 1)
+
+		}},
+		{"retired think2 alias", "CLIP011", func(c *Capture) {
+
+			c.ManifestRaw = strings.Replace(c.ManifestRaw, `"hurt":`, `"think2":`, 1)
+
+		}},
+		{"retired scan alias", "CLIP011", func(c *Capture) {
+
+			c.ManifestRaw = strings.Replace(c.ManifestRaw, `"run":`, `"scan":`, 1)
+
+		}},
+		{"unpaired jump and land", "CLIP012", func(c *Capture) {
+
+			c.ManifestRaw = strings.Replace(c.ManifestRaw, `"die":`, `"jump":{}, "die":`, 1)
 
 		}},
 		{"loop mismatch", "CLIP008", func(c *Capture) {
@@ -205,6 +239,57 @@ func TestCompileProducesRuntimePack(t *testing.T) {
 	}
 	if len(pack.Meshes["shared/mesh/enemy/testcreature"].Submeshes) != 1 {
 		t.Fatal("expected one submesh")
+	}
+
+}
+
+func TestCompileSupportsSharedAnimationAlias(t *testing.T) {
+
+	c := validCapture("testcreature")
+	// Both walk and run reference the same sampled action, like the robot.
+	c.ManifestRaw = strings.Replace(c.ManifestRaw, `"walk":{"loop":true}`, `"walk":{"loop":true,"action":"testcreature_run"}`, 1)
+	c.Audit.ActionNames = []string{"testcreature_idle", "testcreature_run", "testcreature_attack", "testcreature_hurt", "testcreature_die"}
+	c.Audit.AnimationClipNames = append([]string(nil), c.Audit.ActionNames...)
+	kept := c.Clips[:0]
+	for _, clip := range c.Clips {
+		if clip.Action != "testcreature_walk" {
+			kept = append(kept, clip)
+		}
+	}
+	c.Clips = kept
+	work := t.TempDir()
+	for name, img := range c.Images {
+
+		path := filepath.Join(work, filepath.FromSlash(img.File))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pic := image.NewRGBA(image.Rect(0, 0, 4, 4))
+		for y := 0; y < 4; y++ {
+			for x := 0; x < 4; x++ {
+				pic.SetRGBA(x, y, color.RGBA{uint8(x * 60), uint8(y * 60), 128, 255})
+			}
+		}
+		if err := png.Encode(f, pic); err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+		img.Width, img.Height = 4, 4
+		c.Images[name] = img
+
+	}
+	pack, err := Compile(c, work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	walk, walk_ok := pack.Clips["shared/clip/enemy/testcreature_walk"]
+	run, run_ok := pack.Clips["shared/clip/enemy/testcreature_run"]
+	if !walk_ok || !run_ok || len(walk.Tracks) != len(run.Tracks) || walk.Duration != run.Duration {
+		t.Fatalf("shared action alias not compiled: walk=%v run=%v", walk_ok, run_ok)
 	}
 
 }

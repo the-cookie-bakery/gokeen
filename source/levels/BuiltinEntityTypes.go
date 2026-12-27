@@ -7,7 +7,8 @@ func BuiltinEntityTypes() []EntityDefinition {
 	out := r.Types()
 	// Stable order for the editor palette.
 	order := []string{
-		"keen_spawn", "yorp_spawn", "garg_spawn", "vorticon_spawn", "checkpoint",
+		"keen_spawn", "yorp_spawn", "garg_spawn", "robot_spawn",
+		"vorticon_guard_spawn", "vorticon_grunt_spawn", "vorticon_ninja_spawn", "vorticon_woman_spawn", "checkpoint",
 		"level_exit", "sublevel_door", "transport_door", "key_door",
 		"switch", "elevator",
 	}
