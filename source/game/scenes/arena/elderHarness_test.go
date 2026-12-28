@@ -1,17 +1,15 @@
 package arena
 
-import (
-	"testing"
-
-	"gokeen/assets"
-	maths "gokeen/engine/mathematics"
-	gameharness "gokeen/game/harness"
-	"gokeen/game/harness/elderagent"
-	"gokeen/game/session"
-	"gokeen/levels"
-)
+import "gokeen/assets"
+import maths "gokeen/engine/mathematics"
+import gameharness "gokeen/game/harness"
+import "gokeen/game/harness/elderagent"
+import "gokeen/game/session"
+import "gokeen/levels"
+import "testing"
 
 func TestSetupElderRuntimeWiresTestLevelAgentAndConjurer(t *testing.T) {
+
 	pack, err := assets.LoadEmbedded()
 	if err != nil {
 		t.Fatal(err)
@@ -44,8 +42,10 @@ func TestSetupElderRuntimeWiresTestLevelAgentAndConjurer(t *testing.T) {
 		t.Fatal("test level runtime did not attach adapter, conjurer, and Elder agent")
 	}
 	for tick := 0; tick < 120*10 && len(runtime.agent.Results()) < 3; tick++ {
+
 		sim.Step(1.0 / 120.0)
 		runtime.agent.Update()
+
 	}
 	if runtime.agent.Err() != nil {
 		t.Fatal(runtime.agent.Err())
@@ -74,6 +74,7 @@ func TestSetupElderRuntimeWiresTestLevelAgentAndConjurer(t *testing.T) {
 	maxElderY := float32(0)
 	maxTiles := len(sim.LevelWorld().Level.Tiles)
 	for tick := 0; tick < 120*60; tick++ {
+
 		sim.Step(1.0 / 120.0)
 		runtime.agent.Update()
 		if elder != nil && elder.Grounded == false && elder.Position.Y > 1.35 {
@@ -88,6 +89,7 @@ func TestSetupElderRuntimeWiresTestLevelAgentAndConjurer(t *testing.T) {
 		if tiles := len(sim.LevelWorld().Level.Tiles); tiles > maxTiles {
 			maxTiles = tiles
 		}
+
 	}
 	if runtime.agent.Err() != nil {
 		t.Fatal(runtime.agent.Err())
@@ -109,16 +111,20 @@ func TestSetupElderRuntimeWiresTestLevelAgentAndConjurer(t *testing.T) {
 	}
 	_ = jumped
 	_ = maxElderY
+
 }
 
 func adapterOwned(runtime *elderRuntime) []string {
+
 	if runtime == nil || runtime.adapter == nil {
 		return nil
 	}
 	return runtime.adapter.World().Owned()
+
 }
 
 func TestDelayedElderConjurerWaitsForShimmerBeforeCommit(t *testing.T) {
+
 	pack, err := assets.LoadEmbedded()
 	if err != nil {
 		t.Fatal(err)
@@ -160,22 +166,28 @@ func TestDelayedElderConjurerWaitsForShimmerBeforeCommit(t *testing.T) {
 		t.Fatalf("staged conjure should shimmer before committing: shrinks=%d owned=%d", shrinks, len(adapterOwned(runtime)))
 	}
 	for tick := 0; tick < 120*3-2; tick++ {
+
 		sim.Step(1.0 / 120.0)
 		runtime.conjurer.Update()
+
 	}
 	if len(adapterOwned(runtime)) != 0 {
 		t.Fatal("conjured item committed before three-second shimmer finished")
 	}
 	for tick := 0; tick < 4; tick++ {
+
 		sim.Step(1.0 / 120.0)
 		runtime.conjurer.Update()
+
 	}
 	if len(adapterOwned(runtime)) != 1 {
 		t.Fatalf("conjured item was not committed after shimmer: owned=%d", len(adapterOwned(runtime)))
 	}
+
 }
 
 func TestShimmerFadeAlphaStartsTransparentEndsVisible(t *testing.T) {
+
 	if alpha := shimmerFadeAlpha(0); alpha != 0 {
 		t.Fatalf("start alpha = %v, want fully transparent 0", alpha)
 	}
@@ -184,6 +196,7 @@ func TestShimmerFadeAlphaStartsTransparentEndsVisible(t *testing.T) {
 	}
 	previous := float32(-1)
 	for step := 0; step <= 20; step++ {
+
 		alpha := shimmerFadeAlpha(float32(step) / 20)
 		if alpha < 0 || alpha > 1 {
 			t.Fatalf("alpha out of range at step %d: %v", step, alpha)
@@ -192,8 +205,10 @@ func TestShimmerFadeAlphaStartsTransparentEndsVisible(t *testing.T) {
 			t.Fatalf("alpha is not monotonic at step %d: %v < %v", step, alpha, previous)
 		}
 		previous = alpha
+
 	}
 	if mid := shimmerFadeAlpha(0.5); mid != 0.5 {
 		t.Fatalf("midpoint alpha = %v, want 0.5", mid)
 	}
+
 }

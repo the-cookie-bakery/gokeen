@@ -41,9 +41,12 @@ func (k ActorKind) String() string {
 // IsVorticon reports whether kind is one of the four hostile Vorticon bot
 // kinds. The neutral Elder is deliberately excluded.
 func (k ActorKind) IsVorticon() bool {
+
 	switch k {
+
 	case KindVorticonGuard, KindVorticonGrunt, KindVorticonNinja, KindVorticonWoman:
 		return true
 	}
 	return false
+
 }

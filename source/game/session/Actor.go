@@ -3,6 +3,7 @@ package session
 import maths "gokeen/engine/mathematics"
 import "gokeen/engine/physics"
 import "math"
+import "sort"
 
 // PogoContactTime is the spring compression window before automatic takeoff.
 const PogoContactTime = .075
@@ -285,5 +286,142 @@ func (a *Actor) CanSee(target *Actor, space physics.Space) bool {
 		return blocked == false
 
 	}
+
+}
+
+func (a *Actor) elderDebt(target ActorID) int {
+
+	if a == nil {
+		return 0
+	}
+	key := elderDebtKey(target)
+	for _, debt := range a.ElderDebts {
+		if debt.Target == key {
+			return debt.Owed
+		}
+	}
+	return 0
+
+}
+
+func (a *Actor) addElderDebt(target ActorID, count int) {
+
+	if a == nil || count <= 0 {
+		return
+	}
+	key := elderDebtKey(target)
+	for index := range a.ElderDebts {
+		if a.ElderDebts[index].Target == key {
+
+			a.ElderDebts[index].Owed += count
+			return
+
+		}
+	}
+	a.ElderDebts = append(a.ElderDebts, ElderDebt{Target: key, Owed: count})
+
+}
+
+func (a *Actor) settleElderDebt(target ActorID) {
+
+	if a == nil {
+		return
+	}
+	key := elderDebtKey(target)
+	for index := range a.ElderDebts {
+		if a.ElderDebts[index].Target == key {
+
+			a.ElderDebts[index].Owed--
+			if a.ElderDebts[index].Owed <= 0 {
+				a.ElderDebts = append(a.ElderDebts[:index], a.ElderDebts[index+1:]...)
+			}
+			break
+
+		}
+	}
+	if a.Focus != 0 && a.elderDebt(elderDebtTarget(a.Focus)) <= 0 {
+
+		a.Focus = 0
+		for _, debt := range a.ElderDebts {
+			if debt.Owed > 0 {
+
+				a.Focus = debt.Target
+				break
+
+			}
+		}
+
+	}
+
+}
+
+func (a *Actor) clearElderDebts() {
+
+	if a == nil {
+		return
+	}
+	a.ElderDebts = nil
+	a.Focus = 0
+	a.ElderCastTimer = 0
+
+}
+
+func (a *Actor) settleInvalidFocus() {
+
+	if a == nil {
+		return
+	}
+	if a.Focus != 0 && a.elderDebt(elderDebtTarget(a.Focus)) <= 0 {
+		a.Focus = 0
+	}
+	for _, debt := range a.ElderDebts {
+		if debt.Owed > 0 {
+
+			a.Focus = debt.Target
+			return
+
+		}
+	}
+	a.ElderDebts = nil
+	a.Focus = 0
+	a.ElderCastTimer = 0
+
+}
+
+// ApplyElderDamage returns the literal hit count consumed by one qualifying
+// hit and records the attacker debt. It is called by applyDamage only for
+// Elder targets and Keen attackers.
+func (a *Actor) ApplyElderDamage(attacker ActorID) int {
+
+	if (a != nil && a.Alive == true) && a.Health > 0 {
+
+		a.Health--
+		if a.Health < 0 {
+			a.Health = 0
+		}
+		a.addElderDebt(attacker, 1)
+		// The latest attacker becomes the focus; older debts remain recorded.
+		a.Focus = elderDebtKey(attacker)
+		a.ElderCastTimer = 0
+		return 1
+
+	} else {
+		return 0
+	}
+
+}
+
+// ElderDebtsFor returns a sorted copy for tests and diagnostics.
+func (a *Actor) ElderDebtsFor() []ElderDebt {
+
+	if a == nil {
+		return nil
+	}
+	out := append([]ElderDebt(nil), a.ElderDebts...)
+	for index := range out {
+		out[index].Target = elderDebtTarget(out[index].Target)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Target < out[j].Target })
+	return out
 
 }

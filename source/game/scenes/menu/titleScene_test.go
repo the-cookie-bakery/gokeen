@@ -62,7 +62,7 @@ func TestTitleCapture(t *testing.T) {
 				if err := r.Frame(); err != nil {
 					t.Fatal(err)
 				}
-				if err := r.SavePNG(fmt.Sprintf("%s/watch-%d.png",dir,i)); err != nil {
+				if err := r.SavePNG(fmt.Sprintf("%s/watch-%d.png", dir, i)); err != nil {
 					t.Fatal(err)
 				}
 

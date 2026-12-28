@@ -1,44 +1,48 @@
 package elderagent
 
-import (
-	"encoding/json"
-	"fmt"
-	"testing"
-
-	maths "gokeen/engine/mathematics"
-	gameharness "gokeen/game/harness"
-	"gokeen/harness"
-	"gokeen/levels"
-)
+import maths "gokeen/engine/mathematics"
+import gameharness "gokeen/game/harness"
+import "gokeen/harness"
+import "gokeen/levels"
+import "encoding/json"
+import "fmt"
+import "testing"
 
 func TestIslandCellsSizesTwoThreeFour(t *testing.T) {
 	for _, size := range []int{2, 3, 4} {
+
 		cells := islandCells(6, -3, 4, size)
 		if len(cells) != size*size {
 			t.Fatalf("size %d generated %d cells, want %d", size, len(cells), size*size)
 		}
 		present := make(map[[3]int]bool, len(cells))
 		for _, cell := range cells {
+
 			present[cell] = true
 			if cell[1] != 4 {
 				t.Fatalf("size %d changed support height: %v", size, cell)
 			}
+
 		}
 		for _, required := range [][3]int{{5, 4, -4}, {6, 4, -4}, {5, 4, -3}, {6, 4, -3}} {
 			if present[required] == false {
 				t.Fatalf("size %d lacks core capsule footprint cell %v", size, required)
 			}
 		}
+
 	}
 }
 
 func TestExpansionDecorationWeightsFavourGroundAndRareWalls(t *testing.T) {
+
 	brain := &ExpansionBrain{seed: 1}
 	counts := map[string]int{}
 	const samples = 5400
 	for counter := 0; counter < samples; counter++ {
+
 		brain.counter = counter
 		counts[brain.decorationKind()]++
+
 	}
 	ground := counts["floor"] + counts["platform"]
 	wallLike := counts["high"] + counts["cover"] + counts["wall"] + counts["tunnel"]
@@ -46,16 +50,20 @@ func TestExpansionDecorationWeightsFavourGroundAndRareWalls(t *testing.T) {
 		t.Fatalf("ground tiles should dominate wall variants: ground=%d wall-like=%d counts=%v", ground, wallLike, counts)
 	}
 	for _, wall := range []string{"high", "cover", "wall", "tunnel"} {
+
 		if counts[wall] == 0 {
 			t.Fatalf("wall variant %q never selected: %v", wall, counts)
 		}
 		if counts[wall] >= counts["floor"] || counts[wall] >= counts["platform"] {
 			t.Fatalf("wall variant %q is not rarer than ground tiles: %v", wall, counts)
 		}
+
 	}
+
 }
 
 func TestShimmerPreviewsMatchSpawnedDimensions(t *testing.T) {
+
 	operations := []harness.Operation{
 		{Kind: gameharness.OpPlaceTile, Payload: []byte(`{"kind":"floor","position":[2,0,3]}`)},
 		{Kind: gameharness.OpSpawnItem, Payload: []byte(`{"item":"pizza","position":[4,1,2]}`)},
@@ -74,9 +82,11 @@ func TestShimmerPreviewsMatchSpawnedDimensions(t *testing.T) {
 	if previews[2].Center != maths.V3(4, 2, -3) || previews[2].Size != maths.V3(1, 2, 1) {
 		t.Fatalf("showcase preview = %+v", previews[2])
 	}
+
 }
 
 func TestExpansionFromCentredOneByOneTileUsesReachableDistance(t *testing.T) {
+
 	base := &levels.Level{
 		FormatVersion: levels.FormatVersion, ID: "tiny_tile", Name: "Tiny Tile",
 		Style: "arena", Mode: levels.ModeCampaign,
@@ -121,6 +131,7 @@ func TestExpansionFromCentredOneByOneTileUsesReachableDistance(t *testing.T) {
 		t.Fatalf("island target distance %.2f is outside jump range", distance)
 	}
 	for _, operation := range request.Operations {
+
 		var payload gameharness.TilePayload
 		if err := json.Unmarshal(operation.Payload, &payload); err != nil {
 			t.Fatal(err)
@@ -128,10 +139,13 @@ func TestExpansionFromCentredOneByOneTileUsesReachableDistance(t *testing.T) {
 		if payload.Position == (levels.Vec3{0, 0, 0}) {
 			t.Fatalf("island overwrote the current 1x1 tile: %+v", payload)
 		}
+
 	}
+
 }
 
 func TestStairsProposalClearsElderCapsule(t *testing.T) {
+
 	base := &levels.Level{
 		FormatVersion: levels.FormatVersion, ID: "stair_start", Name: "Stair Start",
 		Style: "arena", Mode: levels.ModeCampaign,
@@ -178,6 +192,7 @@ func TestStairsProposalClearsElderCapsule(t *testing.T) {
 	}
 	const radius, height = float32(0.3), float32(1.6)
 	for _, operation := range request.Operations {
+
 		var payload gameharness.TilePayload
 		if err := json.Unmarshal(operation.Payload, &payload); err != nil {
 			t.Fatal(err)
@@ -189,8 +204,10 @@ func TestStairsProposalClearsElderCapsule(t *testing.T) {
 		if overlapX && overlapY && overlapZ {
 			t.Fatalf("stair tread %v overlaps Elder capsule at %v", c, actor)
 		}
+
 	}
 	if request.Waypoint.Y != 4 || request.Waypoint.X != actor.X && request.Waypoint.Z != actor.Z {
 		t.Fatalf("unexpected stair top waypoint: %v", request.Waypoint)
 	}
+
 }

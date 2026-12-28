@@ -129,6 +129,7 @@ func TestShowcaseGalleryIsAnimationStateGrid(t *testing.T) {
 }
 
 func TestShowcaseGallerySignRowLabelsEveryColumn(t *testing.T) {
+
 	pack, err := assets.LoadEmbedded()
 	if err != nil {
 		t.Fatal(err)
@@ -144,6 +145,7 @@ func TestShowcaseGallerySignRowLabelsEveryColumn(t *testing.T) {
 	columns := []string{"idle", "walk", "run", "jump", "land", "think", "alert", "aim", "attack", "hurt", "die", "dead", "special", "special_jump", "special_land", "dodge_forward", "dodge_backward", "dodge_left", "dodge_right"}
 	seen := map[string]bool{}
 	for _, entity := range lvl.Entities {
+
 		if entity.Type != "showcase_sign" {
 			continue
 		}
@@ -154,8 +156,10 @@ func TestShowcaseGallerySignRowLabelsEveryColumn(t *testing.T) {
 		index := -1
 		for i, column := range columns {
 			if column == props.State {
+
 				index = i
 				break
+
 			}
 		}
 		if index < 0 {
@@ -169,6 +173,7 @@ func TestShowcaseGallerySignRowLabelsEveryColumn(t *testing.T) {
 			t.Fatalf("sign %q missing mesh: %v", props.State, err)
 		}
 		seen[props.State] = true
+
 	}
 	if len(seen) != len(columns) {
 		t.Fatalf("sign row has %d labels, want %d: %v", len(seen), len(columns), seen)
@@ -176,4 +181,5 @@ func TestShowcaseGallerySignRowLabelsEveryColumn(t *testing.T) {
 	if lvl.Spawn.Position[2] <= 55 || 55 <= 52 {
 		t.Fatal("sign row is not between the spawn and the Keen row")
 	}
+
 }

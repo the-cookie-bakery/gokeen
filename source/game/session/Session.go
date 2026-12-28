@@ -1350,82 +1350,88 @@ func (s *Session) applyDamage(target, attacker *Actor, damage int, is_headshot b
 	} else if target.Team.Enemy(attacker.Team) == false && s.friendlyFire == false {
 		return 0
 	}
-	if target.SpawnProtection > 0 || target.Evading() {
-		return 0
-	}
-	{
+	if target.SpawnProtection <= 0 && (target.Evading()) == false {
+		{
 
-		actual := damage
-		if target.Kind == KindVorticonElder {
-
-			actual = target.ApplyElderDamage(attacker.ID)
-			target.notice(attacker)
-
-		} else {
-
-			if actual > target.Health {
-				actual = target.Health
-			}
-			target.Health -= actual
-
-		}
-		if actual <= 0 {
-			return 0
-		}
-		target.HitFlash = 0.16
-		target.LastAttacker = attacker.ID
-		if target.Health > 0 && target.Kind != KindVorticonElder {
-			if target.Kind.IsVorticon() == true {
-				target.Yaw = YawFromDirection(attacker.Position.Sub(target.Position))
-			} else {
-				s.robotReactToHit(target, attacker, direction)
-			}
-		}
-		if point.LengthSquared() == 0 {
-			point = target.Center()
-		}
-		s.events = append(s.events, Event{
-			Tick: s.tick, Type: EventHit, Actor: attacker.ID, Target: target.ID,
-			Slot: attacker.Owner, Team: attacker.Team, Amount: actual, Headshot: is_headshot,
-			Point: point, Direction: direction, Normal: direction,
-		})
-		if target.Health <= 0 {
-
-			target.Health = 0
-			target.Alive = false
-			target.RespawnTimer = target.Profile().RespawnTime
-			target.Velocity = maths.Vec3{}
-			target.Momentum = maths.Vec3{}
-			target.SupportVelocity = maths.Vec3{}
-			target.Charge = ChargeNone
-			target.ChargeTimer = 0
-			target.ChargeHit = false
-			target.Reloading = false
-			target.ReloadTimer = 0
-			target.Focus = 0
-			target.path = nil
+			actual := damage
 			if target.Kind == KindVorticonElder {
-				target.clearElderDebts()
-				s.cancelElderConjures(target.ID)
+
+				actual = target.ApplyElderDamage(attacker.ID)
+				target.notice(attacker)
+
+			} else {
+
+				if actual > target.Health {
+					actual = target.Health
+				}
+				target.Health -= actual
+
 			}
-			s.score[attacker.Team]++
-			s.events = append(s.events, Event{
-				Tick: s.tick, Type: EventKill, Actor: attacker.ID, Target: target.ID,
-				Slot: attacker.Owner, Team: attacker.Team, Amount: actual, Headshot: is_headshot,
-				Score: s.score[attacker.Team], Point: target.Position, Direction: direction, Normal: direction,
-			})
-			if s.winner == TeamNone && s.Config.ScoreLimit > 0 && s.score[attacker.Team] >= s.Config.ScoreLimit {
+			if actual > 0 {
 
-				s.winner = attacker.Team
+				target.HitFlash = 0.16
+				target.LastAttacker = attacker.ID
+				if target.Health > 0 && target.Kind != KindVorticonElder {
+					if target.Kind.IsVorticon() == true {
+						target.Yaw = YawFromDirection(attacker.Position.Sub(target.Position))
+					} else {
+						s.robotReactToHit(target, attacker, direction)
+					}
+				}
+				if point.LengthSquared() == 0 {
+					point = target.Center()
+				}
 				s.events = append(s.events, Event{
-					Tick: s.tick, Type: EventMatchWon, Team: s.winner, Score: s.score[attacker.Team],
+					Tick: s.tick, Type: EventHit, Actor: attacker.ID, Target: target.ID,
+					Slot: attacker.Owner, Team: attacker.Team, Amount: actual, Headshot: is_headshot,
+					Point: point, Direction: direction, Normal: direction,
 				})
+				if target.Health <= 0 {
 
+					target.Health = 0
+					target.Alive = false
+					target.RespawnTimer = target.Profile().RespawnTime
+					target.Velocity = maths.Vec3{}
+					target.Momentum = maths.Vec3{}
+					target.SupportVelocity = maths.Vec3{}
+					target.Charge = ChargeNone
+					target.ChargeTimer = 0
+					target.ChargeHit = false
+					target.Reloading = false
+					target.ReloadTimer = 0
+					target.Focus = 0
+					target.path = nil
+					if target.Kind == KindVorticonElder {
+
+						target.clearElderDebts()
+						s.cancelElderConjures(target.ID)
+
+					}
+					s.score[attacker.Team]++
+					s.events = append(s.events, Event{
+						Tick: s.tick, Type: EventKill, Actor: attacker.ID, Target: target.ID,
+						Slot: attacker.Owner, Team: attacker.Team, Amount: actual, Headshot: is_headshot,
+						Score: s.score[attacker.Team], Point: target.Position, Direction: direction, Normal: direction,
+					})
+					if s.winner == TeamNone && s.Config.ScoreLimit > 0 && s.score[attacker.Team] >= s.Config.ScoreLimit {
+
+						s.winner = attacker.Team
+						s.events = append(s.events, Event{
+							Tick: s.tick, Type: EventMatchWon, Team: s.winner, Score: s.score[attacker.Team],
+						})
+
+					}
+
+				}
+				return actual
+
+			} else {
+				return 0
 			}
 
 		}
-		return actual
-
+	} else {
+		return 0
 	}
 
 }
@@ -3316,6 +3322,7 @@ func NewFromLevel(level *levels.Level, physical_world *physics.Mesh, cfg Config)
 				// Authored Elder markers spawn exactly one neutral Elder each.
 				// They are never part of the random hostile Vorticon spawner.
 				for _, marker := range markers {
+
 					if marker.Kind != KindVorticonElder {
 						continue
 					}
@@ -3325,6 +3332,7 @@ func NewFromLevel(level *levels.Level, physical_world *physics.Mesh, cfg Config)
 					elder.ElderPatrolYaw = marker.Yaw
 					elder.ElderPatrolTimer = 2.4
 					elder.ElderConjureTimer = ElderConjureFirstTime + float32((uint32(elder.ID)%4))*1.25
+
 				}
 				if level.Rules.SharedCheckpoints != nil {
 					s.sharedCheckpoints = level.Rules.SharedCheckpointsEnabled()
@@ -3519,11 +3527,13 @@ func (s *Session) spawnActor(kind ActorKind, team Team, owner int, name string, 
 		a.Yaw = float32(math.Pi)
 		a.VoiceCooldown = 2.5 + float32((uint32(a.ID)*37)%45)/10
 		if kind == KindVorticonElder {
+
 			a.Team = TeamNone
 			a.ElderHome = pos
 			a.ElderPatrolYaw = a.Yaw
 			a.ElderPatrolTimer = 2.4
 			a.ElderConjureTimer = ElderConjureFirstTime
+
 		}
 
 	}
@@ -4076,11 +4086,13 @@ func (s *Session) stepAmbient(dt float32) error {
 	for _, a := range s.actorList() {
 
 		if a.Kind == KindVorticonElder {
+
 			target := s.actorByID(elderDebtTarget(a.Focus))
 			if target == nil || target.Alive == false {
 				a.settleInvalidFocus()
 			}
 			continue
+
 		}
 		if a.Focus == 0 || a.Kind == KindRobot {
 			continue
@@ -4289,6 +4301,7 @@ func (s *Session) stepFinalize(dt float32) error {
 	_ = dt
 	for _, a := range s.actorList() {
 		if a.Alive && a.Position.Y < -60 {
+
 			if a.Kind == KindVorticonElder {
 				// Environmental falls never consume Elder hits; return him to his
 				// authored home instead of killing or respawning him.
@@ -4297,6 +4310,7 @@ func (s *Session) stepFinalize(dt float32) error {
 				a.Momentum = maths.Vec3{}
 				a.SupportVelocity = maths.Vec3{}
 				continue
+
 			}
 			a.Alive = false
 			a.RespawnTimer = 0.5
@@ -4727,6 +4741,628 @@ func (s *Session) randomVorticonKind() ActorKind {
 		return KindVorticonGuard
 	} else {
 		return ActorKind(KindVorticonGuard + ActorKind(s.rng.Intn(4)))
+	}
+
+}
+
+// SetElderConjurer installs the host bridge used for autonomous conjuring.
+// Passing nil disables conjuring while leaving all other Elder behavior intact.
+func (s *Session) SetElderConjurer(conjurer ElderConjurer) {
+	if s != nil {
+		s.elderConjurer = conjurer
+	}
+}
+
+// ElderWaves returns snapshot views of active retaliatory projectiles.
+func (s *Session) ElderWaves() []ElderWaveView {
+
+	if s == nil {
+		return nil
+	}
+	out := make([]ElderWaveView, 0, len(s.elderWaves))
+	for _, wave := range s.elderWaves {
+		out = append(out, ElderWaveView{Owner: wave.owner, Target: wave.target, Position: wave.pos, Direction: wave.dir, Life: wave.life})
+	}
+	return out
+
+}
+
+func (s *Session) elderByDebt(focus ActorID) *Actor {
+
+	for _, actor := range s.actorList() {
+		if actor != nil && actor.Alive && actor.Kind == KindVorticonElder && actor.elderDebt(focus) > 0 {
+			return actor
+		}
+	}
+	return nil
+
+}
+
+// elderCommand handles neutral patrol, autonomous conjuring, and retaliation
+// against the current debtor. It never calls nearestEnemy and never attacks a
+// friendly or unrelated actor.
+func (s *Session) elderCommand(a *Actor, dt float32) Command {
+
+	if a != nil && a.Alive == true {
+
+		a.ElderCastCooldown -= dt
+		if a.ElderReleaseTimer > 0 {
+
+			a.ElderReleaseTimer -= dt
+			debtor_active := a.Focus != 0 && a.elderDebt(elderDebtTarget(a.Focus)) > 0
+			if debtor_active == false {
+				return Command{Yaw: a.Yaw}
+			}
+
+		}
+		if a.ElderAimTimer > 0 {
+
+			a.ElderAimTimer -= dt
+			debtor_active := a.Focus != 0 && a.elderDebt(elderDebtTarget(a.Focus)) > 0
+			if debtor_active == false {
+
+				dx, dz := a.ElderAimTarget.X-a.Position.X, a.ElderAimTarget.Z-a.Position.Z
+				if dx*dx+dz*dz > 1e-6 {
+					a.Yaw = float32(math.Atan2(float64(dx), float64(-dz)))
+				}
+				// Stand still and hold the kinetic-aim pose toward the pending
+				// creation while the shimmer preview fades in.
+				return Command{Yaw: a.Yaw}
+
+			}
+
+		}
+		if a.ElderCastTimer > 0 {
+
+			a.ElderCastTimer -= dt
+			target := s.actorByID(elderDebtTarget(a.Focus))
+			if target == nil || target.Alive == false || a.elderDebt(elderDebtTarget(a.Focus)) <= 0 {
+				a.ElderCastTimer = 0
+			} else if a.ElderCastTimer <= 0 {
+
+				a.ElderCastTimer = 0
+				s.spawnElderWave(a, target)
+				a.ElderReleaseTimer = .4
+				a.ElderCastCooldown = ElderCastCooldown
+
+			}
+			return Command{Yaw: a.Yaw}
+
+		}
+		target := s.actorByID(elderDebtTarget(a.Focus))
+		if a.Focus != 0 && (target == nil || target.Alive == false || a.elderDebt(target.ID) <= 0) {
+			// Drop invalid debt and choose the next debtor if one exists.
+			a.settleInvalidFocus()
+			target = s.actorByID(elderDebtTarget(a.Focus))
+
+		}
+		if target != nil {
+
+			delta := target.Position.Sub(a.Position)
+			dx, dz := delta.X, delta.Z
+			distance := float32(math.Sqrt(float64(dx*dx + dz*dz)))
+			target_yaw := float32(math.Atan2(float64(dx), float64(-dz)))
+			origin := a.Eye()
+			clear := distance <= ElderCastRange && s.hasClearShot(origin, target.Center(), distance)
+			if clear == true {
+
+				a.Yaw = target_yaw
+				if a.ElderCastCooldown <= 0 {
+					// Telegraph first; the visible EventElderCast is emitted when
+					// spawnElderWave actually launches the projectile.
+					a.ElderCastTimer = ElderCastTelegraph
+				}
+				return Command{Yaw: target_yaw}
+
+			}
+			desired := s.botNavDirection(a, target, dt)
+			if desired.LengthSquared() == 0 {
+				desired = delta.Normalize()
+			}
+			cmd := botMoveCommand(target_yaw, desired)
+			if a.Grounded && a.leapCooldown <= 0 && (target.Position.Y-a.Position.Y > 0.55 || distance > 2.2) {
+
+				cmd.Jump = true
+				a.leapCooldown = 1.25
+
+			}
+			return cmd
+
+		}
+
+		// Neutral: move slowly around home and periodically request an item. The
+		// request is queued and flushed after the simulation step so the host can
+		// install the harness transaction safely.
+		a.ElderConjureTimer -= dt
+		if a.ElderConjureTimer <= 0 {
+
+			a.ElderConjureTimer = ElderConjureInterval
+			if s.elderConjurer != nil {
+
+				item := elderConjureItems[int((uint64(s.tick)+uint64(a.ID)*7)%uint64(len(elderConjureItems)))]
+				s.pendingElderConjures = append(s.pendingElderConjures, elderConjureRequest{owner: a.ID, item: item})
+
+			}
+
+		}
+		if a.ElderHasGoal == false {
+
+			a.ElderPatrolTimer -= dt
+			if a.ElderPatrolTimer <= 0 {
+
+				a.ElderPatrolTimer = 2.4
+				to_home := a.ElderHome.Sub(a.Position)
+				desired := float32((uint64(s.tick)+uint64(a.ID)*13)%360) * maths.DegToRad
+				if to_home.LengthSquared() > 36 {
+					desired = float32(math.Atan2(float64(to_home.X), float64(-to_home.Z)))
+				}
+				if yaw, ok := s.clearElderPatrolYaw(a, desired); ok == true {
+					a.ElderPatrolYaw = yaw
+				} else {
+					a.ElderPatrolTimer = 0.4
+				}
+
+			} else if s.elderPatrolClear(a, a.ElderPatrolYaw) == false {
+				// A moving obstacle or a newly exposed edge invalidates the corridor
+				// before the timer expires. Look for any safe heading immediately.
+				if yaw, ok := s.clearElderPatrolYaw(a, a.ElderPatrolYaw+maths.Pi); ok == true {
+					a.ElderPatrolYaw = yaw
+				}
+			}
+			if a.Grounded && s.elderPatrolClear(a, a.ElderPatrolYaw) {
+				// Patrol speed is intentionally slow. The probe checks ground support
+				// ahead of the capsule and two body heights for walls, so the Elder
+				// turns around instead of walking off a tile edge.
+				a.Yaw = a.ElderPatrolYaw
+				return Command{Yaw: a.Yaw, Forward: ElderPatrolSpeed}
+
+			}
+			return Command{Yaw: a.ElderPatrolYaw}
+
+		} else {
+			return s.elderExpansionCommand(a)
+		}
+
+	} else {
+		return Command{}
+	}
+
+}
+
+// elderPatrolClear reports whether a short step in yaw direction keeps ground
+// under the capsule and remains clear of world geometry at knee and chest
+// height. It is deterministic and uses only the filtered world collision space.
+func (s *Session) elderPatrolClear(a *Actor, yaw float32) bool {
+
+	if a != nil {
+
+		if s.World != nil {
+
+			dir := AimDirection(yaw, 0)
+			for _, distance := range []float32{0.55, 0.95} {
+
+				ahead := a.Position.Add(dir.Scale(distance))
+				ground_start := ahead.Add(maths.V3(0, 0.45, 0))
+				ground, ok := s.World.Raycast(maths.NewRay(ground_start, maths.V3(0, -1, 0)), 1.1)
+				if ok == true && absf(ground.Point.Y-a.Position.Y) <= 0.35 {
+					for _, height := range []float32{0.45, 1.25} {
+
+						from := a.Position.Add(maths.V3(0, height, 0))
+						if _, blocked := s.World.Raycast(maths.NewRay(from, dir), distance-0.05); blocked == true {
+							return false
+						}
+
+					}
+				} else {
+					return false
+				}
+
+			}
+			return true
+
+		} else {
+			return true
+
+		}
+	} else {
+		return false
+	}
+
+}
+
+// clearElderPatrolYaw tries a preferred heading, then deterministic turns at
+// 45-degree increments, returning the first corridor that stays on ground.
+func (s *Session) clearElderPatrolYaw(a *Actor, preferred float32) (float32, bool) {
+
+	if s.elderPatrolClear(a, preferred) == false {
+
+		offsets := []float32{0.25 * maths.Pi, -0.25 * maths.Pi, 0.5 * maths.Pi, -0.5 * maths.Pi, 0.75 * maths.Pi, -0.75 * maths.Pi, maths.Pi, 0.125 * maths.Pi, -0.125 * maths.Pi, 0.375 * maths.Pi, -0.375 * maths.Pi, 0.625 * maths.Pi, -0.625 * maths.Pi, 0.875 * maths.Pi, -0.875 * maths.Pi}
+		for _, offset := range offsets {
+
+			candidate := float32(math.Mod(float64(preferred+offset+maths.Pi*4), math.Pi*2) - float64(maths.Pi))
+			if s.elderPatrolClear(a, candidate) == true {
+				return candidate, true
+			}
+
+		}
+
+		return preferred, false
+
+	} else {
+		return preferred, true
+	}
+
+}
+
+func (s *Session) actorByID(id ActorID) *Actor {
+
+	for _, actor := range s.actorList() {
+		if actor.ID == id {
+			return actor
+		}
+	}
+	return nil
+
+}
+
+func (s *Session) spawnElderWave(owner, target *Actor) {
+
+	if owner == nil || target == nil || owner.Alive == false || target.Alive == false {
+		return
+	}
+	if owner.elderDebt(target.ID) <= 0 {
+		return
+	}
+	origin := owner.Eye()
+	delta := target.Center().Sub(origin)
+	if delta.LengthSquared() < 1e-6 {
+		return
+	}
+	dir := delta.Normalize()
+	s.elderWaves = append(s.elderWaves, elderWave{
+		owner: owner.ID, target: target.ID,
+		pos: origin.Add(dir.Scale(0.55)), dir: dir, life: ElderWaveLifetime,
+	})
+	s.events = append(s.events, Event{Tick: s.tick, Type: EventElderCast, Actor: owner.ID, Target: target.ID, Team: TeamNone, Origin: origin, Point: origin.Add(dir.Scale(0.55)), Direction: dir})
+
+}
+
+// stepElderWaves advances already-launched retaliatory waves. They collide with
+// world geometry and only damage the focused debtor. Dodging or spawn
+// protection lets a wave pass through without settling debt.
+func (s *Session) stepElderWaves(dt float32) {
+
+	if len(s.elderWaves) == 0 {
+		return
+	}
+	kept := s.elderWaves[:0]
+	for _, wave := range s.elderWaves {
+
+		owner := s.actorByID(wave.owner)
+		target := s.actorByID(wave.target)
+		if owner == nil || owner.Alive == false || owner.Kind != KindVorticonElder || owner.elderDebt(wave.target) <= 0 || target == nil || target.Alive == false {
+			continue
+		}
+		wave.life -= dt
+		if wave.life <= 0 {
+			continue
+		}
+		step := wave.dir.Scale(ElderWaveSpeed * dt)
+		length := step.Length()
+		next := wave.pos.Add(step)
+		if length > 0 && s.hasClearShot(wave.pos, next, length) == false {
+
+			s.events = append(s.events, Event{Tick: s.tick, Type: EventElderWaveImpact, Actor: wave.owner, Target: wave.target, Team: TeamNone, Point: wave.pos, Direction: wave.dir})
+			continue
+
+		}
+		wave.pos = next
+		center := target.Center()
+		radius := profiles[target.Kind].Radius + ElderWaveRadius
+		if wave.pos.Sub(center).LengthSquared() <= radius*radius {
+			if target.Evading() == false && target.SpawnProtection <= 0 {
+
+				actual := s.applyDamage(target, owner, ElderWaveDamage, false, wave.pos, wave.dir)
+				if actual > 0 {
+
+					owner.settleElderDebt(target.ID)
+					s.events = append(s.events, Event{Tick: s.tick, Type: EventElderWaveHit, Actor: wave.owner, Target: target.ID, Team: TeamNone, Amount: actual, Point: wave.pos, Direction: wave.dir})
+					continue
+
+				}
+
+			}
+			// Evaded or temporarily protected: the wave keeps travelling.
+		}
+		kept = append(kept, wave)
+
+	}
+	s.elderWaves = kept
+
+}
+
+// flushElderConjures runs after the simulation scheduler, so installing a
+// harness transaction cannot invalidate collections being iterated this tick.
+func (s *Session) flushElderConjures() {
+
+	if len(s.pendingElderConjures) == 0 {
+		return
+	}
+	requests := s.pendingElderConjures
+	s.pendingElderConjures = nil
+	if s.elderConjurer == nil {
+		return
+	}
+	offsets := [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}}
+	for _, request := range requests {
+
+		owner := s.actorByID(request.owner)
+		if owner == nil || owner.Alive == false {
+			continue
+		}
+		placed := false
+		base_x := math.Round(float64(owner.Position.X))
+		base_y := math.Round(float64(owner.Position.Y))
+		base_z := math.Round(float64(owner.Position.Z))
+		for _, offset := range offsets {
+			// The world harness works on the 1 m grid; snap the Elder's
+			// continuous movement position before proposing an adjacent cell.
+			position := maths.V3(float32(base_x)+float32(offset[0]), float32(base_y), float32(base_z)+float32(offset[1]))
+			if s.elderConjurer.ConjureElderItem(owner.ID, request.item, position) == true {
+
+				s.events = append(s.events, Event{Tick: s.tick, Type: EventElderConjure, Actor: owner.ID, Name: request.item, Team: TeamNone, Point: position})
+				placed = true
+				break
+
+			}
+
+		}
+		_ = placed
+
+	}
+
+}
+
+func (s *Session) cancelElderConjures(owner ActorID) {
+
+	if len(s.pendingElderConjures) == 0 {
+		return
+	}
+	kept := s.pendingElderConjures[:0]
+	for _, request := range s.pendingElderConjures {
+		if request.owner != owner {
+			kept = append(kept, request)
+		}
+	}
+	s.pendingElderConjures = kept
+	// Persist already-installed waves? Pending waves target this Elder's debt
+	// and are removed by the debtor check in stepElderWaves. No overlay rollback
+	// occurs here: completed conjures intentionally survive the Elder's death.
+}
+
+// SetElderGoal asks one neutral Elder to walk or jump toward a newly created
+// expansion target. Combat debts take priority and leave the goal pending.
+func (s *Session) SetElderGoal(id ActorID, target maths.Vec3) bool {
+
+	actor := s.actorByID(id)
+
+	if (actor != nil && actor.Alive == true) && actor.Kind == KindVorticonElder {
+
+		actor.ElderGoal = target
+		actor.ElderHasGoal = true
+		actor.ElderJumpTimer = 0
+
+		return true
+
+	} else {
+		return false
+	}
+
+}
+
+// ClearElderGoal cancels an expansion target.
+func (s *Session) ClearElderGoal(id ActorID) bool {
+
+	actor := s.actorByID(id)
+
+	if actor != nil && actor.Kind == KindVorticonElder {
+
+		actor.ElderHasGoal = false
+		actor.ElderJumpTimer = 0
+
+		return true
+
+	} else {
+		return false
+	}
+
+}
+
+func (s *Session) elderExpansionCommand(a *Actor) Command {
+
+	goal := a.ElderGoal
+	dx, dz := goal.X-a.Position.X, goal.Z-a.Position.Z
+	horizontal := float32(math.Sqrt(float64(dx*dx + dz*dz)))
+	dy := goal.Y - a.Position.Y
+	if horizontal < 0.42 && absf(dy) < 0.65 {
+
+		a.ElderHasGoal = false
+		a.ElderJumpTimer = 0
+		a.ElderHasJumpTarget = false
+		return Command{Yaw: a.Yaw}
+
+	}
+
+	if horizontal >= 0.05 {
+
+		yaw := float32(math.Atan2(float64(dx), float64(-dz)))
+		if a.Grounded == false {
+			// Closed-loop air control steers to the exact jump landing target (the
+			// next stair tread or isolated platform), not merely the final goal.
+			target := goal
+			if a.ElderHasJumpTarget == true {
+				target = a.ElderJumpTarget
+			}
+			to_target := target.Sub(a.Position)
+			remaining := float32(math.Sqrt(float64(to_target.X*to_target.X + to_target.Z*to_target.Z)))
+			air_yaw := a.Yaw
+			if remaining > 0.02 {
+				air_yaw = float32(math.Atan2(float64(to_target.X), float64(-to_target.Z)))
+			}
+			speed := float32(0.9)
+			if remaining < 0.35 {
+				speed = -0.9
+			} else if remaining < 0.75 {
+				speed = 0.15
+			}
+			return Command{Yaw: air_yaw, Forward: speed}
+
+		}
+		a.ElderHasJumpTarget = false
+		if s.elderPatrolClear(a, yaw) == true {
+
+			speed := float32(0.38)
+			if horizontal < 1.2 {
+				speed = 0.28
+			}
+			if a.ElderJumpTimer > 0 {
+				a.ElderJumpTimer = 0
+			}
+			return Command{Yaw: yaw, Forward: speed}
+
+		}
+		offsets := []float32{0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65}
+		for _, offset := range offsets {
+
+			candidate := yaw + offset
+			if forward, landing, ok := s.elderJumpReach(a, candidate); ok == true {
+
+				a.ElderJumpYaw = candidate
+				a.ElderJumpTimer = 0.15
+				a.ElderJumpTarget = landing
+				a.ElderHasJumpTarget = true
+				return Command{Yaw: candidate, Forward: forward, Jump: true}
+
+			}
+
+		}
+
+		return Command{Yaw: yaw}
+
+	} else {
+		return Command{Yaw: a.Yaw}
+	}
+
+}
+
+// elderJumpReach probes whether a jump in yaw lands on another supported
+// surface within non-pogo jump height. It returns the recommended initial
+// forward input and the exact landing target used for mid-air steering.
+func (s *Session) elderJumpReach(a *Actor, yaw float32) (float32, maths.Vec3, bool) {
+
+	if s.World != nil {
+
+		dir := AimDirection(yaw, 0)
+		for _, distance := range []float32{1.0, 1.25, 1.5, 2.0, 2.5, 3.0} {
+
+			landing := a.Position.Add(dir.Scale(distance))
+			ray := maths.NewRay(landing.Add(maths.V3(0, 2.2, 0)), maths.V3(0, -1, 0))
+			hit, ok := s.World.Raycast(ray, 3.5)
+			if ok == false {
+				continue
+			}
+			rise := hit.Point.Y - a.Position.Y
+			if rise < -0.3 || rise > 1.15 {
+				continue
+			}
+			if rise > 0.35 && distance > 2.15 {
+				// The first stair tread may be two cells away to clear the capsule;
+				// later treads are adjacent.
+				continue
+			}
+			clear_height := float32(0.75)
+			if rise > 0.35 {
+				clear_height = rise + 0.65
+			}
+			blocked := false
+			for _, height := range []float32{clear_height, clear_height + 0.7} {
+
+				from := a.Position.Add(maths.V3(0, height, 0))
+				if _, hit_blocked := s.World.Raycast(maths.NewRay(from, dir), distance-0.2); hit_blocked == true {
+
+					blocked = true
+					break
+
+				}
+
+			}
+			if blocked == true {
+				continue
+			}
+			forward := float32(0.42)
+			if rise > 0.35 {
+
+				forward = 0.34
+				if distance > 1.1 {
+					forward = 0.52
+				}
+				if distance > 1.8 {
+					forward = 0.68
+				}
+
+			} else if distance > 2.7 {
+				forward = 0.58
+			} else if distance > 2.2 {
+				forward = 0.50
+			}
+			target := maths.V3(landing.X, hit.Point.Y, landing.Z)
+			return forward, target, true
+
+		}
+
+		return 0, maths.Vec3{}, false
+
+	} else {
+		return 0, maths.Vec3{}, false
+	}
+
+}
+
+// SetElderAim makes a neutral Elder stand still and aim at target for duration
+// seconds while a harness creation shimmer is pending.
+func (s *Session) SetElderAim(id ActorID, target maths.Vec3, duration float32) bool {
+
+	actor := s.actorByID(id)
+
+	if ((actor != nil && actor.Alive == true) && actor.Kind == KindVorticonElder) && duration > 0 {
+
+		actor.ElderAimTarget = target
+		actor.ElderAimTimer = duration
+
+		return true
+
+	} else {
+		return false
+	}
+
+}
+
+// StartElderRelease briefly plays the attack/magic-release state after an
+// Elder creation commits, replacing the removed dedicated conjure clip.
+func (s *Session) StartElderRelease(id ActorID, duration float32) bool {
+
+	actor := s.actorByID(id)
+
+	if ((actor != nil && actor.Alive == true) && actor.Kind == KindVorticonElder) && duration > 0 {
+
+		if duration > actor.ElderReleaseTimer {
+			actor.ElderReleaseTimer = duration
+		}
+
+		return true
+
+	} else {
+		return false
 	}
 
 }

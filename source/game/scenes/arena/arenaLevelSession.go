@@ -7,6 +7,7 @@ import "gokeen/engine/physics"
 import "gokeen/engine/renderers/vulkan"
 import "gokeen/engine/runtime"
 import "gokeen/engine/ui"
+import "gokeen/game/harness/elderagent"
 import "gokeen/game/netplay"
 import "gokeen/game/presentation"
 import arenaPres "gokeen/game/presentation/arena"
@@ -20,166 +21,175 @@ import "math"
 
 func newLevelSession(host Host, level *levels.Level, players []session.PlayerConfig, host_net *netplay.Host, entry_spawn string) (*arenaLevelSession, error) {
 
-	if host_net != nil && unsupportedNetworkedElder(level) {
-		// Elder debts and harness overlays are not yet part of the LAN snapshot
-		// protocol. Refuse the level rather than silently desynchronizing clients.
-		return nil, fmt.Errorf("arena.NewLevelSession: vorticon_elder_spawn is not yet supported in networked sessions")
-	}
-	store := host.Store()
-	renderer := host.Renderer()
-	world, err := session.WorldFromLevel(store, level)
-	if err == nil {
+	if host_net == nil || (unsupportedNetworkedElder(level)) == false {
 
-		yorps, gargs := host.BotCounts()
-		cfg := sessionConfigForLevel(level, players, host_net, entry_spawn, yorps, gargs)
-		sim, err := session.NewFromLevel(level, world, cfg)
+		store := host.Store()
+		renderer := host.Renderer()
+		world, err := session.WorldFromLevel(store, level)
 		if err == nil {
 
-			elderRuntime, elderErr := setupElderRuntime(store, host.Library().Resolver, host.Library().Registry, sim, level, host_net != nil)
-			if elderErr != nil {
-				return nil, elderErr
-			}
-			if campaign_state := host.Campaign(); campaign_state != nil && host.InPlaytest() == false && level.EffectiveMode() == levels.ModeCampaign {
+			yorps, gargs := host.BotCounts()
+			cfg := sessionConfigForLevel(level, players, host_net, entry_spawn, yorps, gargs)
+			sim, err := session.NewFromLevel(level, world, cfg)
+			if err == nil {
 
-				campaign_state.StartLevel(string(level.ID))
-				campaign_state.ApplyToSession(sim)
+				elder_runtime, elder_err := setupElderRuntime(store, host.Library().Resolver, host.Library().Registry, sim, level, host_net != nil)
+				if elder_err == nil {
 
-			}
-			if ships, err := presentation.UploadLevelScene(renderer, store, level); err == nil {
+					if campaign_state := host.Campaign(); campaign_state != nil && host.InPlaytest() == false && level.EffectiveMode() == levels.ModeCampaign {
 
-				mech_visuals, err := arenaPres.SetupMechanics(renderer, store, sim.Elevators(), sim.Doors(), sim.KeyDoors(), sim.Pickups())
-				if err == nil {
+						campaign_state.StartLevel(string(level.ID))
+						campaign_state.ApplyToSession(sim)
 
-					scales := arenaPres.NewScales(store)
-					initial_mode := arenaPres.InitialCameraMode(level)
-					visuals := make([]*arenaPres.Visual, 0, len(sim.Actors()))
-					var local_visual *arenaPres.Visual
-					for _, a := range sim.Actors() {
+					}
+					if ships, err := presentation.UploadLevelScene(renderer, store, level); err == nil {
 
-						local_portal := a.Kind == session.KindKeen && a.Owner == 0 && initial_mode == engcamera.ModeFirstPerson
-						v, err := arenaPres.NewVisual(store, renderer, a, local_portal, scales)
+						mech_visuals, err := arenaPres.SetupMechanics(renderer, store, sim.Elevators(), sim.Doors(), sim.KeyDoors(), sim.Pickups())
 						if err == nil {
 
-							if a.Kind == session.KindKeen && a.Owner == 0 {
-								local_visual = v
+							scales := arenaPres.NewScales(store)
+							initial_mode := arenaPres.InitialCameraMode(level)
+							visuals := make([]*arenaPres.Visual, 0, len(sim.Actors()))
+							var local_visual *arenaPres.Visual
+							for _, a := range sim.Actors() {
+
+								local_portal := a.Kind == session.KindKeen && a.Owner == 0 && initial_mode == engcamera.ModeFirstPerson
+								v, err := arenaPres.NewVisual(store, renderer, a, local_portal, scales)
+								if err == nil {
+
+									if a.Kind == session.KindKeen && a.Owner == 0 {
+										local_visual = v
+									}
+									visuals = append(visuals, v)
+
+								} else {
+									return nil, err
+								}
+
 							}
-							visuals = append(visuals, v)
+							showcases := make([]*arenaPres.ShowcaseVisual, 0)
+							showcase_ids := make(map[string]bool)
+							for _, entity := range level.Entities {
+
+								if entity.Type != "showcase" {
+									continue
+								}
+								props, props_err := levels.DecodeEntityProps[levels.ShowcaseProps](entity)
+								if props_err == nil {
+
+									kind, kind_ok := showcaseActorKind(props.Kind)
+									if kind_ok == false {
+										return nil, fmt.Errorf("arena.NewLevelSession: Showcase %q has unknown kind %q", entity.ID, props.Kind)
+									}
+									state := props.State
+									if state == "" {
+										state = levels.DefaultShowcaseState(props.Kind)
+									}
+									rot := entity.Transform.Rotation.Quaternion()
+									forward := rot.Rotate(maths.V3(0, 0, -1))
+									yaw := float32(math.Atan2(float64(forward.X), float64(-forward.Z)))
+									showcase, showcase_err := arenaPres.NewShowcaseVisual(store, renderer, scales, arenaPres.ShowcaseSpec{
+										Kind: kind, State: state, Position: entity.Transform.Position.Vector(),
+										Yaw: yaw, Phase: props.Phase,
+									})
+									if showcase_err == nil {
+
+										showcases = append(showcases, showcase)
+										showcase_ids[entity.ID] = true
+
+									} else {
+										return nil, fmt.Errorf("arena.NewLevelSession: Showcase %q: %w", entity.ID, showcase_err)
+									}
+
+								} else {
+									return nil, fmt.Errorf("arena.NewLevelSession: Showcase %q: %w", entity.ID, props_err)
+								}
+
+							}
+							sign_instances, sign_err := addShowcaseSigns(renderer, store, level)
+							if sign_err == nil {
+
+								gun_inst, err := arenaPres.NewViewmodelGun(renderer, store)
+								if err == nil {
+
+									gun_inst.SetOverlay(true)
+									tracers, err := arenaPres.NewTracers(renderer, store, 24)
+									if err == nil {
+
+										hud_state := arenaPres.NewHUD(level)
+										human := sim.ActorByOwner(0)
+										var localID session.ActorID
+										if human != nil {
+
+											hud_state.ViewPitch = 0
+											localID = human.ID
+
+										}
+										camera_rig := arenaPres.NewCamera(level, sim.World, sim, initial_mode)
+										kind_lookup := func(id session.ActorID) session.ActorKind {
+
+											if a := sim.Actor(id); a == nil {
+												return 0
+											} else {
+												return a.Kind
+											}
+
+										}
+										actor_lookup := func(id session.ActorID) *session.Actor { return sim.Actor(id) }
+										audio_director := arenaPres.NewAudio(host.Audio())
+										audio_director.StartArenaAmbience()
+										angles := arenaPres.SpawnAnglesFor(level)
+										audio_director.UpdateAudioListener(level.Spawn.Position.Vector().Add(maths.V3(0, 1.49, 0)), session.AimDirection(angles.Yaw, 0))
+										fx_sys := fx.NewSystem(0xC0FFEE)
+										vm := viewmodel.NewState()
+										scene := &arenaLevelSession{
+											host: host, level: level, hostNet: host_net, elderRuntime: elder_runtime,
+											sim: sim, world: world, mechVisuals: mech_visuals,
+											ships: ships, visuals: visuals, showcases: showcases, showcaseSigns: sign_instances, showcaseIDs: showcase_ids, elderSeen: make(map[string]bool), localVisual: local_visual, gunInst: gun_inst, tracers: tracers,
+											hud: hud_state, human: human, localID: localID, scales: scales,
+											camera: camera_rig, kindLookup: kind_lookup, actorLookup: actor_lookup,
+											fxSys: fx_sys, vm: vm, audio: audio_director,
+											keys: make(map[int]bool), mouse: make(map[int]bool),
+										}
+										scene.configureElderShimmer()
+										return scene, nil
+
+									} else {
+										return nil, fmt.Errorf("arena.NewLevelSession: Add tracers: %w", err)
+									}
+
+								} else {
+									return nil, fmt.Errorf("arena.NewLevelSession: Add viewmodel: %w", err)
+								}
+
+							} else {
+								return nil, sign_err
+							}
 
 						} else {
 							return nil, err
 						}
 
-					}
-					showcases := make([]*arenaPres.ShowcaseVisual, 0)
-					showcaseIDs := make(map[string]bool)
-					for _, entity := range level.Entities {
-
-						if entity.Type != "showcase" {
-							continue
-						}
-						props, props_err := levels.DecodeEntityProps[levels.ShowcaseProps](entity)
-						if props_err == nil {
-
-							kind, kind_ok := showcaseActorKind(props.Kind)
-							if kind_ok == false {
-								return nil, fmt.Errorf("arena.NewLevelSession: Showcase %q has unknown kind %q", entity.ID, props.Kind)
-							}
-							state := props.State
-							if state == "" {
-								state = levels.DefaultShowcaseState(props.Kind)
-							}
-							rot := entity.Transform.Rotation.Quaternion()
-							forward := rot.Rotate(maths.V3(0, 0, -1))
-							yaw := float32(math.Atan2(float64(forward.X), float64(-forward.Z)))
-							showcase, showcase_err := arenaPres.NewShowcaseVisual(store, renderer, scales, arenaPres.ShowcaseSpec{
-								Kind: kind, State: state, Position: entity.Transform.Position.Vector(),
-								Yaw: yaw, Phase: props.Phase,
-							})
-							if showcase_err == nil {
-
-								showcases = append(showcases, showcase)
-								showcaseIDs[entity.ID] = true
-
-							} else {
-								return nil, fmt.Errorf("arena.NewLevelSession: Showcase %q: %w", entity.ID, showcase_err)
-							}
-
-						} else {
-							return nil, fmt.Errorf("arena.NewLevelSession: Showcase %q: %w", entity.ID, props_err)
-						}
-
-					}
-					sign_instances, sign_err := addShowcaseSigns(renderer, store, level)
-					if sign_err != nil {
-						return nil, sign_err
-					}
-					gun_inst, err := arenaPres.NewViewmodelGun(renderer, store)
-					if err == nil {
-
-						gun_inst.SetOverlay(true)
-						tracers, err := arenaPres.NewTracers(renderer, store, 24)
-						if err == nil {
-
-							hud_state := arenaPres.NewHUD(level)
-							human := sim.ActorByOwner(0)
-							var localID session.ActorID
-							if human != nil {
-
-								hud_state.ViewPitch = 0
-								localID = human.ID
-
-							}
-							camera_rig := arenaPres.NewCamera(level, sim.World, sim, initial_mode)
-							kind_lookup := func(id session.ActorID) session.ActorKind {
-
-								if a := sim.Actor(id); a == nil {
-									return 0
-								} else {
-									return a.Kind
-								}
-
-							}
-							actor_lookup := func(id session.ActorID) *session.Actor { return sim.Actor(id) }
-							audio_director := arenaPres.NewAudio(host.Audio())
-							audio_director.StartArenaAmbience()
-							angles := arenaPres.SpawnAnglesFor(level)
-							audio_director.UpdateAudioListener(level.Spawn.Position.Vector().Add(maths.V3(0, 1.49, 0)), session.AimDirection(angles.Yaw, 0))
-							fx_sys := fx.NewSystem(0xC0FFEE)
-							vm := viewmodel.NewState()
-							scene := &arenaLevelSession{
-								host: host, level: level, hostNet: host_net, elderRuntime: elderRuntime,
-								sim: sim, world: world, mechVisuals: mech_visuals,
-								ships: ships, visuals: visuals, showcases: showcases, showcaseSigns: sign_instances, showcaseIDs: showcaseIDs, elderSeen: make(map[string]bool), localVisual: local_visual, gunInst: gun_inst, tracers: tracers,
-								hud: hud_state, human: human, localID: localID, scales: scales,
-								camera: camera_rig, kindLookup: kind_lookup, actorLookup: actor_lookup,
-								fxSys: fx_sys, vm: vm, audio: audio_director,
-								keys: make(map[int]bool), mouse: make(map[int]bool),
-							}
-							scene.configureElderShimmer()
-							return scene, nil
-
-						} else {
-							return nil, fmt.Errorf("arena.NewLevelSession: Add tracers: %w", err)
-						}
-
 					} else {
-						return nil, fmt.Errorf("arena.NewLevelSession: Add viewmodel: %w", err)
+						return nil, fmt.Errorf("arena.NewLevelSession: Upload scene: %w", err)
 					}
 
 				} else {
-					return nil, err
+					return nil, elder_err
 				}
 
 			} else {
-				return nil, fmt.Errorf("arena.NewLevelSession: Upload scene: %w", err)
+				return nil, fmt.Errorf("arena.NewLevelSession: Create arena session: %w", err)
 			}
 
 		} else {
-			return nil, fmt.Errorf("arena.NewLevelSession: Create arena session: %w", err)
+			return nil, fmt.Errorf("arena.NewLevelSession: Build arena collision: %w", err)
 		}
 
 	} else {
-		return nil, fmt.Errorf("arena.NewLevelSession: Build arena collision: %w", err)
+		// Elder debts and harness overlays are not yet part of the LAN snapshot
+		// protocol. Refuse the level rather than silently desynchronizing clients.
+		return nil, fmt.Errorf("arena.NewLevelSession: vorticon_elder_spawn is not yet supported in networked sessions")
 	}
 
 }
@@ -314,6 +324,7 @@ func (s *arenaLevelSession) Step(dt float32) error {
 		}
 		events := s.sim.Step(dt)
 		if s.elderRuntime != nil {
+
 			if s.elderRuntime.agent != nil {
 				s.elderRuntime.agent.Update()
 			}
@@ -328,6 +339,7 @@ func (s *arenaLevelSession) Step(dt float32) error {
 			}
 			s.updateElderShimmer(dt)
 			s.updateElderHandGlow(dt)
+
 		}
 		for _, ev := range events {
 
@@ -676,4 +688,431 @@ func (s *arenaLevelSession) runtimeStop() {
 	if s.loop != nil {
 		s.stopLoop()
 	}
+}
+
+// rebuildElderPresentation replaces the rendered scene after a committed
+// overlay change. UploadLevelScene resets renderer-owned instances, so every
+// live visual that was attached after the initial upload is recreated from the
+// authoritative session and effective level.
+func (s *arenaLevelSession) rebuildElderPresentation() error {
+
+	renderer := s.host.Renderer()
+	store := s.host.Store()
+	effective := s.sim.LevelWorld().Level
+	ships, err := presentation.UploadLevelScene(renderer, store, effective)
+	if err == nil {
+		s.ships = ships
+	} else {
+		return fmt.Errorf("arena.RebuildElderPresentation: %w", err)
+	}
+	mechanics, err := arenaPres.SetupMechanics(renderer, store, s.sim.Elevators(), s.sim.Doors(), s.sim.KeyDoors(), s.sim.Pickups())
+	if err == nil {
+
+		first_person := s.camera != nil && s.camera.Mode() == engcamera.ModeFirstPerson
+		visuals := make([]*arenaPres.Visual, 0, len(s.sim.Actors()))
+		var local_visual *arenaPres.Visual
+		for _, actor := range s.sim.Actors() {
+
+			local_portal := actor.Kind == session.KindKeen && actor.Owner == 0 && first_person
+			visual, visual_err := arenaPres.NewVisual(store, renderer, actor, local_portal, s.scales)
+			if visual_err == nil {
+
+				if actor.Kind == session.KindKeen && actor.Owner == 0 {
+					local_visual = visual
+				}
+				visuals = append(visuals, visual)
+
+			} else {
+				return fmt.Errorf("arena.RebuildElderPresentation: %w", visual_err)
+			}
+
+		}
+		showcases := make([]*arenaPres.ShowcaseVisual, 0)
+		for _, entity := range effective.Entities {
+
+			if entity.Type != "showcase" {
+				continue
+			}
+			props, props_err := levels.DecodeEntityProps[levels.ShowcaseProps](entity)
+			if props_err == nil {
+
+				kind, kind_ok := showcaseActorKind(props.Kind)
+				if kind_ok == true {
+
+					state := props.State
+					if state == "" {
+						state = levels.DefaultShowcaseState(props.Kind)
+					}
+					rotation := entity.Transform.Rotation.Quaternion()
+					forward := rotation.Rotate(maths.V3(0, 0, -1))
+					yaw := float32(math.Atan2(float64(forward.X), float64(-forward.Z)))
+					showcase, show_err := arenaPres.NewShowcaseVisual(store, renderer, s.scales, arenaPres.ShowcaseSpec{
+						Kind: kind, State: state, Position: entity.Transform.Position.Vector(),
+						Yaw: yaw, Phase: props.Phase,
+					})
+					if show_err == nil {
+						showcases = append(showcases, showcase)
+					} else {
+						return fmt.Errorf("arena.RebuildElderPresentation: Showcase %q: %w", entity.ID, show_err)
+					}
+
+				} else {
+					return fmt.Errorf("arena.RebuildElderPresentation: Showcase %q has unknown kind %q", entity.ID, props.Kind)
+				}
+
+			} else {
+				return fmt.Errorf("arena.RebuildElderPresentation: Showcase %q: %w", entity.ID, props_err)
+			}
+
+		}
+		signs, err := addShowcaseSigns(renderer, store, effective)
+		if err == nil {
+
+			gun, err := arenaPres.NewViewmodelGun(renderer, store)
+			if err == nil {
+
+				gun.SetOverlay(true)
+				tracers, err := arenaPres.NewTracers(renderer, store, 24)
+				if err == nil {
+
+					s.mechVisuals = mechanics
+					s.visuals = visuals
+					s.showcases = showcases
+					s.showcaseSigns = signs
+					s.localVisual = local_visual
+					s.gunInst = gun
+					s.tracers = tracers
+					s.showcaseIDs = make(map[string]bool, len(effective.Entities))
+					for _, entity := range effective.Entities {
+						if entity.Type == "showcase" {
+							s.showcaseIDs[entity.ID] = true
+						}
+					}
+					s.elderSeen = make(map[string]bool)
+					for _, handle := range s.elderRuntime.adapter.World().Owned() {
+						s.elderSeen[handle] = true
+					}
+					return nil
+
+				} else {
+					return fmt.Errorf("arena.RebuildElderPresentation: %w", err)
+				}
+
+			} else {
+				return fmt.Errorf("arena.RebuildElderPresentation: %w", err)
+			}
+
+		} else {
+			return fmt.Errorf("arena.RebuildElderPresentation: %w", err)
+		}
+
+	} else {
+		return fmt.Errorf("arena.RebuildElderPresentation: %w", err)
+	}
+
+}
+
+// reconcileElderOverlay applies only the visual delta for newly committed
+// overlay objects. Pickup and showcase additions never call UploadLevelScene or
+// wait for the GPU device; only tile structure changes and removals fall back
+// to the full presentation rebuild until chunked overlay rendering lands.
+func (s *arenaLevelSession) reconcileElderOverlay() error {
+
+	adapter := s.elderRuntime.adapter
+	owned := adapter.World().Owned()
+	current := make(map[string]bool, len(owned))
+	for _, handle := range owned {
+		current[handle] = true
+	}
+	added := make([]string, 0)
+	for _, handle := range owned {
+		if s.elderSeen[handle] == false {
+			added = append(added, handle)
+		}
+	}
+	removed := 0
+	for handle := range s.elderSeen {
+		if current[handle] == false {
+			removed++
+		}
+	}
+	effective := s.sim.LevelWorld().Level
+	tile_ids := make(map[string]bool, len(effective.Tiles))
+	for _, tile := range effective.Tiles {
+		tile_ids[tile.ID] = true
+	}
+	entities := make(map[string]levels.EntitySpec, len(effective.Entities))
+	for _, entity := range effective.Entities {
+		entities[entity.ID] = entity
+	}
+	full_rebuild := removed > 0
+	need_pickups := false
+	var new_showcases []levels.EntitySpec
+	for _, handle := range added {
+
+		id := "hx_" + handle
+		if tile_ids[id] == true {
+
+			full_rebuild = true
+			continue
+
+		}
+		entity, exists := entities[id]
+		if exists == false {
+
+			full_rebuild = true
+			continue
+
+		}
+		switch entity.Type {
+
+		case "pickup":
+			need_pickups = true
+
+		case "showcase":
+			new_showcases = append(new_showcases, entity)
+
+		default:
+			full_rebuild = true
+
+		}
+
+	}
+	if full_rebuild == true {
+		if err := s.rebuildElderPresentation(); err != nil {
+			return err
+		}
+	} else {
+
+		if need_pickups == true {
+			if err := s.mechVisuals.AddPickups(s.host.Renderer(), s.host.Store(), s.sim.Pickups()); err != nil {
+				return fmt.Errorf("arena.ReconcileElderOverlay: %w", err)
+			}
+		}
+		for _, entity := range new_showcases {
+
+			if s.showcaseIDs[entity.ID] == true {
+				continue
+			}
+			props, err := levels.DecodeEntityProps[levels.ShowcaseProps](entity)
+			if err == nil {
+
+				kind, ok := showcaseActorKind(props.Kind)
+				if ok == true {
+
+					state := props.State
+					if state == "" {
+						state = levels.DefaultShowcaseState(props.Kind)
+					}
+					rotation := entity.Transform.Rotation.Quaternion()
+					forward := rotation.Rotate(maths.V3(0, 0, -1))
+					yaw := float32(math.Atan2(float64(forward.X), float64(-forward.Z)))
+					visual, err := arenaPres.NewShowcaseVisual(s.host.Store(), s.host.Renderer(), s.scales, arenaPres.ShowcaseSpec{
+						Kind: kind, State: state, Position: entity.Transform.Position.Vector(), Yaw: yaw, Phase: props.Phase,
+					})
+					if err == nil {
+
+						s.showcases = append(s.showcases, visual)
+						s.showcaseIDs[entity.ID] = true
+
+					} else {
+						return fmt.Errorf("arena.ReconcileElderOverlay: Showcase %q: %w", entity.ID, err)
+					}
+
+				} else {
+					return fmt.Errorf("arena.ReconcileElderOverlay: Showcase %q has unknown kind %q", entity.ID, props.Kind)
+				}
+
+			} else {
+				return fmt.Errorf("arena.ReconcileElderOverlay: Showcase %q: %w", entity.ID, err)
+			}
+
+		}
+
+	}
+	s.elderSeen = current
+	s.elderRevision = uint64(adapter.World().Revision())
+	return nil
+
+}
+
+// configureElderShimmer installs the presentation fade-in on the live runtime.
+// Brain writes and autonomous conjures remain staged for three seconds while
+// the shimmer appears; only then does the harness commit the physical objects.
+func (s *arenaLevelSession) configureElderShimmer() {
+
+	if s == nil || s.elderRuntime == nil {
+		return
+	}
+	callback := func(previews []elderagent.ShimmerPreview, duration float32) {
+		s.beginElderShimmer(previews, duration)
+	}
+	if s.elderRuntime.agent != nil {
+
+		s.elderRuntime.agent.SetCommitDelay(shimmerDuration)
+		s.elderRuntime.agent.SetShimmerCallback(callback)
+
+	}
+	if s.elderRuntime.conjurer != nil {
+
+		s.elderRuntime.conjurer.delay = shimmerDuration
+		s.elderRuntime.conjurer.shimmer = callback
+
+	}
+
+}
+
+func (s *arenaLevelSession) beginElderShimmer(previews []elderagent.ShimmerPreview, duration float32) {
+
+	if duration <= 0 {
+		return
+	}
+	now := s.sim.Time()
+	for index, preview := range previews {
+
+		size := preview.Size
+		if size.LengthSquared() < 1e-8 {
+			size = maths.V3(1, 1, 1)
+		}
+		s.elderShimmers = append(s.elderShimmers, elderShimmer{
+			center: preview.Center, size: size, yaw: preview.Yaw,
+			start: now, end: now + duration, phase: float32(index) * 0.77,
+		})
+
+	}
+
+}
+
+// updateElderShimmer drives portal-style shimmer volumes plus branching
+// lightning around their box edges. The six shimmer faces preview the exact
+// future object dimensions; no light-dot particles are spawned.
+func (s *arenaLevelSession) updateElderShimmer(dt float32) {
+
+	if s == nil || s.fxSys == nil {
+		return
+	}
+	now := s.sim.Time()
+	kept := s.elderShimmers[:0]
+	for _, shimmer := range s.elderShimmers {
+		if now < shimmer.end {
+			kept = append(kept, shimmer)
+		}
+	}
+	s.elderShimmers = kept
+	if len(s.elderShimmers) == 0 {
+
+		if s.host != nil && s.host.Renderer() != nil {
+			s.host.Renderer().SetShimmerPreviewBoxes(nil)
+		}
+		return
+
+	}
+	boxes := make([]vulkan.ShimmerPreviewBox, 0, len(s.elderShimmers))
+	for _, shimmer := range s.elderShimmers {
+
+		progress := (now - shimmer.start) / (shimmer.end - shimmer.start)
+		if progress < 0 {
+			progress = 0
+		}
+		if progress > 1 {
+			progress = 1
+		}
+		// True alpha fade-in over the complete preview: fully transparent at
+		// progress 0 and fully visible at progress 1. Bounds stay exact so the
+		// box always previews the future entity dimensions.
+		fade := shimmerFadeAlpha(progress)
+		boxes = append(boxes, vulkan.ShimmerPreviewBox{
+			Center: shimmer.center, Size: shimmer.size, Yaw: shimmer.yaw,
+			Tint: [4]float32{0.52, 0.82, 1.0, fade},
+		})
+
+	}
+	if s.host != nil && s.host.Renderer() != nil {
+		s.host.Renderer().SetShimmerPreviewBoxes(boxes)
+	}
+	s.elderShimmerAcc -= dt
+	if s.elderShimmerAcc > 0 {
+		return
+	}
+	s.elderShimmerAcc = 0.16
+	for index, shimmer := range s.elderShimmers {
+
+		progress := (now - shimmer.start) / (shimmer.end - shimmer.start)
+		envelope := float32(math.Sin(math.Pi * float64(progress)))
+		if envelope < 0.12 {
+			envelope = 0.12
+		}
+		corners := shimmerBoxCorners(shimmer.center, shimmer.size)
+		seed := uint64(now*1000) ^ uint64(index+1)*0x9e3779b97f4a7c15
+		for edge := 0; edge < 4; edge++ {
+
+			a := corners[(edge+int(now*9)+index)%len(corners)]
+			b := corners[(edge*3+edge/2+1+index)%len(corners)]
+			s.fxSys.LightningArc(a, b, seed+uint64(edge*131), 0.018+0.012*envelope, 0.15+0.12*envelope)
+
+		}
+		s.fxSys.AddLight(shimmer.center, [3]float32{0.32, 0.64, 1.0}, 4.0+2.5*envelope, 2.1, 0.16)
+
+	}
+
+}
+
+// updateElderHandGlow adds the luminous kinetic-power feedback at the Elder's
+// two flat palms while he holds the aim state during a creation shimmer.
+func (s *arenaLevelSession) updateElderHandGlow(dt float32) {
+
+	if s == nil || s.fxSys == nil || s.sim == nil {
+		return
+	}
+	any_aiming := false
+	for _, actor := range s.sim.Actors() {
+
+		if actor == nil || actor.Alive == false || actor.Kind != session.KindVorticonElder || actor.ElderAimTimer <= 0 {
+			continue
+		}
+		any_aiming = true
+		break
+
+	}
+	if any_aiming == false {
+
+		s.elderHandGlowAcc = 0
+		return
+
+	}
+	s.elderHandGlowAcc -= dt
+	if s.elderHandGlowAcc > 0 {
+		return
+	}
+	s.elderHandGlowAcc = 0.11
+	for _, actor := range s.sim.Actors() {
+
+		if actor == nil || actor.Alive == false || actor.Kind != session.KindVorticonElder || actor.ElderAimTimer <= 0 {
+			continue
+		}
+		forward := session.AimDirection(actor.Yaw, 0)
+		right := forward.Cross(maths.V3(0, 1, 0))
+		if right.LengthSquared() < 1e-6 {
+			right = maths.V3(1, 0, 0)
+		}
+		right = right.Normalize()
+		chest := actor.Position.Add(maths.V3(0, 1.16, 0))
+		left := chest.Add(forward.Scale(0.61)).Add(right.Scale(-0.19))
+		right_hand := chest.Add(forward.Scale(0.61)).Add(right.Scale(0.19))
+		pulse := 0.78 + 0.22*float32(math.Sin(float64(s.sim.Time()*11.0)))
+		color := [4]float32{0.62, 0.88, 1.0, 0.92}
+		s.fxSys.SpawnGlow(left, color, 0.25*pulse, 0.2)
+		s.fxSys.SpawnGlow(right_hand, color, 0.25*pulse, 0.2)
+		s.fxSys.AddLight(chest.Add(forward.Scale(0.55)), [3]float32{0.34, 0.68, 1.0}, 5.0+2.0*pulse, 2.1, 0.14)
+		if int(s.sim.Time()*17.0)%2 == 0 {
+
+			seed := uint64(s.sim.Tick())*0x9e3779b97f4a7c15 ^ uint64(actor.ID)*0xbf58476d1ce4e5b9
+			s.fxSys.LightningArc(left, right_hand, seed, 0.014, 0.13)
+			s.fxSys.LightningArc(left, left.Add(forward.Scale(0.28)), seed+17, 0.011, 0.12)
+			s.fxSys.LightningArc(right_hand, right_hand.Add(forward.Scale(0.28)), seed+29, 0.011, 0.12)
+
+		}
+
+	}
+
 }

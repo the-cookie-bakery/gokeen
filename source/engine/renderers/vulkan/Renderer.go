@@ -8,6 +8,7 @@ package vulkan
 #include <stdlib.h>
 */
 import "C"
+import maths "gokeen/engine/mathematics"
 import "bytes"
 import "fmt"
 import "image"
@@ -586,12 +587,14 @@ func (r *Renderer) createPortalPipeline() error {
 			(*C.uint32_t)(sfrag), C.size_t(len(shadersShimmerFragment)),
 			&preview_layout, &preview_pipe)
 		if res != 0 {
+
 			C.vkDestroyPipeline(r.device, pipeline, nil)
 			C.vkDestroyPipelineLayout(r.device, pipe_layout, nil)
 			C.vkDestroyDescriptorSetLayout(r.device, surface_layout, nil)
 			C.vkDestroyPipeline(r.device, shimmer_pipe, nil)
 			C.vkDestroyPipelineLayout(r.device, shimmer_layout, nil)
 			return fmt.Errorf("vulkan.Renderer.CreatePortalPipeline: Shimmer preview pipeline: %d", int(res))
+
 		}
 		var portal_cmd C.VkCommandBuffer
 		if res := C.gk_vk_allocate_command_buffers(r.device, r.commandPool, 1, &portal_cmd); res != 0 {
@@ -4907,6 +4910,67 @@ func (r *Renderer) SavePNG(path string) error {
 
 	} else {
 		return fmt.Errorf("vulkan.Renderer.SavePNG: Headless frame not available")
+	}
+
+}
+
+// SetShimmerPreviewBoxes replaces the world-space boxes drawn with the portal
+// shimmer pipeline. The slice is copied.
+func (r *Renderer) SetShimmerPreviewBoxes(boxes []ShimmerPreviewBox) {
+
+	if r == nil {
+		return
+	}
+	r.shimmerBoxes = append(r.shimmerBoxes[:0], boxes...)
+
+}
+
+func (r *Renderer) drawShimmerPreviewBoxes(cmd C.VkCommandBuffer, view_projection mathsMat4, width, height int) {
+
+	p := r.portal
+	if p == nil || p.previewPipe == nil || len(r.shimmerBoxes) == 0 || width <= 0 || height <= 0 {
+		return
+	}
+	C.vkCmdBindPipeline(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, p.previewPipe)
+	for _, box := range r.shimmerBoxes {
+
+		size := box.Size
+		if size.LengthSquared() < 1e-8 {
+			size = maths.V3(1, 1, 1)
+		}
+		rotation := maths.QFromAxisAngle(maths.V3(0, 1, 0), box.Yaw)
+		ax := rotation.Rotate(maths.V3(1, 0, 0))
+		ay := rotation.Rotate(maths.V3(0, 1, 0))
+		az := rotation.Rotate(maths.V3(0, 0, 1))
+		sx, sy, sz := size.X*0.5, size.Y*0.5, size.Z*0.5
+		faces := []mathsMat4{
+			boxFaceModel(box.Center.Add(ax.Scale(sx)), az.Scale(size.Z), ay.Scale(size.Y)),
+			boxFaceModel(box.Center.Add(ax.Scale(-sx)), az.Scale(size.Z), ay.Scale(size.Y)),
+			boxFaceModel(box.Center.Add(az.Scale(sz)), ax.Scale(size.X), ay.Scale(size.Y)),
+			boxFaceModel(box.Center.Add(az.Scale(-sz)), ax.Scale(size.X), ay.Scale(size.Y)),
+			boxFaceModel(box.Center.Add(ay.Scale(sy)), ax.Scale(size.X), az.Scale(size.Z)),
+			boxFaceModel(box.Center.Add(ay.Scale(-sy)), ax.Scale(size.X), az.Scale(size.Z)),
+		}
+		tint := box.Tint
+		if tint[3] <= 0 {
+			tint = [4]float32{0.55, 0.84, 1.0, 1.0}
+		}
+		for _, model := range faces {
+
+			push := portalPush{
+				ViewProjection: view_projection,
+				Model:          model,
+				Tint:           tint,
+				Viewport:       [4]float32{float32(width), float32(height), 1 / float32(width), r.time},
+				ClipPlane:      [4]float32{0, 0, 0, 1},
+			}
+			C.vkCmdPushConstants(cmd, p.previewLayout,
+				C.VkShaderStageFlags(C.VK_SHADER_STAGE_VERTEX_BIT)|C.VkShaderStageFlags(C.VK_SHADER_STAGE_FRAGMENT_BIT),
+				0, C.uint32_t(unsafe.Sizeof(push)), unsafe.Pointer(&push))
+			C.vkCmdDraw(cmd, 6, 1, 0, 0)
+
+		}
+
 	}
 
 }

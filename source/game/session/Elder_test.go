@@ -1,16 +1,14 @@
 package session
 
-import (
-	"encoding/json"
-	"math"
-	"testing"
-
-	maths "gokeen/engine/mathematics"
-	"gokeen/engine/physics"
-	"gokeen/levels"
-)
+import maths "gokeen/engine/mathematics"
+import "gokeen/engine/physics"
+import "gokeen/levels"
+import "encoding/json"
+import "math"
+import "testing"
 
 func elderTestSession(t *testing.T, elderX float32) (*Session, *Actor, *Actor) {
+
 	t.Helper()
 	level := &levels.Level{
 		FormatVersion: levels.FormatVersion, ID: "elder_test", Name: "Elder Test",
@@ -32,26 +30,32 @@ func elderTestSession(t *testing.T, elderX float32) (*Session, *Actor, *Actor) {
 	var elder *Actor
 	for _, actor := range sim.Actors() {
 		if actor.Kind == KindVorticonElder {
+
 			elder = actor
 			elder.SpawnProtection = 0
+
 		}
 	}
 	if elder == nil {
 		t.Fatal("authored elder marker did not spawn a neutral Elder")
 	}
 	return sim, human, elder
+
 }
 
 func runFor(sim *Session, seconds float32) []Event {
+
 	dt := float32(1.0 / 120.0)
 	var events []Event
 	for elapsed := float32(0); elapsed < seconds; elapsed += dt {
 		events = append(events, sim.Step(dt)...)
 	}
 	return events
+
 }
 
 func TestElder_NeutralDoesNotAttackOrEnterHostileSpawner(t *testing.T) {
+
 	sim, _, elder := elderTestSession(t, 3)
 	if elder.Team != TeamNone || elder.Kind.IsVorticon() || elder.Focus != 0 {
 		t.Fatalf("elder = team %v vorticon=%v focus=%d", elder.Team, elder.Kind.IsVorticon(), elder.Focus)
@@ -65,19 +69,23 @@ func TestElder_NeutralDoesNotAttackOrEnterHostileSpawner(t *testing.T) {
 	if elder.Alive == false || len(sim.ElderWaves()) != 0 {
 		t.Fatal("neutral elder died or fired without a debt")
 	}
+
 }
 
 func TestElder_LiteralTenHitsAndNoEnvironmentalDeath(t *testing.T) {
+
 	sim, human, elder := elderTestSession(t, 3)
 	delta := elder.Center().Sub(human.Center()).Normalize()
 	if got := sim.applyDamage(elder, nil, 10, false, elder.Center(), delta); got != 0 {
 		t.Fatalf("environmental damage consumed %d hits", got)
 	}
 	for hit := 1; hit <= 9; hit++ {
+
 		actual := sim.applyDamage(elder, human, 999, true, elder.Center(), delta)
 		if actual != 1 || elder.Health != ElderMaxHits-hit || elder.Alive == false {
 			t.Fatalf("hit %d: actual=%d health=%d alive=%v", hit, actual, elder.Health, elder.Alive)
 		}
+
 	}
 	if debt := elder.elderDebt(human.ID); debt != 9 {
 		t.Fatalf("debt after nine hits = %d", debt)
@@ -87,15 +95,17 @@ func TestElder_LiteralTenHitsAndNoEnvironmentalDeath(t *testing.T) {
 		t.Fatalf("elder survived tenth hit: alive=%v health=%d", elder.Alive, elder.Health)
 	}
 	runFor(sim, 2.0)
-	if elder.Alive {
+	if elder.Alive == true {
 		t.Fatal("elder respawned after death")
 	}
 	if len(elder.ElderDebts) != 0 || elder.Focus != 0 {
 		t.Fatal("death left active debts")
 	}
+
 }
 
 func TestElder_RetaliatesExactlyAsManyTimesAsHit(t *testing.T) {
+
 	sim, human, elder := elderTestSession(t, 3.5)
 	delta := elder.Center().Sub(human.Center()).Normalize()
 	sim.applyDamage(elder, human, 34, false, elder.Center(), delta)
@@ -108,10 +118,13 @@ func TestElder_RetaliatesExactlyAsManyTimesAsHit(t *testing.T) {
 	casts := 0
 	for _, event := range events {
 		switch event.Type {
+
 		case EventElderWaveHit:
 			hits++
+
 		case EventElderCast:
 			casts++
+
 		}
 	}
 	if hits != 2 {
@@ -133,9 +146,11 @@ func TestElder_RetaliatesExactlyAsManyTimesAsHit(t *testing.T) {
 			t.Fatal("elder continued attacking after settling the exact debt")
 		}
 	}
+
 }
 
 func TestElder_DodgedWaveDoesNotSettleDebt(t *testing.T) {
+
 	sim, human, elder := elderTestSession(t, 3.5)
 	delta := elder.Center().Sub(human.Center()).Normalize()
 	sim.applyDamage(elder, human, 10, false, elder.Center(), delta)
@@ -150,6 +165,7 @@ func TestElder_DodgedWaveDoesNotSettleDebt(t *testing.T) {
 	if human.Health != 100 || elder.elderDebt(human.ID) != 1 {
 		t.Fatalf("dodged wave changed health=%d debt=%d", human.Health, elder.elderDebt(human.ID))
 	}
+
 }
 
 type fakeConjurer struct {
@@ -159,13 +175,16 @@ type fakeConjurer struct {
 }
 
 func (f *fakeConjurer) ConjureElderItem(_ ActorID, item string, position maths.Vec3) bool {
+
 	f.calls++
 	f.items = append(f.items, item)
 	f.position = append(f.position, position)
 	return true
+
 }
 
 func TestElder_AutonomousConjuringUsesConjurerAndSurvivesDeath(t *testing.T) {
+
 	sim, human, elder := elderTestSession(t, 3)
 	conjurer := &fakeConjurer{}
 	sim.SetElderConjurer(conjurer)
@@ -188,7 +207,7 @@ func TestElder_AutonomousConjuringUsesConjurerAndSurvivesDeath(t *testing.T) {
 	for i := 0; i < ElderMaxHits; i++ {
 		sim.applyDamage(elder, human, 1, false, elder.Center(), delta)
 	}
-	if elder.Alive {
+	if elder.Alive == true {
 		t.Fatal("elder survived ten hits")
 	}
 	callsBefore := conjurer.calls
@@ -196,9 +215,11 @@ func TestElder_AutonomousConjuringUsesConjurerAndSurvivesDeath(t *testing.T) {
 	if conjurer.calls != callsBefore {
 		t.Fatal("dead elder continued conjuring")
 	}
+
 }
 
 func TestElder_TracksMultipleAttackersAndReleasesEachIndependently(t *testing.T) {
+
 	sim, first, elder := elderTestSession(t, 3.5)
 	second := sim.spawnActor(KindKeen, TeamKeen, 1, "Second", maths.V3(3.5, 0, 1.5), false)
 	second.SpawnProtection = 0
@@ -227,9 +248,11 @@ func TestElder_TracksMultipleAttackersAndReleasesEachIndependently(t *testing.T)
 	if owner.Focus != 0 || len(owner.ElderDebts) != 0 {
 		t.Fatalf("all debts should be clear: %+v focus=%d", owner.ElderDebts, owner.Focus)
 	}
+
 }
 
 func TestElder_RealWeaponFireCountsOneHitPerShot(t *testing.T) {
+
 	sim, human, elder := elderTestSession(t, 3)
 	human.Yaw = float32(math.Pi / 2)
 	delta := elder.Center().Sub(human.Eye())
@@ -240,10 +263,12 @@ func TestElder_RealWeaponFireCountsOneHitPerShot(t *testing.T) {
 	for tick := 0; tick < 3; tick++ {
 		for _, event := range sim.Step(1.0 / 120.0) {
 			if event.Type == EventHit && event.Target == elder.ID && event.Actor == human.ID {
+
 				hits += 1
 				if event.Amount != 1 {
 					t.Fatalf("weapon hit reported amount %d, want literal 1", event.Amount)
 				}
+
 			}
 		}
 	}
@@ -253,15 +278,19 @@ func TestElder_RealWeaponFireCountsOneHitPerShot(t *testing.T) {
 	if elder.Health != ElderMaxHits-hits || elder.elderDebt(human.ID) != hits {
 		t.Fatalf("health=%d hits=%d debt=%d", elder.Health, hits, elder.elderDebt(human.ID))
 	}
+
 }
 
 func boundedElderWorld() *physics.Mesh {
+
 	const minX, maxX, minZ, maxZ = float32(-2), float32(2), float32(-1), float32(1)
 	a, b, c, d := maths.V3(minX, 0, minZ), maths.V3(maxX, 0, minZ), maths.V3(maxX, 0, maxZ), maths.V3(minX, 0, maxZ)
 	return physics.NewMesh([]physics.Triangle{{A: a, B: c, C: b}, {A: a, B: d, C: c}})
+
 }
 
 func TestElder_PatrolStopsAtEdgesAndTurns(t *testing.T) {
+
 	level := &levels.Level{
 		FormatVersion: levels.FormatVersion, ID: "elder_patrol", Name: "Elder Patrol",
 		Style: "arena", Mode: levels.ModeCampaign,
@@ -289,6 +318,7 @@ func TestElder_PatrolStopsAtEdgesAndTurns(t *testing.T) {
 	start := elder.Position
 	maxX, maxZ := float32(-100), float32(-100)
 	for tick := 0; tick < 120*20; tick++ {
+
 		sim.Step(1.0 / 120.0)
 		if elder.Position.Y < -0.5 {
 			t.Fatalf("elder fell off the platform at tick %d: %v", tick, elder.Position)
@@ -299,6 +329,7 @@ func TestElder_PatrolStopsAtEdgesAndTurns(t *testing.T) {
 		if elder.Position.Z > maxZ {
 			maxZ = elder.Position.Z
 		}
+
 	}
 	if elder.Position.Y < -0.2 {
 		t.Fatalf("elder ended below the platform: %v", elder.Position)
@@ -309,9 +340,11 @@ func TestElder_PatrolStopsAtEdgesAndTurns(t *testing.T) {
 	if elder.Position.Distance(start) < 0.2 {
 		t.Fatalf("elder never patrolled: start=%v end=%v", start, elder.Position)
 	}
+
 }
 
 func walledElderWorld() *physics.Mesh {
+
 	const s = float32(30)
 	floor := []physics.Triangle{
 		{A: maths.V3(-s, 0, -s), B: maths.V3(s, 0, s), C: maths.V3(s, 0, -s)},
@@ -327,9 +360,11 @@ func walledElderWorld() *physics.Mesh {
 		{A: maths.V3(ax, ay, az), B: maths.V3(bx, by, bz), C: maths.V3(ax, by, az)},
 	}
 	return physics.NewMesh(append(floor, wall...))
+
 }
 
 func TestElder_BlockedWaveDoesNotSettleDebt(t *testing.T) {
+
 	level := &levels.Level{
 		FormatVersion: levels.FormatVersion, ID: "elder_blocked", Name: "Elder Blocked",
 		Style: "arena", Mode: levels.ModeCampaign,
@@ -350,8 +385,10 @@ func TestElder_BlockedWaveDoesNotSettleDebt(t *testing.T) {
 	var elder *Actor
 	for _, actor := range sim.Actors() {
 		if actor.Kind == KindVorticonElder {
+
 			elder = actor
 			elder.SpawnProtection = 0
+
 		}
 	}
 	delta := elder.Center().Sub(human.Center()).Normalize()
@@ -366,19 +403,25 @@ func TestElder_BlockedWaveDoesNotSettleDebt(t *testing.T) {
 	if hits != 0 || human.Health != 100 || elder.elderDebt(human.ID) != 1 {
 		t.Fatalf("blocked wave settled debt: hits=%d health=%d debt=%d", hits, human.Health, elder.elderDebt(human.ID))
 	}
+
 }
 
 func twoPlatformWorld() *physics.Mesh {
+
 	quad := func(minX, maxX, minZ, maxZ float32) []physics.Triangle {
+
 		a, b, c, d := maths.V3(minX, 0, minZ), maths.V3(maxX, 0, minZ), maths.V3(maxX, 0, maxZ), maths.V3(minX, 0, maxZ)
 		return []physics.Triangle{{A: a, B: c, C: b}, {A: a, B: d, C: c}}
+
 	}
 	tris := quad(-1, 3, -1, 2)
 	tris = append(tris, quad(4, 8, -1, 2)...)
 	return physics.NewMesh(tris)
+
 }
 
 func TestElder_ExpansionGoalJumpsGapAndClearsGoal(t *testing.T) {
+
 	level := &levels.Level{
 		FormatVersion: levels.FormatVersion, ID: "elder_jump_goal", Name: "Elder Jump Goal",
 		Style: "arena", Mode: levels.ModeCampaign,
@@ -408,6 +451,7 @@ func TestElder_ExpansionGoalJumpsGapAndClearsGoal(t *testing.T) {
 	}
 	wasAirborne := false
 	for tick := 0; tick < 120*6 && elder.ElderHasGoal; tick++ {
+
 		sim.Step(1.0 / 120.0)
 		if elder.Grounded == false && elder.Position.Y > 0.2 {
 			wasAirborne = true
@@ -415,8 +459,9 @@ func TestElder_ExpansionGoalJumpsGapAndClearsGoal(t *testing.T) {
 		if elder.Position.Y < -0.5 {
 			t.Fatalf("elder fell during jump at tick %d: %v", tick, elder.Position)
 		}
+
 	}
-	if elder.ElderHasGoal {
+	if elder.ElderHasGoal == true {
 		t.Fatalf("elder did not reach expansion goal: pos=%v", elder.Position)
 	}
 	if wasAirborne == false {
@@ -425,21 +470,27 @@ func TestElder_ExpansionGoalJumpsGapAndClearsGoal(t *testing.T) {
 	if elder.Position.X < 4 || elder.Position.Y < -0.2 {
 		t.Fatalf("elder did not land on target platform: %v", elder.Position)
 	}
+
 }
 
 func stairWorld() *physics.Mesh {
+
 	quad := func(minX, maxX, y, minZ, maxZ float32) []physics.Triangle {
+
 		a, b, c, d := maths.V3(minX, y, minZ), maths.V3(maxX, y, minZ), maths.V3(maxX, y, maxZ), maths.V3(minX, y, maxZ)
 		return []physics.Triangle{{A: a, B: c, C: b}, {A: a, B: d, C: c}}
+
 	}
 	// First tread starts two cells from the starting corner so it clears the
 	// Elder capsule; later treads overlap by one cell like a staircase.
 	wall := func(x, top float32) []physics.Triangle {
+
 		p0, p1, p2, p3 := maths.V3(x, 0, -1), maths.V3(x, top, -1), maths.V3(x, top, 2), maths.V3(x, 0, 2)
 		return []physics.Triangle{
 			{A: p0, B: p1, C: p2}, {A: p0, B: p2, C: p3},
 			{A: p0, B: p2, C: p1}, {A: p0, B: p3, C: p2},
 		}
+
 	}
 	tris := quad(-1, 1, 0, -1, 2)
 	tris = append(tris, quad(2, 4, 1, -1, 2)...)
@@ -449,9 +500,11 @@ func stairWorld() *physics.Mesh {
 	tris = append(tris, wall(3, 2)...)
 	tris = append(tris, wall(4, 3)...)
 	return physics.NewMesh(tris)
+
 }
 
 func TestElder_ExpansionGoalClimbsStairSteps(t *testing.T) {
+
 	level := &levels.Level{
 		FormatVersion: levels.FormatVersion, ID: "elder_stairs", Name: "Elder Stairs",
 		Style: "arena", Mode: levels.ModeCampaign,
@@ -480,20 +533,24 @@ func TestElder_ExpansionGoalClimbsStairSteps(t *testing.T) {
 		t.Fatal("SetElderGoal rejected")
 	}
 	for tick := 0; tick < 120*8 && elder.ElderHasGoal; tick++ {
+
 		sim.Step(1.0 / 120.0)
 		if elder.Position.Y < -0.5 {
 			t.Fatalf("elder fell while climbing stairs at tick %d: %v", tick, elder.Position)
 		}
+
 	}
-	if elder.ElderHasGoal {
+	if elder.ElderHasGoal == true {
 		t.Fatalf("elder did not climb stairs: pos=%v", elder.Position)
 	}
 	if elder.Position.Y < 2.7 || elder.Position.X < 4.0 {
 		t.Fatalf("elder did not reach upper stair landing: %v", elder.Position)
 	}
+
 }
 
 func TestElder_AimStandsStillFacesTargetAndTimesOut(t *testing.T) {
+
 	sim, _, elder := elderTestSession(t, 3)
 	elder.ElderHasGoal = false
 	target := maths.V3(3, 1, -6)
@@ -535,4 +592,5 @@ func TestElder_AimStandsStillFacesTargetAndTimesOut(t *testing.T) {
 	if elder.ElderReleaseTimer > 0 {
 		t.Fatal("release timer did not expire")
 	}
+
 }

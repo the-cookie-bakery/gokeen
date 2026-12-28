@@ -98,9 +98,10 @@ func SetupMechanics(renderer *vulkan.Renderer, store *assets.Store, elevators []
 		}
 
 	}
-	if err := mv.AddPickups(renderer, store, pickups); err != nil {
+	if err := mv.AddPickups(renderer, store, pickups); err == nil {
+		return mv, nil
+	} else {
 		return nil, err
 	}
-	return mv, nil
 
 }
