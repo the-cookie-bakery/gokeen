@@ -739,7 +739,7 @@ finger([(9, -13, 10), (28, -22, 18), (49, -34, 24), (62, -52, 28), (64, -70, 30)
 setup("watch_hand", "WatchHand", pose["WatchHand"] @ tr(rest["WatchHand"][0]) @ rot(90, "Y"))
 ell((5, 0, 0), (32, 27, 27), K)
 ell((42, 0, 0), (46, 26, 40), K)
-finger([(51, -5, 22), (77, -7, 27), (104, -5, 27), (124, 1, 23), (137, 9, 18)], 11)
+finger([(51, -5, 22), (75, -7, 26), (98, -5, 24), (115, 0, 19), (126, 6, 13), (135, 11, 8)], 11)
 for i, (z, length) in enumerate([(6, 94), (-14, 88), (-31, 78)]):
     finger([(49, -8, z), (length-20, -14, z), (length, -8, z-1),
             (length+3, 10, z-4), (length-8, 24, z-5), (length-25, 26, z-3)], 11-i)
@@ -799,6 +799,8 @@ def fuse(name, m, voxel, j):
     o.data.remesh_voxel_size = voxel
     bpy.ops.object.voxel_remesh()
     for typ in ["SMOOTH", "DECIMATE"]:
+        if typ == "DECIMATE" and j == "WatchHand":
+            continue
         mod = o.modifiers.new(typ, typ)
         if typ == "SMOOTH":
             mod.factor = 0.62
@@ -806,6 +808,12 @@ def fuse(name, m, voxel, j):
         else:
             mod.ratio = 0.33
         bpy.ops.object.modifier_apply(modifier=mod.name)
+    clean = bmesh.new()
+    clean.from_mesh(o.data)
+    bmesh.ops.dissolve_degenerate(clean, dist=0.000002, edges=list(clean.edges))
+    clean.to_mesh(o.data)
+    clean.free()
+    o.data.update()
     for p in o.data.polygons:
         p.use_smooth = True
     parts[name] = [it for it in lst if it not in objs] + [(o, j, I)]

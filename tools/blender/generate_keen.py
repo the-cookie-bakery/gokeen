@@ -1414,7 +1414,7 @@ def build_helmet(asset, export, source, rig, root, yellow, white, green, dark):
 
 def build_watch(asset, export, source, rig, root, dark, metal, screen):
     parts = []
-    band_w = {"ElbowL": 0.7, "WristL": 0.3}
+    band_w = {"ElbowL": 1.0}
     cx, z = WR_L[0], WR_L[2] + 0.018
     add_torus(parts, asset + "_tmp_watch_band", (cx, 0.0, z), 0.031, 0.006, dark, band_w, rotation=(0, 0, 0), scale=(1.0, 1.05, 0.8))
     add_box(parts, asset + "_tmp_watch_body", (cx + 0.034, 0.0, z + 0.006), (0.030, 0.032, 0.050), dark, band_w, bevel=0.006)
@@ -1687,7 +1687,7 @@ def prop_pose(rig, state):
         p["Spine"] = {"rot": (lean, 0, 0)}
         p["Head"] = {"rot": (.28 * sit - .06 + .02 * breath, 0, .085 * scan)}
 
-        def bend(upper, lower, start, end, pole, parent, weight=1):
+        def bend(upper, lower, start, end, pole, parent, weight=1, twist=0):
             # Two-link solve in model axes. The pole steers knees forward
             # and elbows down, with fixed bone lengths throughout the fold.
             a, b = bones[upper], bones[lower]
@@ -1698,7 +1698,10 @@ def prop_pose(rig, state):
             normal = (pole - axis * pole.dot(axis)).normalized()
             joint = axis * along + normal * sqrt(max(0, a.length ** 2 - along ** 2))
             q1 = (a.tail_local - a.head_local).rotation_difference(joint)
-            q2 = (b.tail_local - b.head_local).rotation_difference(axis * distance - joint)
+            lower_dir = axis * distance - joint
+            q2 = (b.tail_local - b.head_local).rotation_difference(lower_dir)
+            if twist != 0:
+                q2 = Quaternion(lower_dir.normalized(), twist) @ q2
             p[upper] = {"matrix": Quaternion().slerp(parent.inverted() @ q1, weight).to_matrix()}
             p[lower] = {"matrix": Quaternion().slerp(q1.inverted() @ q2, weight).to_matrix()}
             return q2
@@ -1711,12 +1714,20 @@ def prop_pose(rig, state):
             for side, sign in (("L", 1), ("R", -1)):
                 p["Eye"+side] = {"rot": (.53+.05*tap, 0, -.26*sign)}
                 shoulder = bones["Shoulder"+side].head_local
-                wrist = Vector((.035, -.29, .815+lift) if sign > 0 else
-                               (-.023+.019*tap, -.352+.029*tap, .829+lift-.024*tap))
+                wrist = Vector((.025, -.265, .795+lift) if sign > 0 else
+                               (-.075, -.285, .905+lift-.015*tap))
                 arm = bend("Shoulder"+side, "Elbow"+side, shoulder, wrist,
-                           Vector((sign, .2, -1)), Quaternion())
-                if sign < 0:
-                    hand = Quaternion((0, 1, 0), -pi/2 + .12 + .08*tap)
+                           Vector((sign, .2, -1)), Quaternion(),
+                           twist=1.10 if sign > 0 else 0)
+                if sign > 0:
+                    # Let the watch hand hang below the forearm instead of
+                    # curling stock-still over the screen.
+                    drop = Vector((-.60, .15, -.78)).normalized()
+                    hand = Vector((0, 0, -1)).rotation_difference(drop)
+                    p["WristL"] = {"matrix": (arm.inverted() @ hand).to_matrix()}
+                else:
+                    aim = Vector((.095, -.240, .875+lift))
+                    hand = Vector((0, 0, -1)).rotation_difference((aim - wrist).normalized())
                     p["WristR"] = {"matrix": (arm.inverted() @ hand).to_matrix()}
             return p
 
