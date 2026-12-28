@@ -22,4 +22,5 @@ type sceneUniforms struct {
 	// ClipPlane keeps world-space fragments in front of a portal's destination
 	// gateway: dot(plane.xyz, pos) + plane.w >= 0. Main view uses (0,0,0,1).
 	ClipPlane [4]float32
+	Bites     [8][4]float32 // xyz = jaw centre, w = closure
 }

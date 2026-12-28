@@ -1066,7 +1066,8 @@ func (r *Renderer) sceneUniformsFor(view_projection mathsMat4, camera_position m
 
 	u := sceneUniforms{
 		ViewProjection: view_projection,
-		CameraPosition: [4]float32{camera_position.X, camera_position.Y, camera_position.Z, 1},
+		CameraPosition: [4]float32{camera_position.X, camera_position.Y, camera_position.Z, r.time},
+		Bites:          r.bites,
 		LightDirection: r.lightDirection,
 		LightColor:     r.lightColor,
 		AmbientColor:   r.ambientColor,
@@ -1152,7 +1153,7 @@ func (r *Renderer) drawSkinnedPortal(cmd C.VkCommandBuffer, inst *SkinnedInstanc
 		push := pushConstants{
 			Model: inst.model, BaseColor: sub.material.baseColor,
 			Parameters: params, Emissive: sub.material.emissive,
-			Effects: [4]float32{inst.zap, inst.zapPhase, inst.dissolve, inst.zapSeed},
+			Effects: inst.surfaceEffects(),
 		}
 		C.vkCmdPushConstants(cmd, r.skinnedPipelineLayout,
 			C.VkShaderStageFlags(C.VK_SHADER_STAGE_VERTEX_BIT)|C.VkShaderStageFlags(C.VK_SHADER_STAGE_FRAGMENT_BIT),
@@ -1218,6 +1219,7 @@ func (r *Renderer) drawPortalView(cmd C.VkCommandBuffer, slot int) {
 
 	}
 	r.drawPortalSurfacesFor(cmd, spec.Surfaces, spec.ViewProjection, t.w, t.h, spec.ClipPlane)
+	r.drawShimmerPreviewBoxes(cmd, spec.ViewProjection, t.w, t.h, spec.ClipPlane, r.iceBoxes)
 	r.drawBloodPortal(cmd, slot, &p.viewBuffers[slot])
 	C.gk_vk_cmd_end_pass(cmd)
 	r.drawPortalFXView(cmd, t, slot, spec)
@@ -1739,7 +1741,8 @@ func (r *Renderer) drawScenePass(cmd C.VkCommandBuffer) {
 
 	}
 	r.drawPortalSurfaces(cmd)
-	r.drawShimmerPreviewBoxes(cmd, r.viewProjection, r.width, r.height)
+	r.drawShimmerPreviewBoxes(cmd, r.viewProjection, r.width, r.height, [4]float32{0, 0, 0, 1}, r.shimmerBoxes)
+	r.drawShimmerPreviewBoxes(cmd, r.viewProjection, r.width, r.height, [4]float32{0, 0, 0, 1}, r.iceBoxes)
 	r.drawBlood(cmd)
 	if r.overlayPipeline != nil {
 
@@ -2017,7 +2020,8 @@ func (r *Renderer) updateUniforms() {
 	}
 	u := sceneUniforms{
 		ViewProjection: r.viewProjection,
-		CameraPosition: [4]float32{r.cameraPosition.X, r.cameraPosition.Y, r.cameraPosition.Z, 1},
+		CameraPosition: [4]float32{r.cameraPosition.X, r.cameraPosition.Y, r.cameraPosition.Z, r.time},
+		Bites:          r.bites,
 		LightDirection: r.lightDirection,
 		LightColor:     r.lightColor,
 		AmbientColor:   r.ambientColor,
@@ -2116,7 +2120,7 @@ func (r *Renderer) drawSkinned(cmd C.VkCommandBuffer, inst *SkinnedInstance) {
 			BaseColor:  sub.material.baseColor,
 			Parameters: params,
 			Emissive:   sub.material.emissive,
-			Effects:    [4]float32{inst.zap, inst.zapPhase, inst.dissolve, inst.zapSeed},
+			Effects:    inst.surfaceEffects(),
 		}
 		C.vkCmdPushConstants(cmd, r.skinnedPipelineLayout,
 			C.VkShaderStageFlags(C.VK_SHADER_STAGE_VERTEX_BIT)|C.VkShaderStageFlags(C.VK_SHADER_STAGE_FRAGMENT_BIT),
@@ -3944,6 +3948,8 @@ type Renderer struct {
 	post                  *postState
 	portal                *portalState
 	shimmerBoxes          []ShimmerPreviewBox
+	iceBoxes              []ShimmerPreviewBox
+	bites                 [8][4]float32
 	shadow                *shadowState
 	shadowVPs             [shadowCascadeCount]mathsMat4
 	shadowSplits          [4]float32
@@ -4925,14 +4931,21 @@ func (r *Renderer) SetShimmerPreviewBoxes(boxes []ShimmerPreviewBox) {
 
 }
 
-func (r *Renderer) drawShimmerPreviewBoxes(cmd C.VkCommandBuffer, view_projection mathsMat4, width, height int) {
+func (r *Renderer) SetHazardEffects(ice []ShimmerPreviewBox, bites [8][4]float32) {
+
+	r.iceBoxes = append(r.iceBoxes[:0], ice...)
+	r.bites = bites
+
+}
+
+func (r *Renderer) drawShimmerPreviewBoxes(cmd C.VkCommandBuffer, view_projection mathsMat4, width, height int, clip_plane [4]float32, boxes []ShimmerPreviewBox) {
 
 	p := r.portal
-	if p == nil || p.previewPipe == nil || len(r.shimmerBoxes) == 0 || width <= 0 || height <= 0 {
+	if p == nil || p.previewPipe == nil || len(boxes) == 0 || width <= 0 || height <= 0 {
 		return
 	}
 	C.vkCmdBindPipeline(cmd, C.VK_PIPELINE_BIND_POINT_GRAPHICS, p.previewPipe)
-	for _, box := range r.shimmerBoxes {
+	for _, box := range boxes {
 
 		size := box.Size
 		if size.LengthSquared() < 1e-8 {
@@ -4962,7 +4975,10 @@ func (r *Renderer) drawShimmerPreviewBoxes(cmd C.VkCommandBuffer, view_projectio
 				Model:          model,
 				Tint:           tint,
 				Viewport:       [4]float32{float32(width), float32(height), 1 / float32(width), r.time},
-				ClipPlane:      [4]float32{0, 0, 0, 1},
+				ClipPlane:      clip_plane,
+			}
+			if box.Ice == true {
+				push.Viewport[2] = -1 - box.Cracks
 			}
 			C.vkCmdPushConstants(cmd, p.previewLayout,
 				C.VkShaderStageFlags(C.VK_SHADER_STAGE_VERTEX_BIT)|C.VkShaderStageFlags(C.VK_SHADER_STAGE_FRAGMENT_BIT),

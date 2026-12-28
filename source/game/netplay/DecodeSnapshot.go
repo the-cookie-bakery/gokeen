@@ -84,6 +84,7 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 																					a.Ammo, a.Boosted = int(loadout.Ammo), loadout.Boosted
 																					a.JumpHeld = loadout.JumpHeld
 																					a.Dodge = loadout.Dodge
+																					a.Effect = loadout.Effect
 																					a.SpecialActive = flags&64 != 0
 																					a.SpecialHeld = flags&128 != 0
 																					a.MaxHealth = int(max_health)

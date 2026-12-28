@@ -5,10 +5,17 @@ import "gokeen/levels"
 
 // UpdateVisual advances the actor visual animation.
 func UpdateVisual(v *Visual, scales Scales, level *levels.Level, dt float32, lookup func(session.ActorID) *session.Actor) {
-	switch {
 
-	case v == nil:
+	if v == nil || v.actor == nil {
 		return
+	}
+	// Keep the last evaluated bones and model transform, including in the
+	// frozen death state. Evaluate once when joining an already-frozen actor.
+	if v.actor.Effect.Kind == session.EffectFrozen && v.frozenPose {
+		return
+	}
+	v.frozenPose = v.actor.Effect.Kind == session.EffectFrozen
+	switch {
 
 	case v.robot != nil:
 		updateRobotVisual(v, scales, dt)
@@ -26,4 +33,5 @@ func UpdateVisual(v *Visual, scales Scales, level *levels.Level, dt float32, loo
 		updateKeenVisual(v, scales.KeenScale, scales.KeenOffsetY, dt)
 
 	}
+
 }

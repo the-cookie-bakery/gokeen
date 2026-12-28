@@ -433,7 +433,7 @@ func (ed *editorState) placeTile(kind string) {
 	cell := ed.snappedPlacement()
 	pos := levels.Vec3{cell.X, cell.Y, cell.Z}
 	rot_y := float32(0)
-	if kind == levels.TileRamp {
+	if kind == levels.TileRamp || kind == levels.TilePatPat {
 		rot_y = ed.snappedTileYawDeg()
 	}
 	for i := range ed.level.Tiles {

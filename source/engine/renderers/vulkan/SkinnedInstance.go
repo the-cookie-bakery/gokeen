@@ -7,33 +7,34 @@ import "C"
 import "unsafe"
 
 type SkinnedInstance struct {
-	renderer   *Renderer
-	mesh       *gpuMesh
-	skeleton   animationsSkeleton
-	clips      map[string]animationsClip
-	clipName   string
-	time       float32
-	speed      float32
-	paused     bool
-	loop       bool
-	headPitch  float32
-	headBone   int
-	boneIndex  map[string]int
-	boneBuffer C.VkBuffer
-	boneMemory C.VkDeviceMemory
-	boneMapped unsafe.Pointer
-	boneSet    C.VkDescriptorSet
-	submeshes  []skinnedSubmesh
-	model      mathsMat4
-	flash      float32
-	zap        float32
-	zapPhase   float32
-	zapSeed    float32
-	dissolve   float32
-	portalOnly bool
-	pose       animationsPose
-	localPose  []mathsTransform
-	useLocal   bool
+	renderer    *Renderer
+	mesh        *gpuMesh
+	skeleton    animationsSkeleton
+	clips       map[string]animationsClip
+	clipName    string
+	time        float32
+	speed       float32
+	paused      bool
+	loop        bool
+	headPitch   float32
+	headBone    int
+	boneIndex   map[string]int
+	boneBuffer  C.VkBuffer
+	boneMemory  C.VkDeviceMemory
+	boneMapped  unsafe.Pointer
+	boneSet     C.VkDescriptorSet
+	submeshes   []skinnedSubmesh
+	model       mathsMat4
+	flash       float32
+	zap         float32
+	zapPhase    float32
+	zapSeed     float32
+	temperature float32
+	dissolve    float32
+	portalOnly  bool
+	pose        animationsPose
+	localPose   []mathsTransform
+	useLocal    bool
 
 	// Crossfade state. currentLocal is the last evaluated local pose (before
 	// head-pitch), prevLocal is the pose a transition started from.
@@ -129,6 +130,10 @@ func (s *SkinnedInstance) SetTransform(model mathsMat4) {
 	s.model = model
 }
 
+func (s *SkinnedInstance) Transform() mathsMat4 {
+	return s.model
+}
+
 // SetFlash sets a per-instance hit flash amount in [0,1].
 func (s *SkinnedInstance) SetFlash(flash float32) {
 	if s != nil {
@@ -142,6 +147,33 @@ func (s *SkinnedInstance) SetZap(amount, phase, seed float32) {
 	if s != nil {
 		s.zap, s.zapPhase, s.zapSeed = amount, phase, seed
 	}
+}
+
+// SetTemperature adds frost (-1) or hot embers (+1) to the animated skin.
+func (s *SkinnedInstance) SetTemperature(amount float32) {
+	s.temperature = amount
+}
+
+func (s *SkinnedInstance) surfaceEffects() [4]float32 {
+
+	if s.temperature < 0 {
+		return [4]float32{-2, -s.temperature, s.dissolve, s.zapSeed}
+	} else if s.temperature > 0 {
+		return [4]float32{-1, s.temperature, s.dissolve, s.zapSeed}
+	} else {
+		return [4]float32{s.zap, s.zapPhase, s.dissolve, s.zapSeed}
+	}
+
+}
+
+// PosePoints returns the current world-space joints for attached FX.
+func (s *SkinnedInstance) PosePoints(dst []mathsVec3) []mathsVec3 {
+
+	for _, joint := range s.pose.World {
+		dst = append(dst, s.model.TransformPoint(joint.TransformPoint(mathsVec3{})))
+	}
+	return dst
+
 }
 
 // SetDissolve hides the instance through a dithered dissolve (0 visible,

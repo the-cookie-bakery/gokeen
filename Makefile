@@ -19,6 +19,10 @@ generate-signs:
 generate-spaceship:
 	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_spaceship.py
 
+.PHONY: generate-hazards
+generate-hazards:
+	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_hazards.py -- $(REPO_ROOT)
+
 .PHONY: generate-items
 generate-items:
 	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_items.py -- $(REPO_ROOT)

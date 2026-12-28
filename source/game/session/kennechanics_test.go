@@ -279,6 +279,108 @@ func TestSessionPoleClimbAndHazardTile(t *testing.T) {
 
 }
 
+func TestHazardContactAndBreakout(t *testing.T) {
+
+	lvl := keenTestLevel([]levels.EntitySpec{
+		entity("keen_1", "keen_spawn", [3]float32{0, 0, 0}, 0, levels.SpawnProps{Slot: 1}),
+	}, []levels.TileSpec{
+		{ID: "water", Kind: levels.TileWater, Position: levels.Vec3{3, 0, 0}},
+		{ID: "fire", Kind: levels.TileFire, Position: levels.Vec3{5, 0, 0}},
+		{ID: "shell", Kind: levels.TilePatPat, Position: levels.Vec3{7, 0, 0}},
+	})
+	s, err := NewFromLevel(lvl, flatWorld(), Config{Players: []PlayerConfig{{Name: "P1"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := s.ActorByOwner(0)
+	const dt = 1.0 / 60
+	step := func(n int, cmd Command) {
+
+		s.SetCommand(0, cmd)
+		for i := 0; i < n; i++ {
+			s.Step(dt)
+		}
+
+	}
+	a.SpawnProtection = 0
+	a.Position = maths.V3(3.5, .05, .5)
+	step(1, Command{})
+	pos := a.Position
+	step(135, Command{Forward: 1, Jump: true, Fire: true})
+	if a.Alive == false || a.Effect.Kind != EffectFrozen || a.Effect.Cracks != 0 || a.Position != pos {
+		t.Fatalf("held controls moved or freed frozen actor: %+v at %v", a.Effect, a.Position)
+	}
+	for i := 0; i < BreakoutPresses; i++ {
+
+		step(1, Command{})
+		step(1, Command{Jump: true})
+
+	}
+	step(30, Command{})
+	if a.Alive == false || a.Effect.Kind != 0 {
+		t.Fatalf("breakout or thaw immunity failed: %+v", a.Effect)
+	}
+	step(60, Command{})
+	if a.Effect.Kind != EffectFrozen {
+		t.Fatal("water did not refreeze the actor after immunity expired")
+	}
+	step(300, Command{})
+	if a.Alive || a.Effect.Kind != EffectFrozen || a.Health != 0 {
+		t.Fatalf("timeout did not leave frozen corpse: %+v", a.Effect)
+	}
+	for _, hit := range []struct {
+		x      float32
+		effect uint8
+	}{{5.5, EffectBurn}, {7.5, EffectBite}} {
+
+		step(160, Command{})
+		if a.Alive == false || a.Effect.Kind != 0 {
+			t.Fatal("hazard state survived respawn")
+		}
+		a.SpawnProtection = 0
+		a.Position = maths.V3(hit.x, .05, .5)
+		step(1, Command{})
+		if a.Alive || a.Effect.Kind != hit.effect {
+			t.Fatalf("contact at %v: got %+v", hit.x, a.Effect)
+		}
+
+	}
+
+}
+
+func TestHazardsAffectEnemiesAndLethalContactOverridesIce(t *testing.T) {
+
+	lvl := keenTestLevel([]levels.EntitySpec{
+		entity("keen_1", "keen_spawn", [3]float32{0, 0, 0}, 0, levels.SpawnProps{Slot: 1}),
+	}, []levels.TileSpec{
+		{ID: "water", Kind: levels.TileWater, Position: levels.Vec3{3, 0, 0}},
+		{ID: "shell", Kind: levels.TilePatPat, Position: levels.Vec3{4, 0, 0}},
+	})
+	s, err := NewFromLevel(lvl, flatWorld(), Config{Players: []PlayerConfig{{Name: "P1"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enemy := s.spawnActor(KindYorp, TeamAlien, -1, "Yorp", maths.V3(3.2, .05, .5), true)
+	enemy.SpawnProtection = 0
+	s.Step(1.0 / 60)
+	if enemy.Effect.Kind != EffectFrozen || enemy.Alive == false {
+		t.Fatal("water did not immobilize enemy")
+	}
+	for i := 0; i < 290; i++ {
+		s.Step(1.0 / 60)
+	}
+	if enemy.Effect.Kind != 0 || enemy.Alive == false {
+		t.Fatal("enemy failed to struggle free")
+	}
+	enemy.thawImmunity = 0
+	enemy.Position = maths.V3(4, .05, .5)
+	s.Step(1.0 / 60)
+	if enemy.Alive || enemy.Effect.Kind != EffectBite || enemy.Effect.TileIndex != 1 {
+		t.Fatalf("wrong result on shared boundary: %+v", enemy.Effect)
+	}
+
+}
+
 func firstKeyDoor(t *testing.T, s *Session) *components.KeyDoor {
 
 	t.Helper()

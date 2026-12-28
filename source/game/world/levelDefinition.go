@@ -31,7 +31,7 @@ func levelDefinition(level *levels.Level) (*scene.Definition, error) {
 
 	}
 
-	for _, tile := range level.Tiles {
+	for index, tile := range level.Tiles {
 
 		light_type := ""
 		light_visible := false
@@ -50,6 +50,7 @@ func levelDefinition(level *levels.Level) (*scene.Definition, error) {
 				Rotation: tile.Rotation,
 			}.Transform(),
 			Properties: components.TileRef{
+				Index:        uint32(index),
 				Kind:         tile.Kind,
 				LightType:    light_type,
 				LightVisible: light_visible,

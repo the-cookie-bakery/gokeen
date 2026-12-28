@@ -32,6 +32,7 @@ go run -C source ./cmds/gokeen -level elevator_test -yorps 0 -gargs 0
 go run -C source ./cmds/gokeen -level keycard_test -yorps 0 -gargs 0
 go run -C source ./cmds/gokeen -level pogostick_test
 go run -C source ./cmds/gokeen -level dodge_test
+go run -C source ./cmds/gokeen -level hazard_test
 go run -C source ./cmds/gokeen -level campaign_test
 go run -C source ./cmds/gokeen -level showcase_test
 go run -C source ./cmds/gokeen -level vorticon_elder_test

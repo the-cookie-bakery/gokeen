@@ -113,6 +113,7 @@ func TestInputAndSnapshotRoundTrip(t *testing.T) {
 		},
 		Actors: []session.Actor{
 			{ID: 1, Kind: session.KindKeen, Team: session.TeamKeen, Owner: 0, Alive: true, Health: 80, MaxHealth: 100,
+				Effect:        session.ActorEffect{Kind: session.EffectFrozen, Age: 2.75, Cracks: 3},
 				SpecialActive: true, SpecialHeld: true, PogoEnabled: true, Boosted: true, BounceTime: .04, BoostBuffer: .07, AlertTimer: .37, Ammo: 10,
 				Dodge:    session.DodgeState{Remaining: .15, Cooldown: .95, Held: true, Travel: maths.V3(-1, 0, 0), Direction: session.DodgeLeft},
 				Position: maths.V3(1, 2, 3), Velocity: maths.V3(0.5, 0, -1), Yaw: 0.7, Pitch: -0.1, Grounded: true, Magazine: 17, Reloading: true, ReloadTimer: 0.4, Focus: 2},
@@ -197,6 +198,9 @@ func TestInputAndSnapshotRoundTrip(t *testing.T) {
 		t.Fatalf("kill event mismatch: %+v", decoded.Events[2])
 	}
 	a, b := snap.Actors[0], decoded.Actors[0]
+	if a.Effect != b.Effect {
+		t.Fatalf("lost ice state: %+v", b.Effect)
+	}
 	if a.ID != b.ID || a.Kind != b.Kind || a.Team != b.Team || a.Owner != b.Owner || a.Health != b.Health || a.Position != b.Position || a.Velocity != b.Velocity || a.Yaw != b.Yaw || a.Grounded != b.Grounded || a.Magazine != b.Magazine || a.Reloading == false || a.ReloadTimer != b.ReloadTimer || a.Focus != b.Focus {
 		t.Fatalf("actor mismatch:\n got %+v\nwant %+v", b, a)
 	}

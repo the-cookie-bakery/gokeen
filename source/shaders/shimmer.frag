@@ -30,6 +30,29 @@ void main() {
     }
     float t = portal.viewport.w;
     vec2 p = vUV;
+    if (portal.viewport.z < 0.) {
+        float progress = -portal.viewport.z-1.;
+        vec2 q = p*vec2(4.,6.);
+        float frost = noise(q*7.)*.6 + noise(q*25.)*.4;
+        vec2 edge = min(p,1.-p);
+        float rim = 1.-smoothstep(.0,.11,min(edge.x,edge.y)+.04*(frost-.5));
+        // Distances to the closest two crystal seeds form branching fractures.
+        vec2 nearest = vec2(8.);
+        q += .08*noise(q*5.);
+        for (int i=-1;i<=1;i++) for (int j=-1;j<=1;j++) {
+            vec2 cell = floor(q)+vec2(i,j);
+            float d = length(cell+vec2(hash(cell),hash(cell+13.))-q);
+            nearest = vec2(min(nearest.x,d),min(nearest.y,max(nearest.x,d)));
+        }
+        float vein = 1.-smoothstep(.0,.018+.045*progress,nearest.y-nearest.x);
+        vein *= smoothstep(.63-progress*.65,.82-progress*.65,frost);
+        float bubbles = 1.-smoothstep(.015,.05,nearest.x);
+        float sheen = pow(max(0.,cos(p.x*11.+p.y*6.+t*.6)),20.);
+        float white = clamp(.72*rim+vein+.5*bubbles+.22*sheen,0.,1.);
+        vec3 ice = mix(vec3(.12,.52,.86)+.21*frost,vec3(1.2,1.52,1.7),white);
+        outColor = vec4(ice,portal.tint.a*(.18+.16*frost+.62*white));
+        return;
+    }
     float flow = sin((p.x + p.y * 0.7) * 18.0 + t * 2.4) * 0.5 + 0.5;
     float fine = noise(p * vec2(34.0, 26.0) + vec2(t * 0.7, -t * 0.45));
     float pulse = 0.78 + 0.22 * sin(t * 3.1 + p.y * 5.0);

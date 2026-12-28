@@ -6,6 +6,9 @@
   "episode": 1,
   "fallback_style": "shared",
   "tiles": {
+    "fire": "keen1/material/block/fire_amber",
+    "water": "keen1/material/block/water_deep",
+    "pat_pat": "keen1/material/block/pat_pat_violet",
     "floor": "keen1/material/block/level1_c_program_files_maplet_keen64_blockblue_bmp_3",
     "wall": "keen1/material/block/level1_c_program_files_maplet_keen64_funkyblue_bmp_4",
     "ramp": "keen1/material/block/level1_c_program_files_maplet_keen64_redtile_bmp_15",

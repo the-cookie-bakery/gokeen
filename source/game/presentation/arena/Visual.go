@@ -466,6 +466,9 @@ func (v *Visual) updateEnemyDeath(inst *vulkan.SkinnedInstance, dt float32) bool
 
 // Visual owns the mesh/skinned instances and animation state for one actor.
 type Visual struct {
+	frozenPose         bool
+	iceCenter          maths.Vec3
+	iceSize            maths.Vec3
 	actor              *session.Actor
 	yorp               *vulkan.SkinnedInstance
 	garg               *vulkan.SkinnedInstance
@@ -680,7 +683,7 @@ func (v *Visual) TakeExplosion() bool {
 	if (v == nil || v.explodePending == false) == false {
 
 		v.explodePending = false
-		return true
+		return v.actor == nil || v.actor.Effect.Kind != session.EffectBite
 
 	} else {
 		return false
@@ -937,5 +940,34 @@ func (v *Visual) applyYorpPose(local []maths.Transform, dt float32) {
 	v.applyZapConvulsion(local)
 	v.yorp.SetLocalPose(local)
 	v.yorp.Update(dt)
+
+}
+
+func (v *Visual) hazardSkin() *vulkan.SkinnedInstance {
+
+	for _, skin := range []*vulkan.SkinnedInstance{v.keen, v.garg, v.yorp, v.robot, v.vorticon} {
+		if skin != nil {
+			return skin
+		}
+	}
+	return nil
+
+}
+
+func (v *Visual) encloseIce(points []maths.Vec3) {
+
+	a := v.actor
+	p := a.Profile()
+	radius := p.Radius + .2
+	low := a.Position.Sub(maths.V3(radius, .02, radius))
+	high := a.Position.Add(maths.V3(radius, p.Height+.24, radius))
+	for _, point := range points {
+
+		low = maths.V3(min(low.X, point.X-.19), min(low.Y, point.Y-.04), min(low.Z, point.Z-.19))
+		high = maths.V3(max(high.X, point.X+.19), max(high.Y, point.Y+.24), max(high.Z, point.Z+.19))
+
+	}
+	v.iceCenter = low.Add(high).Scale(.5)
+	v.iceSize = high.Sub(low)
 
 }

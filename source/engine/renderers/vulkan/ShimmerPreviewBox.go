@@ -10,4 +10,6 @@ type ShimmerPreviewBox struct {
 	Size   mathsVec3
 	Yaw    float32
 	Tint   [4]float32
+	Ice    bool
+	Cracks float32
 }

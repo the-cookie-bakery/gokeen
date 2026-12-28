@@ -1634,3 +1634,74 @@ func (s *System) ShimmerWaveImpact(point, normal maths.Vec3) {
 	}
 
 }
+
+// Burn emits a short-lived flame layer along the animated joints. The
+// caller controls the emission cadence independently of the display rate.
+func (s *System) Burn(points []maths.Vec3, strength float32) {
+
+	if len(points) == 0 {
+		return
+	}
+	for i := 0; i < 18; i++ {
+
+		point := points[min(len(points)-1, int(s.rand()*float32(len(points))))]
+		life := s.randRange(.22, .46)
+		p := particle{
+			pos:   point.Add(maths.V3(s.randRange(-.16, .16), 0, s.randRange(-.16, .16))),
+			vel:   maths.V3(s.randRange(-.44, .44), s.randRange(1, 2.4), s.randRange(-.44, .44)),
+			sizeA: .62 * strength, sizeB: .08, life: life, maxLife: life,
+			colA: [4]float32{1, .4, .045, .93}, colB: [4]float32{1, .04, .008, 0},
+			cell: CellFlame, additive: true, rotVel: s.randRange(-.85, .85),
+		}
+		if i == 0 {
+
+			p.cell = CellSmoke
+			p.additive = false
+			p.colA = [4]float32{.09, .07, .07, .44}
+			p.colB = [4]float32{.25, .25, .25, 0}
+			p.sizeB = .9
+
+		} else if i%4 == 0 {
+
+			p.cell = CellSpark
+			p.sizeA = .085
+			p.vel.Y *= 1.8
+
+		}
+		s.addParticle(p)
+
+	}
+	s.AddLight(points[len(points)/2], [3]float32{1, .19, .012}, 3, 3*strength, .1)
+
+}
+
+func (s *System) ColdMist(center maths.Vec3) {
+
+	life := s.randRange(.45, .85)
+	s.addParticle(particle{
+		pos:   center.Add(maths.V3(s.randRange(-.45, .45), 0, s.randRange(-.45, .45))),
+		vel:   maths.V3(s.randRange(-.28, .28), s.randRange(.07, .24), .03),
+		sizeA: .18, sizeB: .52, life: life, maxLife: life, rotVel: .55,
+		colA: [4]float32{.64, .88, 1, .22}, colB: [4]float32{.75, .95, 1, 0}, cell: CellMist,
+	})
+
+}
+
+func (s *System) ShatterIce(center, size maths.Vec3) {
+
+	for i := 0; i < 48; i++ {
+
+		dir := maths.V3(s.randRange(-1, 1), s.randRange(-1, 1), s.randRange(-1, 1))
+		life := s.randRange(.25, .68)
+		s.addParticle(particle{
+			pos: center.Add(maths.V3(dir.X*size.X, dir.Y*size.Y, dir.Z*size.Z).Scale(.5)),
+			vel: dir.Scale(3).Add(maths.V3(0, 1.5, 0)), gravity: 13,
+			sizeA: s.randRange(.09, .27), sizeB: .015, life: life, maxLife: life,
+			colA: [4]float32{.78, .96, 1, 1}, colB: [4]float32{.21, .68, 1, 0},
+			cell: CellIceShard, rotVel: s.randRange(-12, 12),
+		})
+
+	}
+	s.SpawnDust(center, [4]float32{.62, .92, 1, .6}, 18)
+
+}

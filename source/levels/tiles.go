@@ -10,6 +10,9 @@ const (
 	TileTunnel   = "tunnel"
 	TileHigh     = "high"
 	TileHazard   = "hazard"
+	TileFire     = "fire"
+	TileWater    = "water"
+	TilePatPat   = "pat_pat"
 	TilePlatform = "platform"
 	TilePole     = "pole"
 	TileLight    = "light"
@@ -21,7 +24,7 @@ const (
 	LightAlien = "alien"
 )
 
-var tileKindOrder = []string{TileFloor, TileWall, TileRamp, TileCover, TileTunnel, TileHigh, TileHazard, TilePlatform, TilePole, TileLight}
+var tileKindOrder = []string{TileFloor, TileWall, TileRamp, TileCover, TileTunnel, TileHigh, TileHazard, TilePlatform, TilePole, TileLight, TileFire, TileWater, TilePatPat}
 
 const (
 	TileVisualMeshID    assets.MeshID = "__level_tiles_visual"

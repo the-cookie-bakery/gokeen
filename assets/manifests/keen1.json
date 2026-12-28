@@ -21,6 +21,15 @@
 			"mesh_id": "keen1/mesh/block/blue_platform"
 		},
 		{
+			"id": "keen1/mesh/block/fire",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "fire",
+			"path": "keen1/blocks/fire/fire.blend",
+			"mesh_id": "keen1/mesh/block/fire"
+		},
+		{
 			"id": "keen1/mesh/block/level0",
 			"kind": "mesh",
 			"style": "keen1",
@@ -228,6 +237,15 @@
 			"mesh_id": "keen1/mesh/block/octpurple_platform_3x3"
 		},
 		{
+			"id": "keen1/mesh/block/pat_pat",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "pat_pat",
+			"path": "keen1/blocks/pat_pat/pat_pat.blend",
+			"mesh_id": "keen1/mesh/block/pat_pat"
+		},
+		{
 			"id": "keen1/mesh/block/purple_platform",
 			"kind": "mesh",
 			"style": "keen1",
@@ -262,6 +280,15 @@
 			"group": "round_block_exit_1a",
 			"path": "keen1/blocks/round_block_exit_1a/round_block_exit_1a.blend",
 			"mesh_id": "keen1/mesh/block/round_block_exit_1a"
+		},
+		{
+			"id": "keen1/mesh/block/water",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "water",
+			"path": "keen1/blocks/water/water.blend",
+			"mesh_id": "keen1/mesh/block/water"
 		},
 		{
 			"id": "keen1/mesh/special/exit",

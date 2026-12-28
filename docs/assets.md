@@ -354,6 +354,12 @@ go run -C ../toolchain ./assetimport build --blender blender --out /tmp/assets.g
 
 ## Adding or Changing an Asset
 
+`make generate-hazards` runs `tools/blender/generate_hazards.py` to author
+`assets/keen1/blocks/{fire,water,pat_pat}`. Each block has a floor-centred
+pivot and 1 m extents. Its `keen1/mesh/block/<kind>` ID and the tile material
+in `source/assets/keen1/style.json` provide the mesh and palette binding.
+Run `make generate` afterwards to migrate the sources into the runtime pack.
+
 1. Edit or create the raw `.blend` under `assets/` following the naming,
    collection, point-of-origin, and packed-texture conventions.
 2. Update its `gokeen.asset.json` manifest (rig roles, clips, materials,

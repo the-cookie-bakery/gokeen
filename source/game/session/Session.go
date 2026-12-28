@@ -985,7 +985,7 @@ func (s *Session) botNavDirection(a *Actor, target *Actor, dt float32) maths.Vec
 func (s *Session) resolveAlienAttacks() {
 	for _, a := range s.actorList() {
 
-		if a.Alive == false || a.Owner >= 0 || a.Kind == KindKeen || a.Kind == KindVorticonElder {
+		if a.Alive == false || a.Effect.Kind == EffectFrozen || a.Owner >= 0 || a.Kind == KindKeen || a.Kind == KindVorticonElder {
 			continue
 		}
 		p := profiles[a.Kind]
@@ -1683,7 +1683,7 @@ func (s *Session) updateElevators(dt float32) {
 			moved := make([]movedRider, 0, len(e.Riders))
 			for _, a := range s.actorList() {
 
-				if a.Alive == false || e.Riders[uint32(a.ID)] == false {
+				if a.Alive == false || a.Effect.Kind == EffectFrozen || e.Riders[uint32(a.ID)] == false {
 					continue
 				}
 				old_pos := a.Position
@@ -1820,7 +1820,7 @@ func (s *Session) actorOnPole(a *Actor) bool {
 func (s *Session) resolveKeyDoorBlocking(prev_positions []maths.Vec3) {
 	for idx, a := range s.actorList() {
 
-		if a.Alive == false || a.Kind != KindKeen {
+		if a.Alive == false || a.Effect.Kind == EffectFrozen || a.Kind != KindKeen {
 			continue
 		}
 		hits := s.triggerCapsuleEntities(a)
@@ -1867,7 +1867,7 @@ func (s *Session) applyHazardTiles() {
 	}
 	for _, a := range s.actorList() {
 
-		if a.Alive == false || a.SpawnProtection > 0 || a.Kind == KindVorticonElder {
+		if a.Alive == false || a.SpawnProtection > 0 {
 			continue
 		}
 		hits := s.triggerCapsuleEntities(a)
@@ -1875,7 +1875,13 @@ func (s *Session) applyHazardTiles() {
 		var hit_hazard *components.HazardVolume
 		s.ecs.Store[components.HazardVolume]().Each(func(entity_id ecs.EntityID, h *components.HazardVolume) {
 
-			if hit_hazard != nil {
+			if hit_hazard != nil && hit_hazard.Kind != levels.TileWater {
+				return
+			}
+			if h.Kind == levels.TileWater && (a.thawImmunity > 0 || a.Effect.Kind == EffectFrozen) {
+				return
+			}
+			if h.Kind == levels.TileHazard && a.Kind == KindVorticonElder {
 				return
 			}
 			if has_physics == true {
@@ -1893,29 +1899,8 @@ func (s *Session) applyHazardTiles() {
 			}
 
 		})
-		for _, h := range []*components.HazardVolume{hit_hazard} {
-
-			if h == nil {
-				continue
-			}
-			a.Alive = false
-			a.RespawnTimer = 0.75
-			a.Velocity = maths.Vec3{}
-			a.Momentum = maths.Vec3{}
-			a.SupportVelocity = maths.Vec3{}
-			a.Charge = ChargeNone
-			a.ChargeTimer = 0
-			a.ChargeHit = false
-			a.Reloading = false
-			a.ReloadTimer = 0
-			a.Focus = 0
-			a.path = nil
-			s.events = append(s.events, Event{
-				Tick: s.tick, Type: EventHazard, Actor: a.ID, Slot: a.Owner,
-				Team: a.Team, Point: a.Position,
-			})
-			break
-
+		if hit_hazard != nil {
+			s.contactHazard(a, hit_hazard)
 		}
 
 	}
@@ -1934,7 +1919,7 @@ func (s *Session) updatePickups() {
 		}
 		for _, a := range s.actorList() {
 
-			if a.Alive == false || a.Kind != KindKeen {
+			if a.Alive == false || a.Effect.Kind == EffectFrozen || a.Kind != KindKeen {
 				continue
 			}
 			if s.hasPhysicsTriggers() == true {
@@ -2463,7 +2448,7 @@ func (s *Session) updateLevelTriggers(dt float32) {
 	})
 	for _, a := range s.actorList() {
 
-		if a.Alive == false || a.Kind != KindKeen || a.Owner < 0 {
+		if a.Alive == false || a.Effect.Kind == EffectFrozen || a.Kind != KindKeen || a.Owner < 0 {
 			continue
 		}
 		point_hits := s.triggerPointEntities(a.Position)
@@ -3839,7 +3824,7 @@ func (s *Session) resolveActorCollisions() {
 				continue
 			}
 			body := s.levelWorld.Physics.Body(collider.Body)
-			if body != nil {
+			if body != nil && actor.Effect.Kind != EffectFrozen {
 				actor.Position = body.Position
 			}
 
@@ -3890,6 +3875,12 @@ func (s *Session) resolveActorCollisions() {
 				}
 				pen := min_dist - dist
 				inv_a, inv_b := 1/pa.Mass, 1/pb.Mass
+				if a.Effect.Kind == EffectFrozen {
+					inv_a = 0
+				}
+				if b.Effect.Kind == EffectFrozen {
+					inv_b = 0
+				}
 				total := inv_a + inv_b
 				if total <= 0 {
 					continue
@@ -3970,6 +3961,10 @@ func (s *Session) stepTimers(dt float32) error {
 	for _, a := range s.actorList() {
 
 		a.AlertTimer = max(0, a.AlertTimer-dt)
+		a.thawImmunity = max(0, a.thawImmunity-dt)
+		if a.Effect.Kind != 0 {
+			a.Effect.Age += dt
+		}
 		if a.FireCooldown > 0 {
 			a.FireCooldown -= dt
 		}
@@ -4034,6 +4029,8 @@ func (s *Session) stepTimers(dt float32) error {
 				a.SupportVelocity = maths.Vec3{}
 				a.Yaw = yaw
 				a.Alive = true
+				a.Effect = ActorEffect{}
+				a.thawImmunity = 0
 				a.Dodge = DodgeState{}
 				a.SpecialActive, a.Boosted = false, false
 				a.BounceTime, a.BoostBuffer = 0, 0
@@ -4159,8 +4156,11 @@ func (s *Session) stepCommands(dt float32) error {
 	}
 	for i, a := range actors {
 
-		if a.Alive == false {
+		if a.Alive == false || a.Effect.Kind == EffectFrozen {
 
+			if a.Alive == true {
+				s.stepFrozen(a)
+			}
 			s.tickState.cmds[i] = Command{}
 			s.tickState.firing[i] = false
 			s.tickState.reload[i] = false
@@ -4210,7 +4210,7 @@ func (s *Session) stepMovement(dt float32) error {
 	}
 	for i, a := range actors {
 
-		if a.Alive == false {
+		if a.Alive == false || a.Effect.Kind == EffectFrozen {
 
 			s.tickState.blockedCharge[i] = false
 			continue
@@ -4237,7 +4237,7 @@ func (s *Session) stepCombat(dt float32) error {
 
 	for i, a := range s.actorList() {
 
-		if a.Alive == false || a.Kind != KindKeen || a.Owner < 0 {
+		if a.Alive == false || a.Effect.Kind == EffectFrozen || a.Kind != KindKeen || a.Owner < 0 {
 			continue
 		}
 		s.updateHumanWeapon(a, s.tickState.cmds[i])
@@ -5364,5 +5364,90 @@ func (s *Session) StartElderRelease(id ActorID, duration float32) bool {
 	} else {
 		return false
 	}
+
+}
+
+func (s *Session) stepFrozen(a *Actor) {
+
+	if a.Effect.Age >= FreezeTimeout {
+
+		s.killHazardActor(a)
+		return
+
+	}
+	if a.Owner >= 0 {
+
+		buttons := freezeInput(s.commands[a.Owner])
+		if a.Effect.Age >= FreezeLock && buttons&^a.freezeButtons != 0 {
+			a.Effect.Cracks++
+		}
+		a.freezeButtons = buttons
+
+	} else if a.Effect.Age >= FreezeLock {
+		// Larger enemies break the shell faster.
+		interval := .58 - .25*min(1, a.Profile().Radius)
+		a.Effect.Cracks = uint8((a.Effect.Age - FreezeLock) / interval)
+
+	}
+	if a.Effect.Cracks >= BreakoutPresses {
+
+		a.Effect = ActorEffect{}
+		a.thawImmunity = 1.25
+
+	}
+
+}
+
+func (s *Session) contactHazard(a *Actor, hazard *components.HazardVolume) {
+
+	a.Velocity = maths.Vec3{}
+	a.Momentum = maths.Vec3{}
+	a.SupportVelocity = maths.Vec3{}
+	a.Dodge = DodgeState{}
+	a.Charge = ChargeNone
+	a.ChargeTimer = 0
+	a.ChargeHit = false
+	a.Reloading = false
+	a.ReloadTimer = 0
+	a.Focus = 0
+	a.path = nil
+	switch hazard.Kind {
+
+	case levels.TileWater:
+		a.Effect = ActorEffect{Kind: EffectFrozen}
+		if a.Owner >= 0 {
+			a.freezeButtons = freezeInput(s.commands[a.Owner])
+		}
+		return
+
+	case levels.TileFire:
+		a.Effect = ActorEffect{Kind: EffectBurn}
+
+	case levels.TilePatPat:
+		a.Effect = ActorEffect{Kind: EffectBite, TileIndex: hazard.TileIndex}
+
+	}
+	s.killHazardActor(a)
+
+}
+
+func (s *Session) killHazardActor(a *Actor) {
+
+	a.Alive = false
+	a.Health = 0
+	if a.Kind == KindVorticonElder {
+
+		a.clearElderDebts()
+		s.cancelElderConjures(a.ID)
+
+	}
+	a.RespawnTimer = .75
+	if a.Effect.Kind != 0 {
+		a.RespawnTimer = a.Profile().RespawnTime
+	}
+	s.events = append(s.events, Event{
+		Tick: s.tick, Type: EventHazard, Actor: a.ID, Slot: a.Owner,
+		Team: a.Team, Point: a.Position,
+	})
 
 }

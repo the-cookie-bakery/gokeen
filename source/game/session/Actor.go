@@ -138,6 +138,9 @@ type Actor struct {
 	SpawnProtection float32
 	HitFlash        float32
 	RespawnTimer    float32
+	Effect          ActorEffect
+	freezeButtons   uint8
+	thawImmunity    float32
 	LastAttacker    ActorID
 	VoiceCooldown   float32
 	AlertTimer      float32

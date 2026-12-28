@@ -12,7 +12,7 @@ func HazardTileVolumes(level *Level) []TileVolume {
 		var out []TileVolume
 		for _, tile := range level.Tiles {
 
-			if tile.Kind != TileHazard {
+			if IsHazard(tile.Kind) == false {
 				continue
 			}
 			min := tile.Position.Vector()

@@ -116,6 +116,24 @@ func editorEntityMeta(type_name string) editorEntityInfo {
 			Footprint: maths.V3(1, 1, 1), Color: ui.RGB(0.66, 0.52, 0.32), SortVolume: 1,
 		}
 
+	case levels.TileFire:
+		return editorEntityInfo{
+			Display: "FIRE", Shape: "TRIGGER", SizeLabel: "1X1X1",
+			Footprint: maths.V3(1, 1, 1), Color: ui.RGB(1, .42, .05), SortVolume: 1,
+		}
+
+	case levels.TileWater:
+		return editorEntityInfo{
+			Display: "FREEZING WATER", Shape: "TRIGGER", SizeLabel: "1X1X1",
+			Footprint: maths.V3(1, 1, 1), Color: ui.RGB(.2, .75, 1), SortVolume: 1,
+		}
+
+	case levels.TilePatPat:
+		return editorEntityInfo{
+			Display: "PAT PAT", Shape: "TRIGGER", SizeLabel: "1X1X1",
+			Footprint: maths.V3(1, 1, 1), Color: ui.RGB(.8, .25, .95), SortVolume: 1,
+		}
+
 	case levels.TileHazard:
 		return editorEntityInfo{
 			Display: "HAZARD TILE", Shape: "TRIGGER", SizeLabel: "1X1X1",

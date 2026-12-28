@@ -84,7 +84,7 @@ func (p *Predictor) SetElevators(elevators []ElevatorView) {
 
 func (p *Predictor) Step(cmd Command, dt float32) {
 
-	if p == nil || dt <= 0 || p.Actor.Alive == false {
+	if p == nil || dt <= 0 || p.Actor.Alive == false || p.Actor.Effect.Kind == EffectFrozen {
 		return
 	}
 	p.Actor.Yaw = cmd.Yaw

@@ -49,6 +49,17 @@ func BuildTileMeshes(level *Level, pack *assets.Pack) (visual assets.Mesh, colli
 			mat, ok := pack.TileMaterial(level.Style, tile.Kind)
 			if ok == true {
 
+				if IsHazard(tile.Kind) && tile.Kind != TileHazard {
+
+					mesh, found := pack.Meshes[assets.MeshID(level.Style+"/mesh/block/"+tile.Kind)]
+					if found == false {
+						return assets.Mesh{}, assets.Mesh{}, false, fmt.Errorf("levels.BuildTileMeshes: Missing hazard block %s/%s", level.Style, tile.Kind)
+					}
+					addHazardMesh(vis_by_mat, mesh, tile)
+					continue
+
+				}
+
 				g := vis_by_mat[mat]
 				if g == nil {
 

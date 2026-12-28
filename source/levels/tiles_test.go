@@ -1,5 +1,6 @@
 package levels
 
+import "gokeen/assets"
 import maths "gokeen/engine/mathematics"
 import "encoding/json"
 import "testing"
@@ -56,6 +57,28 @@ func TestKeenTileKindsBuildVisualCollisionAndVolumes(t *testing.T) {
 	poles := PoleTileVolumes(level)
 	if len(poles) != 1 || poles[0].ID != "pole" || poles[0].Min != (maths.Vec3{X: 6, Y: 0, Z: 0}) || poles[0].Max != (maths.Vec3{X: 7, Y: 1, Z: 1}) {
 		t.Fatalf("pole volumes = %+v", poles)
+	}
+
+}
+
+func TestPackedHazardBlocks(t *testing.T) {
+
+	pack, err := assets.LoadEmbedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{TileFire, TileWater, TilePatPat} {
+
+		lvl := &Level{Style: "keen1", Tiles: []TileSpec{{Kind: kind, Position: Vec3{-3, 1, 2}, Rotation: Euler{0, 90, 0}}}}
+		mesh, solid, ok, err := BuildTileMeshes(lvl, pack)
+		if err != nil || ok == false || len(mesh.Submeshes) < 2 || len(solid.Indices) > 0 {
+			t.Fatalf("%s: expected multi-material trigger mesh, got %v", kind, err)
+		}
+		volumes := HazardTileVolumes(lvl)
+		if len(volumes) != 1 || mesh.Bounds.Min.Distance(volumes[0].Min) > .0001 || mesh.Bounds.Max.Distance(volumes[0].Max) > .0001 {
+			t.Fatalf("%s: rotated mesh %v does not fill cell %v", kind, mesh.Bounds, volumes)
+		}
+
 	}
 
 }

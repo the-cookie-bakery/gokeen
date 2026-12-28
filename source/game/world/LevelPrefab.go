@@ -48,13 +48,13 @@ func (p *LevelPrefab) Spawn(spawner scene.Spawner, placement scene.Placement) ([
 					if tile, ok := placement.Properties.(components.TileRef); ok == true {
 
 						if err := spawner.World().Set(entity_id, tile); err == nil {
-							if tile.Kind == "hazard" || tile.Kind == "pole" {
+							if levels.IsHazard(tile.Kind) || tile.Kind == "pole" {
 
 								min := placement.Transform.Position
 								max := min.Add(maths.V3(levels.GridSize, levels.GridSize, levels.GridSize))
-								if tile.Kind == "hazard" {
+								if levels.IsHazard(tile.Kind) == true {
 
-									if err := spawner.World().Set(entity_id, components.HazardVolume{ID: placement.ID, Min: min, Max: max}); err != nil {
+									if err := spawner.World().Set(entity_id, components.HazardVolume{TileIndex: tile.Index, Kind: tile.Kind, ID: placement.ID, Min: min, Max: max}); err != nil {
 
 										return nil, err
 									}

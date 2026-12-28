@@ -179,6 +179,15 @@ FX simulation state:
 
 ## FX Architecture
 
+`arena.HazardEffects` attaches burn particles to animated skeleton joints
+and sizes frozen enclosures from the actor capsule and the locked pose.
+Ice uses the alpha-blended shimmer box pipeline with a frost and fracture
+shader in both main and portal views. `SkinnedInstance.SetTemperature`
+selects frost or ember shading. Hazard block meshes reserve their unused
+UV1 for animation tags and local coordinates (`levels.addHazardMesh`,
+`mesh.vert`). The scene uniform's camera W supplies animation time, and
+eight bite slots drive simultaneous shell closures.
+
 `engine/fx` simulates particles, beams, decals, lights, and blood decals in
 CPU memory. The atlas is procedurally generated (glow, spark, ring, smoke,
 droplet, splat masks, scorch, muzzle, beam, flash, mist, gib, etc.). Blood has

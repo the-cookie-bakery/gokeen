@@ -35,12 +35,25 @@ Rotations are Euler degrees `[pitch, yaw, roll]`; yaw follows
 | `floor`, `wall`, `high`, `cover`, `tunnel` | Solid 1×1×1 block/visual collision cells |
 | `ramp` | Solid ramp with 90° yaw steps |
 | `hazard` | Lethal volume; kills actors outside spawn protection and schedules respawn |
+| `fire` | Keen 1 flame block; lethal contact, burning corpse |
+| `water` | Keen 1 freezing pool; immobilizes the actor in an ice block |
+| `pat_pat` | Keen 1 purple shell; snaps shut and consumes the actor |
 | `platform` | Thin solid slab in the top quarter of the cell |
 | `pole` | Narrow visual-only shaft; climbable with vertical climb command |
 | `light` | Transparent point light or visible emissive 1×1×1 lamp; may share a solid cell |
 
 Tiles are compiled at runtime by `levels.BuildTileMeshes` into separate visual
 and collision meshes. Light tiles feed `TileLightSources` into the renderer.
+
+The three Keen 1 hazard blocks use their packed meshes for display and the
+entire 1 m cell as a non-solid trigger. Spawn protection applies. Lethal
+contact takes priority when an actor touches both water and a lethal tile.
+Water locks the pose for two seconds. Then tap movement, jump or fire five
+times before the five-second timeout. Holding a button does not count as
+repeated presses. Breaking out grants 1.25 seconds of water immunity to
+leave the pool. Enemies struggle automatically. Timeout kills the actor
+and keeps the ice visible until respawn. LAN protocol 15 replicates the
+effect, its age, crack count and the biting tile index.
 
 ## Built-in Entities
 
@@ -378,6 +391,10 @@ and LAN replication.
 - Falling below the world triggers a silent respawn.
 
 ## Test Levels
+
+- `hazard_test`: enclosed third-person room with fire on the left, freezing
+  water straight ahead, and two differently oriented Pat Pats on the right.
+  Press `V` to compare first-person effects.
 
 - **`arena_duel_test`** — two-team arena duel scenario with PvP rules and bot spawner.
 - **`portal_test`** — two sealed rooms separated by a dividing wall, 4 m tall

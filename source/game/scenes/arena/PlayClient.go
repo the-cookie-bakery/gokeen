@@ -144,6 +144,8 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 							audio_director.StartArenaAmbience()
 							audio_director.UpdateAudioListener(level.Spawn.Position.Vector().Add(maths.V3(0, 1.49, 0)), session.AimDirection(hud.ViewYaw, 0))
 							fx_sys := fx.NewSystem(0xC0FFEE)
+							var hazards arenaPres.HazardEffects
+							defer host.Renderer().SetHazardEffects(nil, [8][4]float32{})
 							vm := viewmodel.NewState()
 							var is_last_grounded bool
 							var last_fall_speed float32
@@ -207,7 +209,7 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 									}
 								}
 								new_pos := predictor.Actor.Position
-								if auth.Alive && prev_alive {
+								if auth.Alive && prev_alive && auth.Effect.Kind != session.EffectFrozen {
 
 									off := old_pos.Sub(new_pos)
 									if off.Length() > 1.0 {
@@ -263,12 +265,13 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 									}
 									arenaPres.UpdateRobotVision(fx_sys, mech_sim.World, vision_visuals, actor_lookup)
 									arenaPres.UpdateAlerts(fx_sys, vision_visuals, nil)
+									hazards.Update(host.Renderer(), fx_sys, level, vision_visuals, eye, dt)
 									fx_sys.Build(eye, right, cam_up)
 									fx_sys.BuildBlood(eye, right, cam_up)
 									host.Renderer().SetFX(fx_sys.Additive, fx_sys.Alpha)
 									host.Renderer().SetBlood(fx_sys.Blood)
 									arenaPres.UpdateMechanics(host.Renderer(), latest_elevators, mech_doors, mech_key_doors, mech_pickups, eye, aim, cam_up, w, h, mech_visuals, fx_sys, dt)
-									show_gun := local_visual != nil && human != nil && human.Alive && cam_controller.Mode() != engcamera.ModeThirdPerson
+									show_gun := local_visual != nil && human != nil && human.Alive && human.Effect.Kind != session.EffectFrozen && cam_controller.Mode() != engcamera.ModeThirdPerson
 									if show_gun == true {
 										if model, ok := local_visual.KeenGunModel(); ok == true {
 											gun_inst.SetTransform(model)

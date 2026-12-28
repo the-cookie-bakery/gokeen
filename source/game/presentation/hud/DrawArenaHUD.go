@@ -172,15 +172,46 @@ func DrawArenaHUD(b *ui.Batch, w, h float32, keen_score, alien_score int, winner
 
 	}
 
+	if human != nil && human.Alive && human.Effect.Kind == session.EffectFrozen {
+
+		e := human.Effect
+		msg := fmt.Sprintf("FROZEN  %.1fS", session.FreezeLock-e.Age)
+		if e.Age >= session.FreezeLock {
+			msg = fmt.Sprintf("TAP MOVE, JUMP OR FIRE   %d/%d   %.1fS", e.Cracks, session.BreakoutPresses, max(0, session.FreezeTimeout-e.Age))
+		}
+		width := ui.TextWidth(msg, 2) + 36
+		panel(b, cx-width/2, cy+84, width, 44)
+		b.TextCentered(cx, cy+98, 2, msg, ui.RGB(.62, .93, 1))
+
+	}
+
 	// Respawn overlay.
 	if human != nil && human.Alive == false {
 
-		b.Rect(0, 0, w, h, ui.RGBA(0.04, 0.0, 0.0, 0.46))
+		title := "YOU WERE HIT"
+		tint := ui.RGBA(0.04, 0.0, 0.0, 0.46)
+		ink := ui.ColorRed
+		switch human.Effect.Kind {
+
+		case session.EffectFrozen:
+			title, tint, ink = "FROZEN SOLID", ui.RGBA(.06, .36, .63, .24), ui.RGB(.62, .93, 1)
+
+		case session.EffectBurn:
+			title, tint = "BURNED", ui.RGBA(.94, .15, 0, .2)
+
+		case session.EffectBite:
+			title = "EATEN BY PAT PAT"
+
+		}
+		b.Rect(0, 0, w, h, tint)
 		pw := float32(460)
 		px := cx - pw*0.5
 		py := cy - 62
+		if human.Effect.Kind != 0 {
+			py = h - 154
+		}
 		panel(b, px, py, pw, 124)
-		b.TextCentered(cx, py+20, 3, "YOU WERE HIT", ui.ColorRed)
+		b.TextCentered(cx, py+20, 3, title, ink)
 		b.TextCentered(cx, py+70, 2, fmt.Sprintf("RESPAWNING IN %.1fS", maxf(human.RespawnTimer, 0)), ui.ColorWhite)
 
 	}

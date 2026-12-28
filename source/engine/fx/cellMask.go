@@ -13,6 +13,16 @@ func cellMask(cell uint8, x, y float64) float64 {
 	case CellSpark:
 		return math.Exp(-(x*x*24 + y*y*2.2))
 
+	case CellFlame:
+		t := (y + 1) * .5
+		x += .15 * math.Sin(10*t) * t
+		width := .72 * math.Pow(1-t, .74)
+		return smoothstep(0, .28, t) * smoothstep(width+.04, 0, math.Abs(x))
+
+	case CellIceShard:
+		edge := math.Abs(x+.19*y)*2.1 + math.Abs(y)
+		return smoothstep(.96, .81, edge) * (.72 + .28*smoothstep(-.04, .04, x+.19*y))
+
 	case CellRing:
 		return math.Exp(-math.Pow((r-0.62)/0.075, 2))
 

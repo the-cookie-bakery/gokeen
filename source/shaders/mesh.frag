@@ -152,6 +152,24 @@ void main() {
         }
     }
     vec4 base = texture(baseTexture, vUV0) * material.baseColor * vColor;
+    float time = scene.cameraPosition.w;
+    if (abs(vUV1.x+10001.0)<.25) {
+        vec3 p = vWorldPosition*vec3(8,3,8)-vec3(0,time*4.,0);
+        float warp = noise3(p*.7+vec3(0,time,0));
+        float turbulence = noise3(p+warp*2.7)+.42*noise3(p*2.7+warp*3.);
+        float heat = clamp(.55-vUV1.y+.76*turbulence,0.,1.);
+        if (heat < .19) discard;
+        vec3 flame = mix(vec3(1.3,.018,.002),vec3(3.2,.69,.012),smoothstep(.2,.82,heat));
+        outColor = vec4(mix(flame,vec3(3.8,2.25,.44),pow(heat,6.)),0.);
+        return;
+    }
+    if (abs(vUV1.x+10002.0)<.25) {
+        vec2 p = (vWorldPosition.xz + vWorldPosition.yy)*9.;
+        float wave = sin(p.x+sin(p.y+time*1.6))+cos(p.y-time+sin(p.x+time));
+        float glint = pow(1.-abs(wave)*.5,10.);
+        base.rgb *= .48 + .65*vUV1.y;
+        base.rgb += vec3(.12,.45,.65)*glint*(.17+.83*vUV1.y);
+    }
     if (material.emissive.a < 0.5) {
         // Unlit palette art: encode the linear albedo directly and flag the
         // pixel in alpha so the composite pass skips tone mapping/grade.
@@ -246,6 +264,16 @@ void main() {
     }
 
     // Electrocution: crawling blue/white filaments and a cold fresnel rim.
+    // Negative surface effect codes use the same push space as zap.
+    if (material.effects.x < -1.5) {
+        float rim = pow(1.-abs(dot(normal,viewDir)),2.);
+        color = mix(color,color*vec3(.4,.8,1.)+vec3(.24,.64,.92)*(.3+rim),material.effects.y);
+    } else if (material.effects.x < -.5) {
+        vec3 p = vWorldPosition*vec3(9,4,9)-vec3(0,time*6.,0);
+        float hot = smoothstep(.3,.8,noise3(p+noise3(p*.55)*2.));
+        color *= mix(.18,.75,material.effects.y);
+        color += vec3(2.,.33,.012)*hot*hot*material.effects.y;
+    }
     float zap = clamp(material.effects.x, 0.0, 1.0);
     if (zap > 0.001) {
         float phase = material.effects.y;

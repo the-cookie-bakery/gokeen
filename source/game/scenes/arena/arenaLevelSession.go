@@ -227,6 +227,7 @@ type arenaLevelSession struct {
 	kindLookup       func(session.ActorID) session.ActorKind
 	actorLookup      func(session.ActorID) *session.Actor
 	fxSys            *fx.System
+	hazards          arenaPres.HazardEffects
 	vm               *viewmodel.State
 	audio            *arenaPres.Audio
 	keys             map[int]bool
@@ -265,6 +266,7 @@ func (s *arenaLevelSession) Enter(runtime_loop *runtime.Runtime) error {
 // Exit stops arena ambience.
 func (s *arenaLevelSession) Exit() error {
 
+	s.host.Renderer().SetHazardEffects(nil, [8][4]float32{})
 	s.audio.StopArenaAmbience()
 	return nil
 
@@ -517,12 +519,13 @@ func (s *arenaLevelSession) Render(alpha float32, dt float32) error {
 			}
 			arenaPres.UpdateRobotVision(s.fxSys, s.sim.World, s.visuals, s.actorLookup)
 			arenaPres.UpdateAlerts(s.fxSys, s.visuals, s.showcases)
+			s.hazards.Update(g.Renderer(), s.fxSys, s.level, s.visuals, eye, dt)
 			s.fxSys.Build(eye, right, cam_up)
 			s.fxSys.BuildBlood(eye, right, cam_up)
 			g.Renderer().SetFX(s.fxSys.Additive, s.fxSys.Alpha)
 			g.Renderer().SetBlood(s.fxSys.Blood)
 			arenaPres.UpdateMechanics(g.Renderer(), s.sim.Elevators(), s.sim.Doors(), s.sim.KeyDoors(), s.sim.Pickups(), eye, aim, cam_up, w, h, s.mechVisuals, s.fxSys, dt)
-			show_gun := s.inspect == nil && s.human.Alive && s.camera.Controller.Mode() != engcamera.ModeThirdPerson && s.localVisual != nil
+			show_gun := s.inspect == nil && s.human.Alive && s.human.Effect.Kind != session.EffectFrozen && s.camera.Controller.Mode() != engcamera.ModeThirdPerson && s.localVisual != nil
 			if show_gun == true {
 				if model, ok := s.localVisual.KeenGunModel(); ok == true {
 					s.gunInst.SetTransform(model)

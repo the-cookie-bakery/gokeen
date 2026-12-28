@@ -36,7 +36,7 @@ func UpdateRobotVision(sys *fx.System, space physics.Space, visuals []*Visual, l
 			continue
 		}
 		a := v.actor
-		if a.Alive == false {
+		if a.Alive == false || a.Effect.Kind == session.EffectFrozen {
 			continue
 		}
 		if a.Kind.IsVorticon() == true {

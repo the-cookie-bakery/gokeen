@@ -85,4 +85,6 @@ const (
 	CellLaserMetalB
 	CellFlat
 	CellAlert
+	CellFlame
+	CellIceShard
 )
