@@ -5,12 +5,12 @@ import "os"
 import "path/filepath"
 import "strings"
 
-// fontSourceAssets discovers raw OTF/TTF font files under assets/fonts and
+// fontSourceAssets discovers raw OTF/TTF font files under assets/common/fonts and
 // returns shared source-manifest entries for them.
 func fontSourceAssets(raw_root string) []assets.SourceAsset {
 
 	var out []assets.SourceAsset
-	font_root := filepath.Join(raw_root, "fonts")
+	font_root := filepath.Join(raw_root, "common", "fonts")
 	_ = filepath.WalkDir(font_root, func(path string, d os.DirEntry, err error) error {
 
 		if err == nil {

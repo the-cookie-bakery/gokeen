@@ -29,3 +29,9 @@ var styleDirs = map[string]string{
 	"arena":  "arena",
 	"keen1":  "keen1",
 }
+
+var rawPackDirs = map[string]string{
+	"shared": "common",
+	"arena":  "arena",
+	"keen1":  "keen1",
+}

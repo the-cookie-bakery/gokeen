@@ -190,17 +190,17 @@ changing the engine without reintroducing known failures.
 - `make lint` runs gorify directly and fails on any diagnostic; there is no
   baseline bypass.
 - `source/assets/<style>/assets.json` is generated for audio sources only; raw
-  `.blend` source manifests are generated under `assets/manifests/`.
+  `.blend` source manifests are generated under `assets/<pack>/manifest.json`.
 - Skinned clips/rigs are applied through `engine/animations`; locomotion rigs
   derive foot planting/body motion from speed and phase.
 - Headless asset inspection uses `build/gokeen-showcase` /
-  `tools/capture_showcase.py` with `vulkan.NewHeadless` offscreen targets and
+  `tools/inspect/capture_showcase.py` with `vulkan.NewHeadless` offscreen targets and
   PNG readback. Never add windowed SDL/mouse capture to the showcase helper.
 - Keen is one canonical generated asset
-  (`assets/characters/keen/keen_skinned.blend`, `shared/mesh/character/keen_skinned`)
+  (`assets/common/characters/keen/keen_skinned.blend`, `shared/mesh/character/keen_skinned`)
   with layered body/outfit meshes and a single material set. Team/armor variants
   belong in separate assets rather than duplicated base models. The character
-  profile uses `tools/blender/generate_keen.py`; do not reintroduce legacy
+  profile uses `tools/common/characters/keen.py`; do not reintroduce legacy
   `keen_pogo`, `keen_dead`, or static duplicate blends.
 - Material runtime IDs referenced by style files (for example
   `arena/material/tile/floor` and keen1 style materials) are preserved via
@@ -209,7 +209,7 @@ changing the engine without reintroducing known failures.
   are separate from pack assets; keycard doors/items are real raw `.blend`
   assets (`shared/mesh/door/keycard_<a-h>`,
   `shared/mesh/item/keycard_<a-h>`) with packed textures.
-- The raw SGA OTF under `assets/fonts/standard_galactic_alphabet/` is the only
+- The raw SGA OTF under `assets/common/fonts/standard_galactic_alphabet/` is the only
   approved non-Blender raw asset; keep `license.txt` and `readme.txt` beside it.
   Regenerate `source/engine/ui/galacticGlyphRows.go` with
   `make generate-font`; door/card symbol art must come from the OTF through the

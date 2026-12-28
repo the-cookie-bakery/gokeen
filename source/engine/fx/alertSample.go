@@ -2,7 +2,7 @@ package fx
 
 import "math"
 
-// Match the twelve points and inset ink border of tools/blender/alert.py.
+// Match the twelve points and inset ink border of tools/common/support/alert.py.
 // v increases upwards on camera-facing particle quads.
 func alertSample(u, v float64) (float64, float64, float64, float64) {
 

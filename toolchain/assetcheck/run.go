@@ -1,10 +1,11 @@
 package main
 
+import "gokeen/assets"
 import "gokeen/toolchain/internal/blenderasset"
 import "fmt"
-import "gokeen/assets"
 import "os"
 import "path/filepath"
+import "sort"
 import "strings"
 
 func run(pack_path, level_dir, sources_root, raw_root string) error {
@@ -63,27 +64,31 @@ func run(pack_path, level_dir, sources_root, raw_root string) error {
 							}
 						}
 
-						manifest_dir := filepath.Join(raw_root, "manifests")
-						manifest_entries, err := os.ReadDir(manifest_dir)
-						if err == nil {
+						var manifest_paths []string
+						for style := range pack.Styles {
+
+							if pack_dir, ok := rawPackDirs[string(style)]; ok == true {
+								manifest_paths = append(manifest_paths, filepath.Join(raw_root, pack_dir, "manifest.json"))
+							}
+
+						}
+						sort.Strings(manifest_paths)
+						if len(manifest_paths) != 0 {
 
 							seen_raw := make(map[string]bool)
 							seen_asset_i_ds := make(map[string]bool)
 							raw_assets := 0
 							raw_fonts := 0
 							manifest_styles := make(map[string]bool)
-							for _, entry := range manifest_entries {
+							for _, manifest_path := range manifest_paths {
 
-								if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
-									continue
-								}
-								data, err := os.ReadFile(filepath.Join(manifest_dir, entry.Name()))
+								data, err := os.ReadFile(manifest_path)
 								if err == nil {
 
 									manifest, err := assets.LoadSourceManifest(data)
 									if err == nil {
 										if _, ok := style_dirs[assets.StyleID(manifest.Style)]; ok == false {
-											return fmt.Errorf("main.Run: Raw manifest %s references unknown style %q", entry.Name(), manifest.Style)
+											return fmt.Errorf("main.Run: Raw manifest %s references unknown style %q", manifest_path, manifest.Style)
 										} else {
 
 											manifest_styles[manifest.Style] = true
@@ -96,6 +101,10 @@ func run(pack_path, level_dir, sources_root, raw_root string) error {
 													rel, err := filepath.Rel(raw_root, full_path)
 													if err == nil && strings.HasPrefix(rel, "..") == false {
 
+														pack_dir := rawPackDirs[manifest.Style]
+														if strings.HasPrefix(filepath.ToSlash(rel), pack_dir+"/") == false {
+															return fmt.Errorf("main.Run: Source asset %q is outside raw asset pack %q", asset.ID, pack_dir)
+														}
 														if filepath.Ext(asset.Path) == ".blend" {
 
 															info, stat_err := os.Stat(full_path)
@@ -179,7 +188,7 @@ func run(pack_path, level_dir, sources_root, raw_root string) error {
 
 										}
 									} else {
-										return fmt.Errorf("main.Run: Raw manifest %s: %w", entry.Name(), err)
+										return fmt.Errorf("main.Run: Raw manifest %s: %w", manifest_path, err)
 									}
 
 								} else {
@@ -200,7 +209,7 @@ func run(pack_path, level_dir, sources_root, raw_root string) error {
 										return fmt.Errorf("main.Run: Raw .blend source %q is not listed in any source manifest", rel)
 									}
 								}
-								fmt.Printf("raw assets: %d .blend files, %d font files, %d manifests\n", raw_assets, raw_fonts, len(manifest_entries))
+								fmt.Printf("raw assets: %d .blend files, %d font files, %d manifests\n", raw_assets, raw_fonts, len(manifest_paths))
 
 								audio_assets := 0
 								audio_manifest_path := filepath.Join(sources_root, "common", "assets.json")

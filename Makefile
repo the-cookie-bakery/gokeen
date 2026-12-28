@@ -1,55 +1,60 @@
-.PHONY: generate generate-keen generate-gun generate-font generate-keycards generate-martians generate-vorticons generate-signs test toolchain-test vet build run run-editor check ci assetcheck assetlint levelcheck packcheck lint
+.PHONY: generate generate-keen generate-gun generate-font generate-keycards generate-martians generate-vorticons generate-signs generate-spaceship generate-keen1 generate-keen1-blocks generate-keen1-specials generate-keen1-levels generate-hazards generate-items test toolchain-test vet build run run-editor check ci assetcheck assetlint levelcheck packcheck lint
 
 REPO_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 SOURCE_DIR := $(REPO_ROOT)/source
 TOOLCHAIN_DIR := $(REPO_ROOT)/toolchain
 RAW_ASSETS := $(REPO_ROOT)/assets
 BUILD_DIR := $(REPO_ROOT)/build
+TOOLS_DIR := $(REPO_ROOT)/tools
+PYTHON ?= python3
+GENERATE = $(PYTHON) $(TOOLS_DIR)/generate.py
 
 generate:
 	go generate -C $(SOURCE_DIR) ./assets ./shaders
 
 generate-font:
-	python3 $(REPO_ROOT)/tools/fonts/generate_sga.py
+	$(GENERATE) common font
 
 generate-signs:
-	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_showcase_signs.py
+	$(GENERATE) common props signs
 
-.PHONY: generate-spaceship
 generate-spaceship:
-	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_spaceship.py
+	$(GENERATE) common props spaceship
 
-.PHONY: generate-keen1
 generate-keen1:
-	blender -b --factory-startup --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_keen1.py -- $(REPO_ROOT)
+	$(GENERATE) keen1 blocks --all
+	$(GENERATE) keen1 specials --all
 
-.PHONY: generate-keen1-levels
+generate-keen1-blocks:
+	$(GENERATE) keen1 blocks --all
+
+generate-keen1-specials:
+	$(GENERATE) keen1 specials --all
+
 generate-keen1-levels:
-	python3 -B tools/generate_level01.py
-	@for n in 02 03 04 05 06 07 08 09 10; do python3 -B tools/generate_keen1_levels.py $$n || exit 1; done
+	$(GENERATE) keen1 levels --campaign
 
-.PHONY: generate-hazards
 generate-hazards:
-	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_hazards.py -- $(REPO_ROOT)
+	$(GENERATE) keen1 blocks fire pat_pat water
 
-.PHONY: generate-items
 generate-items:
-	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_items.py -- $(REPO_ROOT)
+	$(GENERATE) common items --all
 
 generate-keen:
-	blender -b --python $(REPO_ROOT)/tools/blender/generate_keen.py -- $(REPO_ROOT)
+	$(GENERATE) common characters --all
 
 generate-gun:
-	blender -b --python $(REPO_ROOT)/tools/blender/generate_gun.py -- $(REPO_ROOT)
-
-generate-martians:
-	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_enemies.py -- $(REPO_ROOT) martians
-
-generate-vorticons:
-	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_enemies.py -- $(REPO_ROOT) vorticons
+	$(GENERATE) common items gun
 
 generate-keycards:
-	python3 $(REPO_ROOT)/tools/blender/generate_keycards.py
+	$(GENERATE) common items keycards
+	$(GENERATE) common doors keycards
+
+generate-martians:
+	$(GENERATE) common enemies martians
+
+generate-vorticons:
+	$(GENERATE) common enemies vorticons
 
 test:
 	go test -C $(SOURCE_DIR) ./...
@@ -59,7 +64,7 @@ toolchain-test:
 	go test -C $(TOOLCHAIN_DIR) ./...
 
 vet:
-	cd $(SOURCE_DIR) && go vet ./...
+	go vet -C $(SOURCE_DIR) ./...
 
 build:
 	mkdir -p $(BUILD_DIR)
@@ -81,18 +86,13 @@ assetcheck:
 	go run -C $(TOOLCHAIN_DIR) ./assetcheck -pack $(SOURCE_DIR)/assets/pack/gokeen.gkp -levels $(SOURCE_DIR)/levels/data -sources $(SOURCE_DIR)/assets
 
 assetlint:
-	go run -C $(TOOLCHAIN_DIR) ./assetimport lint --blender blender $(shell find $(RAW_ASSETS) -name '*.blend' | sort)
+	$(PYTHON) $(TOOLS_DIR)/inspect/assetlint.py
 
 levelcheck:
 	go run -C $(TOOLCHAIN_DIR) ./levelcheck -pack $(SOURCE_DIR)/assets/pack/gokeen.gkp -levels $(SOURCE_DIR)/levels/data
 
 packcheck:
-	@tmp=$$(mktemp -d); \
-	go run -C $(TOOLCHAIN_DIR) ./assetconv -pack $$tmp/gokeen.gkp -levels $$tmp/levels -sources $(SOURCE_DIR)/assets -raw $(RAW_ASSETS) -blender blender -report $$tmp/asset-report.json; \
-	cmp -s $$tmp/gokeen.gkp $(SOURCE_DIR)/assets/pack/gokeen.gkp || { echo "pack rebuild is not deterministic"; rm -rf $$tmp; exit 1; }; \
-	cmp -s $$tmp/asset-report.json $(BUILD_DIR)/asset-report.json || { echo "asset report rebuild is not deterministic"; rm -rf $$tmp; exit 1; }; \
-	rm -rf $$tmp
-	echo "pack rebuild matches committed pack"
+	$(PYTHON) $(TOOLS_DIR)/inspect/check_pack.py
 
 lint:
 	cd $(SOURCE_DIR) && gorify .

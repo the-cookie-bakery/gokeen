@@ -120,7 +120,7 @@ source/                   Game runtime, engine, editor, levels, and embedded pac
   levels/                 Level schema, built-in registry, and level data
   assets/                 Embedded asset pack and generated sources
 toolchain/                Asset compiler, importer, checker, and level validator
-tools/                    Blender generators, font tools, and capture helpers
+tools/                    Pack-owned generators, shared helpers, and inspection utilities
 Makefile                  Project build, validation, generation, and lint targets
 ```
 

@@ -19,3 +19,9 @@ func main() {
 	}
 
 }
+
+var rawPackDirs = map[string]string{
+	"shared": "common",
+	"arena":  "arena",
+	"keen1":  "keen1",
+}

@@ -297,7 +297,7 @@ the `rules.runtime: "session"` runtime.
   `source/assets/<style>/style.json`, compiles every raw `.blend` asset through
   `toolchain/internal/blenderasset`, adds the procedural arena collision/layout
   and deterministic synthesized audio, writes raw source manifests under
-  `assets/manifests/`, writes the generated audio manifest under
+  `assets/<pack>/manifest.json` (one per common, arena or keen1 pack), writes the generated audio manifest under
   `source/assets/common/assets.json`, and atomically writes the pack, golden
   SHA-256 hash, and asset report.
 - `source/assets/<style>/` contains only `style.json`; generated audio WAVs live
