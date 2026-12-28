@@ -125,6 +125,33 @@ changing the engine without reintroducing known failures.
   elevator momentum; `gokeen-levelcheck` scans every JSON in the level
   directory.
 
+## Robot Vision and Searchlight
+
+- Robot detection is a 45 degree horizontal FOV (±22.5 degrees, `RobotFovHalfAngle`)
+  with 18 m range and a world raycast for line of sight. Only enemies visible
+  inside that cone may lock, extend, or resume a focus. Sight and plasma aim
+  rays run from the robot eye to the target's `FocusPoint()` (Keen's eye, not
+  body centre), so half-height cover does not block an exposed head; use the
+  same test in presentation `robotVisualTargetVisible`.
+- Focus lock flow: patrol → 1 s aim delay (`RobotAimDelay`) → plasma bursts.
+  Visibility loss stops firing and yaw tracking immediately while retaining
+  `Focus` and counting `RobotLostTimer`; at `RobotLostSightTime` (5 s) clear
+  focus and return to patrol. Reacquisition resets the lost timer without
+  restarting the aim delay.
+- Robot damage calls `robotReactToHit` after subtracting health: yaw snaps
+  toward the reversed shot direction (or attacker position when direction is
+  zero). A hit from the already focused target keeps aim progress; any other
+  hit clears the old target so normal FOV acquisition runs from the new facing.
+- `Focus` uses the robot's `target.ID + 1` sentinel (player IDs start at zero).
+  Presentation derives searchlight/laser state from replicated `Focus` and
+  `Yaw`; no snapshot protocol field is required for robot vision.
+- The red searchlight is a world-space additive FX overlay clipped by the
+  filtered collision space through a raycast fan (17 columns × 6 pitches). The
+  laser is a persistent camera-facing overlay beam clipped at the first world
+  hit; both live in `fx.System` overlay lists so portal-view FX clones include
+  them automatically. Add `CellFlat` rather than reusing a shaped atlas cell
+  for arbitrary overlay triangles.
+
 ## Aiming and Third-Person Crosshair
 
 - Third-person human commands carry the camera crosshair ray (`HasAimRay`,

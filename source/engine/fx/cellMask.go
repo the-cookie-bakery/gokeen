@@ -150,6 +150,9 @@ func cellMask(cell uint8, x, y float64) float64 {
 		a, _, _, _ := laserBurnSample(cell, x, y)
 		return a
 
+	case CellFlat:
+		return 1
+
 	default:
 		return 0
 

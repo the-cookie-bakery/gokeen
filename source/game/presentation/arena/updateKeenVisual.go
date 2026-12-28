@@ -18,6 +18,7 @@ func updateKeenVisual(v *Visual, scale, offset_y, dt float32) {
 
 	v.tickImpulses(dt)
 	a := v.actor
+	rot := actorVisualRotation(a)
 	speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
 	if a.Alive == false {
 
@@ -31,6 +32,36 @@ func updateKeenVisual(v *Visual, scale, offset_y, dt float32) {
 		} else {
 			v.keen.SetClip(levels.StateDie)
 		}
+		v.keen.Update(dt)
+
+	} else if a.Dodge.Remaining > 0 {
+
+		v.reading = keenReading{}
+		v.keenBase = nil
+		v.landTTL, v.deadFor, v.airTime = 0, 0, 0
+		state := levels.StateDodgeForward
+		yaw := session.YawFromDirection(a.Dodge.Travel)
+		switch a.Dodge.Direction {
+
+		case session.DodgeBackward:
+
+			state = levels.StateDodgeBackward
+			yaw += maths.Pi
+
+		case session.DodgeLeft:
+
+			state = levels.StateDodgeLeft
+			yaw += maths.Pi / 2
+
+		case session.DodgeRight:
+
+			state = levels.StateDodgeRight
+			yaw -= maths.Pi / 2
+
+		}
+		rot = maths.QFromAxisAngle(maths.V3(0, 1, 0), -yaw+actorVisualYawOffset(a.Kind))
+		v.keen.SetHeadPitch(0)
+		v.keen.SetLocalPose(v.keen.SampleClip(state, a.DodgePhase()*v.keen.ClipDuration(state)))
 		v.keen.Update(dt)
 
 	} else if a.SpecialActive == true {
@@ -156,7 +187,6 @@ func updateKeenVisual(v *Visual, scale, offset_y, dt float32) {
 		flash = clampValue(a.HitFlash/0.16, 0, 1)
 	}
 	v.keen.SetFlash(flash)
-	rot := actorVisualRotation(a)
 	model := maths.M4Translate(a.Position.Add(maths.V3(0, offset_y, 0))).
 		Mul(maths.M4Rotation(rot)).
 		Mul(maths.M4Scale(maths.V3(scale, scale, scale)))

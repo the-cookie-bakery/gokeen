@@ -1,5 +1,6 @@
 package session
 
+import maths "gokeen/engine/mathematics"
 import "gokeen/levels"
 import "testing"
 
@@ -121,7 +122,7 @@ func TestRobotFiresPlasmaBurstAndDamagesKeen(t *testing.T) {
 
 	spawn := mathsV3(0, .05, 0)
 	s, err := New(Config{Players: []PlayerConfig{{Name: "Keen"}}, RobotCount: 1}, flatWorld(), levels.Rules{}, spawn, []SpawnMarker{
-		{Kind: KindKeen, Position: spawn}, {Kind: KindRobot, Position: mathsV3(0, .05, -8)},
+		{Kind: KindKeen, Position: spawn}, {Kind: KindRobot, Position: mathsV3(0, .05, -8), Yaw: maths.Pi},
 	})
 	if err != nil {
 		t.Fatal(err)

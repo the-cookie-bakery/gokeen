@@ -88,6 +88,21 @@ An equipped pogo absorbs the impact. Otherwise, landings above 14 m/s
 relative to the supporting surface damage Keen outside spawn protection.
 Hazards and falls out of the world retain their usual effects.
 
+### Directional dodge
+
+With Keen grounded and the pogo stowed, press either Alt key plus `W`, `A`,
+`S` or `D` to roll forward, left, backward or right. Diagonals travel the
+same distance. The direction locks at takeoff, so turning the camera during
+a roll does not steer it. Release Alt before starting another roll.
+
+On level ground a roll covers 4 m in 400 ms. The first 300 ms evade combat
+hits: hitscan shots and plasma continue through Keen and can hit actors
+behind him. The last 100 ms are vulnerable. There is an 800 ms cooldown
+after recovery. Reloads can start or continue mid-roll; firing, jumping and
+equipping the pogo are locked until recovery ends. Walls, closed doors,
+hazards and fall damage still apply. The camera dips in first person and
+keeps the horizon level in both views.
+
 ### Switches
 
 `switch` has a trigger volume, `link`, optional `cooldown`, and `once`.
@@ -224,7 +239,7 @@ The session pulse rifle is hitscan with magazine/reload/cooldown:
 Core mechanics in `gameplay/session`:
 
 - Fixed 120 Hz ticks driven by the runtime clock accumulator.
-- Human/bot commands: forward, strafe, yaw, pitch, jump, special, fire, reload, climb.
+- Human/bot commands: forward, strafe, yaw, pitch, jump, special, dodge, fire, reload, climb.
 - Actor capsule collision, actor-actor separation, respawn/spawn protection.
 - Keen tucks his legs at the apex and extends them on descent. Ground contact
   plants both feet and starts an eight-frame landing recovery. The first two
@@ -256,12 +271,27 @@ Core mechanics in `gameplay/session`:
   when focused: claws raised, pistol leveled, or head drawn back to spit.
   Guards jump high to intercept targets and slash at close range. Ninjas run
   faster and leap into claw strikes. Grunts fire a zap pistol within 16 m.
-  The robot patrols and scans until it has line of sight, then fires
-  three-round green plasma bursts (8 damage, 17 m/s). Mothers spit fire within 8 m; a hit ignites the target for four
+  The robot has a 45 degree horizontal field of view (±22.5 degrees from its
+  head axis) and 18 m sight range, both clipped by world geometry. Sight and
+  plasma aim use the robot's eye and the target's focus point (Keen's eye), so
+  low cover can block the torso while leaving an exposed head visible. While
+  patrolling it projects a red searchlight wedge onto the floor and walls in
+  front of it. A visible enemy inside the cone locks its focus: the searchlight
+  morphs into a red laser pointer during a 1 s aim delay, then the robot fires
+  three-round green plasma bursts (8 damage, 17 m/s). While the focused target
+  stays in view the robot follows it; when the target leaves the cone or line
+  of sight the robot stops following and firing, keeps the laser on the target's
+  last-seen position, and resumes if the target reappears within 5 s. After 5 s
+  without visibility it clears its focus, morphs the laser back into the
+  searchlight, and returns to patrol. Taking damage snaps the robot to face the
+  direction the shot came from; if that attacker is visible in the cone it
+  acquires them through the normal aim delay, while a hit from its already
+  focused target preserves current aim progress. Mothers spit fire within 8 m; a hit ignites the target for four
   damage ticks over 1.8 s. Burns refresh rather than stack. All four have
   jump and landing animations, but only guards and ninjas initiate jumps.
-  LAN protocol 12 also carries special input, equipment and bounce timing,
-  jump button state and reserve ammunition.
+  LAN protocol 13 carries special and dodge input, equipment and bounce
+  timing, jump button state, reserve ammunition, dodge direction, button
+  latch and timers for movement prediction.
 - Pickups/keys/key doors, switches, elevators, hazards, poles, checkpoints.
 - Level/sublevel exits produce `Transition` values; solo/playtest follow them.
 - LAN hosts currently ignore live level transitions (clients receive only the
@@ -297,6 +327,10 @@ and LAN replication.
 - **`keycard_test`** — a large central hub surrounded by eight staged locked
   rooms (A–H). Keycard A sits in the hub, and each unlocked room holds the next
   card; all doors are 2m wide x 4m tall and swing open on hinges.
+- **`dodge_test`** — third-person practice area with floor markers 4 m apart.
+  Go left around the divider for Vorticon gunfire or right for robot plasma.
+  Fire a few rounds, then reload while rolling between cover. The pogo pickup
+  is behind the right-hand cover near spawn.
 - **`pogostick_test`** — third-person playground. Walk forward for the stick,
   turn around for the pickup lineup, or head left for keycards and 1 m and
   3 m jumps. The central 5 m and 9 m ledges test boost timing and mid-air
@@ -311,7 +345,8 @@ and LAN replication.
   objectives. Each row displays one asset kind (Keen, Yorp, Garg, Vorticons,
   Robot) and columns run left to right through the canonical and specialized
   animation states: `idle, walk, run, jump, land, think, alert,
-  aim, attack, hurt, conk, die, dead, special, special_jump, special_land`. Cells without a matching
+  aim, attack, hurt, conk, die, dead, special, special_jump, special_land,
+  dodge_forward, dodge_backward, dodge_left, dodge_right`. Cells without a matching
   state for a row are intentionally left empty. Robot `walk` and `run` show
   the same authored wheel cycle.
 

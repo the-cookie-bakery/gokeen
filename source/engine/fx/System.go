@@ -724,18 +724,20 @@ func (s *System) LightningArc(start, end maths.Vec3, seed uint64, width, life fl
 }
 
 type System struct {
-	particles  []particle
-	decals     []decal
-	beams      []beam
-	lights     []lightPulse
-	blobs      []blobShadow
-	bloodDrops []bloodDrop
-	blood      []bloodStain
-	Additive   []Vertex
-	Alpha      []Vertex
-	Blood      []BloodVertex
-	rng        uint64
-	time       float32
+	particles    []particle
+	decals       []decal
+	beams        []beam
+	lights       []lightPulse
+	blobs        []blobShadow
+	bloodDrops   []bloodDrop
+	blood        []bloodStain
+	Additive     []Vertex
+	Alpha        []Vertex
+	Blood        []BloodVertex
+	overlay      []Vertex
+	overlayBeams []OverlayBeam
+	rng          uint64
+	time         float32
 	// GoreScale scales blood particle/mist/decal counts: 1 full, 0.5 reduced,
 	// 0 disabled (callers skip spawning gore entirely at zero).
 	GoreScale float32
@@ -1274,6 +1276,28 @@ func (s *System) AddBlobShadow(pos, normal maths.Vec3, radius, alpha float32) {
 // Build emits camera-facing particle quads and surface-aligned decals into the
 // additive and alpha vertex batches for this frame. Alpha geometry is sorted
 // back-to-front so smoke and decals layer consistently.
+// SetOverlay replaces the persistent per-frame additive triangle geometry.
+// Portal view FX clones inherit the overlay and build their own camera-space
+// vertex batch from it.
+func (s *System) SetOverlay(verts []Vertex) {
+
+	if s == nil {
+		return
+	}
+	s.overlay = append(s.overlay[:0], verts...)
+
+}
+
+// SetOverlayBeams replaces the persistent camera-facing additive beams.
+func (s *System) SetOverlayBeams(beams []OverlayBeam) {
+
+	if s == nil {
+		return
+	}
+	s.overlayBeams = append(s.overlayBeams[:0], beams...)
+
+}
+
 func (s *System) Build(camera_pos, camera_right, camera_up maths.Vec3) {
 
 	if s == nil {
@@ -1459,6 +1483,45 @@ func (s *System) Build(camera_pos, camera_right, camera_up maths.Vec3) {
 
 		}
 
+	}
+	for _, b := range s.overlayBeams {
+
+		dir := b.End.Sub(b.Start)
+		length := dir.Length()
+		if length < 1e-4 {
+			continue
+		}
+		dir = dir.Scale(1 / length)
+		mid := b.Start.Add(b.End).Scale(0.5)
+		view := camera_pos.Sub(mid)
+		side_dir := dir.Cross(view)
+		if side_dir.LengthSquared() < 1e-8 {
+			side_dir = camera_right
+		}
+		side_dir = side_dir.Normalize()
+		u0, v0, u1, v1 := cellUV(CellBeam)
+		const segments = 4
+		for i := 0; i < segments; i++ {
+
+			f0 := float32(i) / segments
+			f1 := float32(i+1) / segments
+			p0 := b.Start.Add(dir.Scale(length * f0))
+			p1 := b.Start.Add(dir.Scale(length * f1))
+			w0 := b.Width * (0.5 - 0.18*f0)
+			w1 := b.Width * (0.5 - 0.18*f1)
+			va := v0 + (v1-v0)*f0
+			vb := v0 + (v1-v0)*f1
+			a := p0.Sub(side_dir.Scale(w0))
+			bb := p0.Add(side_dir.Scale(w0))
+			c := p1.Add(side_dir.Scale(w1))
+			d := p1.Sub(side_dir.Scale(w1))
+			s.Additive = appendQuads(s.Additive, a, bb, c, d, u0, va, u1, vb, b.Color, [2]float32{0, 0.05})
+
+		}
+
+	}
+	if len(s.overlay) > 0 {
+		s.Additive = append(s.Additive, s.overlay...)
 	}
 
 }

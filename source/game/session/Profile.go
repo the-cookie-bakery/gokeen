@@ -1,15 +1,19 @@
 package session
 
 type Profile struct {
-	Kind         ActorKind
-	Radius       float32
-	Height       float32
-	EyeHeight    float32
-	MoveSpeed    float32
-	Acceleration float32
-	AirControl   float32
-	JumpSpeed    float32
-	Gravity      float32
+	Kind            ActorKind
+	Radius          float32
+	Height          float32
+	EyeHeight       float32
+	MoveSpeed       float32
+	Acceleration    float32
+	AirControl      float32
+	JumpSpeed       float32
+	DodgeDistance   float32
+	DodgeDuration   float32
+	DodgeProtection float32
+	DodgeCooldown   float32
+	Gravity         float32
 	// AirDrag is the exponential decay rate of inherited momentum in air.
 	// GroundFriction is the linear deceleration of inherited momentum on ground.
 	AirDrag        float32

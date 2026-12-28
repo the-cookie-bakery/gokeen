@@ -60,6 +60,7 @@ renderer, `vulkan.NewHeadless`) or the wrapper:
 ```sh
 python3 tools/capture_showcase.py --ids keen_idle --angles 0,90,180,270
 python3 tools/capture_showcase.py --ids keen_special,keen_special_jump,keen_special_land --angles 0,90
+python3 tools/capture_showcase.py --ids keen_dodge_forward,keen_dodge_backward,keen_dodge_left,keen_dodge_right --angles 0,90 --frames 8
 python3 tools/capture_showcase.py --level pogostick_test --ids pizza,battery,pogostick,keycard_a --distance 1.45 --fov 48
 ```
 
@@ -267,6 +268,11 @@ Current clip vocabularies are:
   sequence. See `references/artstyle/characters/keen-reads.gif`.
   `special`, `special_jump` and `special_land` show Keen riding, boosting
   and compressing on contact. The state names are character-independent.
+  `dodge_forward`, `dodge_backward`, `dodge_left` and `dodge_right` rotate the
+  tucked body around the pelvis. `generate_keen.py` bakes vertical contact
+  from the evaluated mesh at every sample. The 48-frame clips play at 30 fps
+  for inspection in the gallery. Gameplay samples them over 400 ms, one
+  frame per simulation tick, with horizontal motion supplied by the session.
 - Yorp: `idle/walk/run/jump/land/think/alert/attack/hurt/conk/die/dead`
 - Garg: `idle/walk/run/jump/land/think/alert/aim/attack/hurt/die/dead`
 - Robot: `idle/walk/run/think/alert/aim/attack/hurt/die/dead`

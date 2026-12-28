@@ -24,6 +24,7 @@ func applyPredictedLocal(dst *session.Actor, predictor *session.Predictor, offse
 
 				dst.Position, dst.Velocity, dst.Yaw, dst.Pitch, dst.Grounded = pos, vel, yaw, pitch, grounded
 				dst.SpecialActive, dst.Boosted, dst.BounceTime = predictor.Actor.SpecialActive, predictor.Actor.Boosted, predictor.Actor.BounceTime
+				dst.Dodge = predictor.Actor.Dodge
 
 			}
 			return

@@ -718,7 +718,7 @@ func (s *Session) botCommand(a *Actor, dt float32) Command {
 		}
 
 	} else {
-		return s.robotCommand(a)
+		return s.robotCommand(a, dt)
 	}
 
 }
@@ -1047,7 +1047,7 @@ func (s *Session) resolveAlienAttacks() {
 
 func (s *Session) updateHumanWeapon(a *Actor, cmd Command) {
 
-	is_fire, is_reload := cmd.Fire && a.SpecialActive == false, cmd.Reload
+	is_fire, is_reload := cmd.Fire && a.SpecialActive == false && a.Dodge.Remaining <= 0, cmd.Reload
 
 	if a.Weapon.Magazine <= 0 {
 		return
@@ -1116,7 +1116,6 @@ func (s *Session) fillMagazine(a *Actor) {
 
 func (s *Session) fireHitscan(a *Actor, cmd Command) {
 
-	const max_portal_jumps = 4
 	origin := a.Eye()
 	dir := AimDirection(a.Yaw, a.Pitch)
 	if cmd.HasAimRay == true && cmd.AimDirection.LengthSquared() > 1e-8 {
@@ -1130,7 +1129,16 @@ func (s *Session) fireHitscan(a *Actor, cmd Command) {
 		}
 
 	}
-	remaining := a.Weapon.Range
+	s.traceHitscan(a, dir, a.Weapon)
+
+}
+
+// Player and enemy shots use the same path through evading actors and portals.
+func (s *Session) traceHitscan(a *Actor, dir maths.Vec3, weapon WeaponSpec) {
+
+	const max_portal_jumps = 4
+	origin := a.Eye()
+	remaining := weapon.Range
 	var segments []shotSegment
 	var final_target *Actor
 	final_point := origin
@@ -1281,9 +1289,9 @@ func (s *Session) fireHitscan(a *Actor, cmd Command) {
 	if final_target == nil {
 		return
 	}
-	damage := float32(a.Weapon.Damage)
+	damage := float32(weapon.Damage)
 	if final_headshot == true {
-		damage *= a.Weapon.HeadMultiplier
+		damage *= weapon.HeadMultiplier
 	}
 	s.applyDamage(final_target, a, int(math.Round(float64(damage))), final_headshot, final_point, final_dir)
 
@@ -1299,7 +1307,7 @@ func (s *Session) applyDamage(target, attacker *Actor, damage int, is_headshot b
 		return 0
 	} else if target.Team.Enemy(attacker.Team) == false && s.friendlyFire == false {
 		return 0
-	} else if target.SpawnProtection > 0 {
+	} else if target.SpawnProtection > 0 || target.Evading() {
 		return 0
 	} else {
 
@@ -1310,6 +1318,9 @@ func (s *Session) applyDamage(target, attacker *Actor, damage int, is_headshot b
 		target.Health -= actual
 		target.HitFlash = 0.16
 		target.LastAttacker = attacker.ID
+		if target.Health > 0 {
+			s.robotReactToHit(target, attacker, direction)
+		}
 		if point.LengthSquared() == 0 {
 			point = target.Center()
 		}
@@ -2478,6 +2489,7 @@ func (s *Session) updateLevelTriggers(dt float32) {
 					out_dir = AimDirection(d.DestYaw, 0)
 				}
 				a.Yaw = YawFromDirection(out_dir)
+				a.Dodge.Remaining = 0
 				a.Pitch = 0
 				a.Grounded = false
 				s.clearDoorInsideFor(a.ID)
@@ -3662,14 +3674,8 @@ func (s *Session) AddSystem(system ecs.System) {
 
 func (s *Session) moveActor(a *Actor, cmd Command, dt float32, is_pole_active bool) bool {
 
-	forward := maths.V3(float32(math.Sin(float64(cmd.Yaw))), 0, -float32(math.Cos(float64(cmd.Yaw)))).Normalize()
-	right := forward.Cross(maths.V3(0, 1, 0)).Normalize()
-	wish := forward.Scale(cmd.Forward).Add(right.Scale(cmd.Strafe))
-	if wish.LengthSquared() > 1 {
-		wish = wish.Normalize()
-	}
+	wish := a.movementInput(cmd, dt)
 	charging := a.Kind == KindGarg && a.Charge == ChargeDashing
-	a.updateSpecial(cmd, dt)
 	was_airborne := a.Grounded == false
 	down_speed := -a.Velocity.Y - a.Momentum.Y
 	prev_y := a.Position.Y
@@ -3924,6 +3930,7 @@ func (s *Session) stepTimers(dt float32) error {
 				a.SupportVelocity = maths.Vec3{}
 				a.Yaw = yaw
 				a.Alive = true
+				a.Dodge = DodgeState{}
 				a.SpecialActive, a.Boosted = false, false
 				a.BounceTime, a.BoostBuffer = 0, 0
 				a.Health = health
@@ -3938,6 +3945,10 @@ func (s *Session) stepTimers(dt float32) error {
 				a.ChargeTimer = 0
 				a.ChargeHit = false
 				a.Focus = 0
+				a.RobotState = RobotPatrol
+				a.RobotAimTimer = 0
+				a.RobotLostTimer = 0
+				a.RobotLastSeen = maths.Vec3{}
 				a.path = nil
 				a.repathTimer = 0
 				a.SpawnProtection = s.spawnProtectionFor(1.5)
@@ -4324,11 +4335,17 @@ func (s *Session) vorticonAttack(a, target *Actor, distance float32) {
 		return
 	}
 	dir := delta.Normalize()
+	a.AttackCooldown = delay
+	if event == EventShot {
+
+		s.traceHitscan(a, dir, WeaponSpec{Range: reach, Damage: damage, HeadMultiplier: 1})
+		return
+
+	}
 	s.events = append(s.events, Event{
 		Tick: s.tick, Type: event, Actor: a.ID, Target: target.ID, Team: a.Team,
 		Origin: origin, Direction: dir, Point: point,
 	})
-	a.AttackCooldown = delay
 	if s.applyDamage(target, a, damage, false, point, dir) > 0 && target.Alive && event == EventVorticonSpit {
 		target.burnSource, target.burnTicks, target.burnTimer = a.ID, 4, .45
 	}
@@ -4359,73 +4376,206 @@ func (s *Session) tickBurn(a *Actor, dt float32) {
 
 }
 
-func (s *Session) robotCommand(a *Actor) Command {
+func (s *Session) robotCommand(a *Actor, dt float32) Command {
 
-	var target *Actor
-	nearest := float32(18)
+	if a.RobotState == RobotAim {
+
+		target := s.Actor(a.Focus - 1)
+		if target == nil || target.Alive == false || target.Team.Enemy(a.Team) == false {
+
+			s.resetRobotTarget(a)
+			return s.robotPatrolCommand(a)
+
+		}
+		visible := s.robotTargetVisible(a, target)
+		if visible == true {
+
+			a.RobotLostTimer = 0
+			a.RobotLastSeen = target.FocusPoint()
+
+		} else {
+
+			a.RobotLostTimer += dt
+			if a.RobotLostTimer >= RobotLostSightTime {
+
+				s.resetRobotTarget(a)
+				return s.robotPatrolCommand(a)
+
+			}
+
+		}
+		if a.RobotAimTimer > 0 {
+
+			a.RobotAimTimer -= dt
+			if a.RobotAimTimer < 0 {
+				a.RobotAimTimer = 0
+			}
+
+		}
+		if visible == true {
+			return Command{Yaw: YawFromDirection(target.Position.Sub(a.Position))}
+		} else {
+			return Command{Yaw: a.Yaw}
+		}
+
+	}
+	target := s.robotFindTarget(a)
+	if target != nil {
+
+		// Zero is the unattached sentinel, while player IDs start at zero.
+		a.Focus = target.ID + 1
+		a.RobotState = RobotAim
+		a.RobotAimTimer = RobotAimDelay
+		a.RobotLostTimer = 0
+		a.RobotLastSeen = target.FocusPoint()
+		a.AttackCooldown = 0
+		a.burstLeft = 0
+		return Command{Yaw: YawFromDirection(target.Position.Sub(a.Position))}
+
+	} else {
+		return s.robotPatrolCommand(a)
+	}
+
+}
+
+func (s *Session) robotPatrolCommand(a *Actor) Command {
+
+	// Alternate between a short patrol and scanning in place.
+	phase := (s.time + float32(a.ID)) * 0.25
+	if phase-float32(int(phase)) > .7 {
+		return Command{Yaw: a.Yaw}
+	} else {
+
+		yaw := a.Yaw
+		if s.World != nil {
+			if _, blocked := s.World.Raycast(maths.NewRay(a.Center(), maths.QFromAxisAngle(maths.V3(0, 1, 0), -yaw).Rotate(maths.V3(0, 0, -1))), 1.15); blocked == true {
+				yaw += maths.Pi / 2
+			}
+		}
+		return Command{Yaw: yaw, Forward: .65}
+
+	}
+
+}
+
+func (s *Session) robotReactToHit(target, attacker *Actor, direction maths.Vec3) {
+
+	if target == nil || attacker == nil || target.Kind != KindRobot || target.Alive == false {
+		return
+	}
+	source := maths.V3(-direction.X, 0, -direction.Z)
+	if source.LengthSquared() < 1e-6 {
+
+		source = attacker.Position.Sub(target.Position)
+		source.Y = 0
+
+	}
+	if source.LengthSquared() < 1e-6 {
+		return
+	}
+	target.Yaw = YawFromDirection(source)
+	if target.Focus == attacker.ID+1 && target.RobotState == RobotAim {
+
+		target.RobotLostTimer = 0
+		target.RobotLastSeen = attacker.FocusPoint()
+
+	} else {
+		s.resetRobotTarget(target)
+	}
+
+}
+
+func (s *Session) resetRobotTarget(a *Actor) {
+
+	a.Focus = 0
+	a.burstLeft = 0
+	a.AttackCooldown = 0
+	a.RobotState = RobotPatrol
+	a.RobotAimTimer = 0
+	a.RobotLostTimer = 0
+	a.RobotLastSeen = maths.Vec3{}
+
+}
+
+func (s *Session) robotFindTarget(a *Actor) *Actor {
+
+	var best *Actor
+	nearest := float32(RobotVisionRange)
 	for _, other := range s.actorList() {
 
 		if other.Alive == false || other.Team.Enemy(a.Team) == false {
 			continue
 		}
-		dist := a.Eye().Distance(other.Center())
-		if dist < nearest && s.hasClearShot(a.Eye(), other.Center(), dist) {
-			target, nearest = other, dist
+		dist := a.Eye().Distance(other.FocusPoint())
+		if dist < nearest && s.robotTargetVisible(a, other) == true {
+
+			best = other
+			nearest = dist
+
 		}
 
 	}
-	if target == nil {
+	return best
 
-		a.Focus, a.burstLeft = 0, 0
-		// Alternate between a short patrol and scanning in place.
-		phase := (s.time + float32(a.ID)) * 0.25
-		if phase-float32(int(phase)) > .7 {
-			return Command{Yaw: a.Yaw}
-		} else {
+}
 
-			yaw := a.Yaw
-			if s.World != nil {
-				if _, blocked := s.World.Raycast(maths.NewRay(a.Center(), maths.QFromAxisAngle(maths.V3(0, 1, 0), -yaw).Rotate(maths.V3(0, 0, -1))), 1.15); blocked == true {
-					yaw += maths.Pi / 2
+func (s *Session) robotTargetVisible(a *Actor, target *Actor) bool {
+
+	if a != nil && target != nil && target.Alive == true && target.Team.Enemy(a.Team) == true {
+
+		eye := a.Eye()
+		point := target.FocusPoint()
+		delta := point.Sub(eye)
+		dist := delta.Length()
+		if dist <= float32(RobotVisionRange) {
+
+			flat := maths.V3(delta.X, 0, delta.Z)
+			flat_len := flat.Length()
+			if flat_len > 1e-4 {
+
+				forward := a.Direction()
+				cos_angle := flat.Dot(forward) / flat_len
+				if cos_angle < float32(math.Cos(float64(RobotFovHalfAngle))) {
+					return false
 				}
+
 			}
-			return Command{Yaw: yaw, Forward: .65}
+			return s.hasClearShot(eye, point, dist)
 
+		} else {
+			return false
 		}
 
+	} else {
+		return false
 	}
-	if a.Focus != target.ID+1 {
-		// Zero is the unattached sentinel, while player IDs start at zero.
-		a.Focus, a.burstLeft = target.ID+1, 0
-		if a.AttackCooldown < .6 {
-			a.AttackCooldown = .6
-		}
-
-	}
-	return Command{Yaw: YawFromDirection(target.Position.Sub(a.Position))}
 
 }
 
 func (s *Session) robotAttack(a *Actor) {
 
-	if a.Focus == 0 || a.AttackCooldown > 0 {
+	if a.RobotState != RobotAim || a.RobotAimTimer > 0 || a.Focus == 0 || a.AttackCooldown > 0 {
 		return
 	}
 	target := s.Actor(a.Focus - 1)
 	if target == nil || target.Alive == false {
 		return
 	}
+	if s.robotTargetVisible(a, target) == false {
+		return
+	}
 	// Match the offset bore on the right of the turret.
 	center := a.Position.Add(maths.V3(0, 1.34, 0))
 	offset := maths.QFromAxisAngle(maths.V3(0, 1, 0), -a.Yaw).Rotate(maths.V3(.405, 0, -.85))
 	origin := center.Add(offset)
-	if s.hasClearShot(center, origin, 0) == false || s.hasClearShot(origin, target.Center(), 0) == false {
+	point := target.FocusPoint()
+	if s.hasClearShot(center, origin, 0) == false || s.hasClearShot(origin, point, 0) == false {
 		return
 	}
-	dir := target.Center().Sub(origin).Normalize()
+	dir := point.Sub(origin).Normalize()
 	s.plasma = append(s.plasma, plasmaBolt{a.ID, origin, dir, PlasmaRange})
 	s.events = append(s.events, Event{Type: EventPlasma, Tick: s.tick, Actor: a.ID, Target: target.ID,
-		Team: a.Team, Origin: origin, Direction: dir, Point: target.Center()})
+		Team: a.Team, Origin: origin, Direction: dir, Point: point})
 	a.burstLeft++
 	a.AttackCooldown = .22
 	if a.burstLeft == 3 {

@@ -7,6 +7,7 @@ import gamecamera "gokeen/game/camera"
 import "gokeen/game/components"
 import "gokeen/game/session"
 import "gokeen/levels"
+import "math"
 
 // CameraRig owns first-person/third-person rigs and the camera controller for
 // an arena level.
@@ -57,7 +58,15 @@ func (c *CameraRig) UpdateTargets(human *session.Actor, yaw, pitch float32) {
 	}
 	if human != nil {
 
-		c.First.SetPose(human.Eye(), yaw, pitch)
+		eye := human.Eye()
+		if human.Alive && human.Dodge.Remaining > 0 {
+
+			dip := float32(math.Sin(math.Pi * float64(human.DodgePhase())))
+			eye.Y -= .42 * dip * dip
+			eye = eye.Add(human.Dodge.Travel.Scale(.08 * dip))
+
+		}
+		c.First.SetPose(eye, yaw, pitch)
 		center := human.Position.Add(maths.V3(0, human.Profile().Height*0.5, 0))
 		c.Third.SetTarget(center, yaw, pitch)
 

@@ -654,6 +654,30 @@ def add_manifest(asset, manifest):
     text.use_fake_user = True
 
 
+def ground_dodge(arm, asset, frames):
+    """Bake floor contact from the skinned shoes, shoulders and helmet."""
+    scene = bpy.context.scene
+    before = scene.frame_current
+    meshes = [o for o in bpy.data.collections[asset + "_export"].objects if o.type == "MESH"]
+    root = arm.pose.bones["ROOT"]
+    up = root.bone.matrix_local.to_3x3().transposed() @ Vector((0, 0, 1))
+    offsets = []
+    for frame in range(frames + 1):
+        scene.frame_set(frame)
+        graph = bpy.context.evaluated_depsgraph_get()
+        floor = 10
+        for obj in meshes:
+            verts = obj.evaluated_get(graph).data.vertices
+            coords = np.empty(len(verts) * 3, dtype=np.float32)
+            verts.foreach_get("co", coords)
+            floor = min(floor, coords[2::3].min())
+        offsets.append(-float(floor))
+    for frame, lift in enumerate(offsets):
+        root.location = up * lift
+        root.keyframe_insert(data_path="location", frame=frame)
+    scene.frame_set(before)
+
+
 def create_actions(asset, rig, clip_specs):
     arm = rig
     bpy.context.view_layer.objects.active = arm
@@ -670,6 +694,7 @@ def create_actions(asset, rig, clip_specs):
             pb.scale = (1, 1, 1)
         action = bpy.data.actions.new(asset + "_" + clip_name)
         arm.animation_data.action = action
+        previous = None
         for f in range(frames + 1):
             t = f / float(frames)
             pose = fn(t, f, frames)
@@ -685,6 +710,10 @@ def create_actions(asset, rig, clip_specs):
                 axes = pb.bone.matrix_local.to_3x3()
                 delta = tr["matrix"] if "matrix" in tr else Euler(tr.get("rot", (0, 0, 0))).to_matrix()
                 pb.rotation_euler = (axes.transposed() @ delta @ axes).to_euler()
+                if clip_name.startswith("dodge_") and bone_name == "PelvisC":
+                    if previous is not None:
+                        pb.rotation_euler.make_compatible(previous)
+                    previous = pb.rotation_euler.copy()
                 pb.location = tr.get("loc", (0, 0, 0))
                 if "scale" in tr:
                     pb.scale = (tr["scale"],) * 3
@@ -693,6 +722,8 @@ def create_actions(asset, rig, clip_specs):
                 pb.keyframe_insert(data_path="location", frame=f)
                 if pb.name in PROP_BONES:
                     pb.keyframe_insert(data_path="scale", frame=f)
+        if clip_name.startswith("dodge_"):
+            ground_dodge(arm, asset, frames)
         action.use_fake_user = True
     arm.animation_data.action = None
     for pb in arm.pose.bones:
@@ -1724,6 +1755,31 @@ def prop_pose(rig, state):
     return pose
 
 
+def dodge_pose(axis, sign):
+    """Tuck around a moving pivot; the session supplies horizontal travel."""
+    def pose(t, frame, frames):
+        tuck = min(1, 4*t, 4*(1-t))
+        tuck = tuck*tuck*(3-2*tuck)
+        angle = sign * 2*pi * (t - sin(2*pi*t)/(2*pi))
+        turn = Matrix.Rotation(angle, 3, axis)
+        pivot = Vector((0, -.125, .17)) * tuck
+        offset = pivot - turn @ pivot
+        p = {
+            "PelvisC": {"matrix": turn, "loc": (offset.x, offset.z, -offset.y)},
+            "Spine": {"rot": (.48*tuck, 0, 0)},
+            "ShoulderC": {"rot": (.30*tuck, 0, .13*sign*tuck)},
+            "Head": {"rot": (.38*tuck, 0, -.16*sign*tuck)},
+        }
+        for side, s in (("L", 1), ("R", -1)):
+            p["Pelvis"+side] = {"rot": ((-1.42+.12*s*sign)*tuck, -.13*s*tuck, 0)}
+            p["Knee"+side] = {"rot": (2.18*tuck, 0, 0)}
+            p["Ankle"+side] = {"rot": (-.58*tuck, 0, 0)}
+            p["Shoulder"+side] = {"rot": (-1.12*tuck, .15*s*tuck, -.18*s*tuck)}
+            p["Elbow"+side] = {"rot": (-1.68*tuck, .25*s*tuck, 0)}
+        return p
+    return pose
+
+
 def build_keen(asset):
     scene, export, source = reset_scene(asset)
     make_palette(asset)
@@ -1741,6 +1797,12 @@ def build_keen(asset):
         "special": (22, True, prop_pose(rig, "special")),
         "special_jump": (38, False, prop_pose(rig, "special_jump")),
         "special_land": (8, False, prop_pose(rig, "special_land")),
+        # Bake one contact sample per 120 Hz gameplay tick. The gallery
+        # plays these at the native 30 fps for slow-motion inspection.
+        "dodge_forward": (48, False, dodge_pose("X", 1)),
+        "dodge_backward": (48, False, dodge_pose("X", -1)),
+        "dodge_left": (48, False, dodge_pose("Y", 1)),
+        "dodge_right": (48, False, dodge_pose("Y", -1)),
         "walk": (20, True, keen_pose("walk")),
         "run": (16, True, keen_pose("run")),
         "aim": (36, True, keen_pose("aim")),

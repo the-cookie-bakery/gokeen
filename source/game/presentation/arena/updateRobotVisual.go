@@ -1,6 +1,7 @@
 package arena
 
 import maths "gokeen/engine/mathematics"
+import "gokeen/game/session"
 import "gokeen/levels"
 
 func updateRobotVisual(v *Visual, scales Scales, dt float32) {
@@ -14,6 +15,18 @@ func updateRobotVisual(v *Visual, scales Scales, dt float32) {
 		v.attackTtl = .36
 	}
 	v.robotLocked = locked
+	if a.Alive == false {
+		v.robotBeam = 0
+	} else if locked == true {
+		v.robotBeam += dt / float32(session.RobotAimDelay)
+	} else {
+		v.robotBeam -= dt / .35
+	}
+	if v.robotBeam < 0 {
+		v.robotBeam = 0
+	} else if v.robotBeam > 1 {
+		v.robotBeam = 1
+	}
 	switch {
 
 	case !a.Alive:

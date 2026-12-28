@@ -4,6 +4,8 @@
 // deterministic bot decisions. It has no SDL, Vulkan, or network dependencies.
 package session
 
+import maths "gokeen/engine/mathematics"
+
 const (
 	TeamNone Team = iota
 	TeamKeen
@@ -28,6 +30,7 @@ var profiles = map[ActorKind]Profile{
 	KindKeen: {
 		Kind: KindKeen, Radius: 0.30, Height: 1.60, EyeHeight: 1.49,
 		MoveSpeed: 8, Acceleration: 55, AirControl: 0.35, JumpSpeed: 9.5, Gravity: 26,
+		DodgeDistance: 4, DodgeDuration: .4, DodgeProtection: .3, DodgeCooldown: .8,
 		AirDrag: 0.18, GroundFriction: 14, MaxMomentum: 26,
 		Mass: 1, MaxHealth: 100, HeadHeight: 1.49, HeadRadius: 0.14, RespawnTime: 2.5,
 		ModelScale: 1.0, ModelOffsetY: 0, ModelOffsetZ: 0,
@@ -91,6 +94,11 @@ const (
 	VorticonSpitRange    = 8
 	VorticonAttackDamage = 11
 	VorticonAttackDelay  = 1.0
+
+	RobotFovHalfAngle  = 22.5 * maths.DegToRad
+	RobotVisionRange   = 18
+	RobotAimDelay      = 1.0
+	RobotLostSightTime = 5.0
 )
 
 const (

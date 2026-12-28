@@ -255,6 +255,13 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 									if cam_up.LengthSquared() < 1e-6 {
 										cam_up = maths.V3(0, 1, 0)
 									}
+									vision_visuals := make([]*arenaPres.Visual, 0, len(order))
+									for _, id := range order {
+										if v := visuals[id]; v != nil {
+											vision_visuals = append(vision_visuals, v)
+										}
+									}
+									arenaPres.UpdateRobotVision(fx_sys, mech_sim.World, vision_visuals, actor_lookup)
 									fx_sys.Build(eye, right, cam_up)
 									fx_sys.BuildBlood(eye, right, cam_up)
 									host.Renderer().SetFX(fx_sys.Additive, fx_sys.Alpha)
@@ -663,6 +670,7 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 										Yaw: hud.ViewYaw, Pitch: hud.ViewPitch,
 										Jump: keys[int(' ')], Fire: keys[int('f')] || mouse[1], Reload: keys[int('r')],
 										Special: keys[1073742048] || keys[1073742052],
+										Dodge:   keys[1073742050] || keys[1073742054],
 									}
 									if human != nil {
 

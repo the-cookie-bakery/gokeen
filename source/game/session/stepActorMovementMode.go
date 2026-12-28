@@ -7,7 +7,14 @@ import "math"
 func stepActorMovementMode(world physics.Space, a *Actor, wish maths.Vec3, is_jump, is_charging bool, dt, climb float32, is_pole_active bool) bool {
 
 	p := profiles[a.Kind]
-	if is_charging == true {
+	if a.Dodge.Remaining > 0 {
+
+		speed := a.Dodge.speed(p, dt)
+		a.Velocity.X = a.Dodge.Travel.X * speed
+		a.Velocity.Z = a.Dodge.Travel.Z * speed
+		is_jump, is_pole_active = false, false
+
+	} else if is_charging == true {
 
 		a.Velocity.X = a.ChargeDir.X * GargChargeSpeed
 		a.Velocity.Z = a.ChargeDir.Z * GargChargeSpeed

@@ -20,6 +20,7 @@ func DecodeInput(data []byte) (token, seq uint32, cmd session.Command, err error
 		flags := binary.LittleEndian.Uint32(data[28:32])
 		cmd.Jump = flags&1 != 0
 		cmd.Special = flags&64 != 0
+		cmd.Dodge = flags&128 != 0
 		cmd.Fire = flags&2 != 0
 		cmd.Reload = flags&4 != 0
 		if flags&8 != 0 {

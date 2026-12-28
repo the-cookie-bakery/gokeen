@@ -5,6 +5,39 @@ import maths "gokeen/engine/mathematics"
 // PogoContactTime is the spring compression window before automatic takeoff.
 const PogoContactTime = .075
 
+// Evading excludes combat hits only. Hazards and falls remain active.
+func (a *Actor) Evading() bool {
+
+	p := profiles[a.Kind]
+	return a.Alive && a.Dodge.Remaining > 0 && a.Dodge.Remaining > p.DodgeDuration-p.DodgeProtection+.00001
+
+}
+
+func (a *Actor) DodgePhase() float32 {
+
+	if a.Dodge.Remaining > 0 && profiles[a.Kind].DodgeDuration > 0 {
+		return 1 - a.Dodge.Remaining/profiles[a.Kind].DodgeDuration
+	} else {
+		return 0
+	}
+
+}
+
+// The server and prediction must consume button edges in the same order.
+func (a *Actor) movementInput(cmd Command, dt float32) maths.Vec3 {
+
+	forward := AimDirection(cmd.Yaw, 0)
+	right := forward.Cross(maths.V3(0, 1, 0))
+	wish := forward.Scale(cmd.Forward).Add(right.Scale(cmd.Strafe))
+	if wish.LengthSquared() > 1 {
+		wish = wish.Normalize()
+	}
+	a.Dodge.update(cmd, wish, profiles[a.Kind], a.Grounded && a.SpecialActive == false, dt)
+	a.updateSpecial(cmd, dt)
+	return wish
+
+}
+
 func (a *Actor) momentumClamp() {
 
 	limit := a.Profile().MaxMomentum
@@ -23,7 +56,7 @@ func (a *Actor) updateSpecial(cmd Command, dt float32) {
 
 	if a.Kind != KindKeen || a.PogoEnabled == false {
 		a.SpecialActive = false
-	} else if cmd.Special && a.SpecialHeld == false {
+	} else if cmd.Special && a.SpecialHeld == false && a.Dodge.Remaining <= 0 {
 		a.SpecialActive = a.SpecialActive == false
 	}
 	a.SpecialHeld = cmd.Special
@@ -68,6 +101,7 @@ type Actor struct {
 	Pitch           float32
 	Grounded        bool
 	Alive           bool
+	Dodge           DodgeState
 	Health          int
 	MaxHealth       int
 
@@ -106,6 +140,12 @@ type Actor struct {
 	// Focus is the actor this bot is currently targeting/attacking. Zero means
 	// no focus. Replicated so clients can aim alien gaze consistently.
 	Focus ActorID
+
+	// Robot vision and engagement state.
+	RobotState     RobotState
+	RobotAimTimer  float32
+	RobotLostTimer float32
+	RobotLastSeen  maths.Vec3
 
 	// Garg charge state.
 	Charge      ChargeState

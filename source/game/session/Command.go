@@ -11,6 +11,7 @@ type Command struct {
 	Yaw     float32
 	Pitch   float32
 	Jump    bool
+	Dodge   bool
 	Special bool
 	Fire    bool
 	Reload  bool

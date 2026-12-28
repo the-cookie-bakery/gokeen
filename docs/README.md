@@ -31,6 +31,7 @@ go run -C source ./cmds/gokeen -level portal_test -yorps 0 -gargs 0
 go run -C source ./cmds/gokeen -level elevator_test -yorps 0 -gargs 0
 go run -C source ./cmds/gokeen -level keycard_test -yorps 0 -gargs 0
 go run -C source ./cmds/gokeen -level pogostick_test
+go run -C source ./cmds/gokeen -level dodge_test
 go run -C source ./cmds/gokeen -level campaign_test
 go run -C source ./cmds/gokeen -level showcase_test
 go run -C source ./cmds/gokeen-editor -level arena       # separate level editor
@@ -43,6 +44,7 @@ go run -C source ./cmds/gokeen-editor -level arena       # separate level editor
 | Input | Action |
 |---|---|
 | `W`, `A`, `S`, `D` | Move |
+| `Alt` + movement | Dodge roll in the movement direction, including diagonals |
 | Mouse | Look |
 | `Space` | Jump; press at pogo touchdown for 3× normal jump height |
 | `Ctrl` | Toggle the collected character special, including mid-air |

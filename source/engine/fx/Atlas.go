@@ -81,4 +81,5 @@ const (
 	CellLaserFloorB
 	CellLaserMetalA
 	CellLaserMetalB
+	CellFlat
 )

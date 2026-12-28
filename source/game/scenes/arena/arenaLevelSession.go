@@ -246,6 +246,7 @@ func (s *arenaLevelSession) Step(dt float32) error {
 			Yaw: s.hud.ViewYaw, Pitch: s.hud.ViewPitch,
 			Jump:    s.keys[int(' ')],
 			Special: s.keys[1073742048] || s.keys[1073742052],
+			Dodge:   s.keys[1073742050] || s.keys[1073742054],
 			Fire:    s.keys[int('f')] || s.mouse[1],
 			Reload:  s.keys[int('r')],
 		}
@@ -460,6 +461,7 @@ func (s *arenaLevelSession) Render(alpha float32, dt float32) error {
 			if cam_up.LengthSquared() < 1e-6 {
 				cam_up = maths.V3(0, 1, 0)
 			}
+			arenaPres.UpdateRobotVision(s.fxSys, s.sim.World, s.visuals, s.actorLookup)
 			s.fxSys.Build(eye, right, cam_up)
 			s.fxSys.BuildBlood(eye, right, cam_up)
 			g.Renderer().SetFX(s.fxSys.Additive, s.fxSys.Alpha)

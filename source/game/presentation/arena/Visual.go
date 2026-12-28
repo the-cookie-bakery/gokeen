@@ -92,6 +92,10 @@ func (v *Visual) handleEvent(ev session.Event, localID session.ActorID) {
 			v.deathReady, v.splatterStarted, v.splatterFor = false, false, 0
 			v.deadFor, v.deadExploded, v.explodePending = 0, false, false
 			v.eyeImpulsePending = false
+			v.robotLocked = false
+			v.robotBeam = 0
+			v.robotLastSeen = maths.Vec3{}
+			v.robotLastSeenValid = false
 
 		}
 
@@ -463,31 +467,34 @@ func (v *Visual) updateEnemyDeath(inst *vulkan.SkinnedInstance, dt float32) bool
 
 // Visual owns the mesh/skinned instances and animation state for one actor.
 type Visual struct {
-	actor          *session.Actor
-	yorp           *vulkan.SkinnedInstance
-	garg           *vulkan.SkinnedInstance
-	robot          *vulkan.SkinnedInstance
-	robotLocked    bool
-	vorticon       *vulkan.SkinnedInstance
-	keen           *vulkan.SkinnedInstance
-	gun            *vulkan.MeshInstance
-	gunModel       maths.Mat4
-	gunModelValid  bool
-	modelScale     float32
-	modelOffsetY   float32
-	portalOnly     bool
-	rig            *animations.LocomotionRig
-	rigSkeleton    *animations.Skeleton
-	keenState      string
-	keenBase       []maths.Transform
-	reading        keenReading
-	rigClip        *animations.Clip
-	deathClip      *animations.Clip
-	rigTime        float32
-	deadFor        float32
-	dieDuration    float32
-	deadExploded   bool
-	explodePending bool
+	actor              *session.Actor
+	yorp               *vulkan.SkinnedInstance
+	garg               *vulkan.SkinnedInstance
+	robot              *vulkan.SkinnedInstance
+	robotLocked        bool
+	robotBeam          float32
+	robotLastSeen      maths.Vec3
+	robotLastSeenValid bool
+	vorticon           *vulkan.SkinnedInstance
+	keen               *vulkan.SkinnedInstance
+	gun                *vulkan.MeshInstance
+	gunModel           maths.Mat4
+	gunModelValid      bool
+	modelScale         float32
+	modelOffsetY       float32
+	portalOnly         bool
+	rig                *animations.LocomotionRig
+	rigSkeleton        *animations.Skeleton
+	keenState          string
+	keenBase           []maths.Transform
+	reading            keenReading
+	rigClip            *animations.Clip
+	deathClip          *animations.Clip
+	rigTime            float32
+	deadFor            float32
+	dieDuration        float32
+	deadExploded       bool
+	explodePending     bool
 
 	// Event-driven animation impulses and presentation state.
 	hitTtl            float32
@@ -781,7 +788,7 @@ func (v *Visual) KeenGunWeight() float32 {
 	if v == nil {
 		return 1
 	}
-	if v.actor != nil && v.actor.SpecialActive {
+	if v.actor != nil && (v.actor.SpecialActive || v.actor.Dodge.Remaining > 0) {
 		return 0
 	} else {
 		return 1 - animations.SmoothStep(v.reading.fold/.22)

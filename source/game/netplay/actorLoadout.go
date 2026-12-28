@@ -1,6 +1,9 @@
 package netplay
 
+import "gokeen/game/session"
+
 type actorLoadout struct {
+	Dodge    session.DodgeState
 	Boosted  bool
 	JumpHeld bool
 	Ammo     int32
