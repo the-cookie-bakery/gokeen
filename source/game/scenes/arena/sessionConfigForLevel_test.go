@@ -1,8 +1,8 @@
 package arena
 
 import "gokeen/assets"
-import "gokeen/game/session"
 import "gokeen/game/netplay"
+import "gokeen/game/session"
 import "gokeen/levels"
 import "net"
 import "testing"
@@ -72,15 +72,19 @@ func TestSessionConfigForLevel_AuthoredBotCounts(t *testing.T) {
 			var yorps, gargs, vorticons int
 			for _, actor := range sim.Actors() {
 				switch {
+
 				case actor.Kind == session.KindYorp:
 					yorps++
+
 				case actor.Kind == session.KindGarg:
 					gargs++
+
 				case actor.Kind.IsVorticon():
 					if actor.Kind < session.KindVorticonGuard || actor.Kind > session.KindVorticonWoman {
 						t.Fatalf("invalid Vorticon kind %v", actor.Kind)
 					}
 					vorticons++
+
 				}
 			}
 			want_vorticons := tc.vorticons + tc.random
@@ -102,6 +106,7 @@ func TestSessionConfigForLevel_AuthoredBotCounts(t *testing.T) {
 }
 
 func TestSessionConfigForLevel_HostedArenaUsesRandomVorticons(t *testing.T) {
+
 	pack, err := assets.LoadEmbedded()
 	if err != nil {
 		t.Fatal(err)
@@ -129,4 +134,5 @@ func TestSessionConfigForLevel_HostedArenaUsesRandomVorticons(t *testing.T) {
 	if cfg.YorpCount != 1 || cfg.GargCount != 2 || cfg.RandomVorticonCount != 2 {
 		t.Fatalf("hosted arena cfg = yorp:%d garg:%d random-vorticons:%d", cfg.YorpCount, cfg.GargCount, cfg.RandomVorticonCount)
 	}
+
 }

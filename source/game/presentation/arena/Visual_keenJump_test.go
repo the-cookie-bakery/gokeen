@@ -6,10 +6,11 @@ import "math"
 import "testing"
 
 func TestKeenJumpTracksAndPlantsBothFeet(t *testing.T) {
+
 	store := loadRigStore(t)
 	spec := keenRigSpec(PlayerModelScale)
 	rig, sk, ok := buildLocomotionRig(store, "shared/mesh/character/keen_skinned", spec)
-	if !ok {
+	if ok == false {
 		t.Fatal("missing Keen rig")
 	}
 	jump, err := store.Clip("shared/clip/character/keen_jump")
@@ -26,6 +27,7 @@ func TestKeenJumpTracksAndPlantsBothFeet(t *testing.T) {
 	}
 	// Run through takeoff, apex, descent and the first two landing frames.
 	for i := 0; i < 96; i++ {
+
 		air := i < 88
 		phase := float32(i) / 88
 		rig.Update(dt, animations.LocomotionInput{
@@ -33,7 +35,7 @@ func TestKeenJumpTracksAndPlantsBothFeet(t *testing.T) {
 			VerticalVelocity: spec.JumpSpeed * (1 - 2*phase),
 		})
 		clip, seconds := &jump, phase*jump.Duration
-		if !air {
+		if air == false {
 			clip, seconds = &land, float32(i-87)*dt
 		}
 		pose := animations.BuildPose(&sk, rig.Evaluate(animations.Sample(&sk, clip, seconds)))
@@ -41,18 +43,22 @@ func TestKeenJumpTracksAndPlantsBothFeet(t *testing.T) {
 			return pose.World[animations.BoneIndex(&sk, name)].TransformPoint(maths.Vec3{})
 		}
 		for _, name := range []string{"AnkleL", "AnkleR"} {
+
 			index := animations.BoneIndex(&sk, name)
 			// Skin transforms are relative to bind, where the soles touch Y=0.
 			sole := pose.Skin[index].TransformPoint(maths.Vec3{})
 			if math.Abs(float64(sole.X)) > .015 {
 				t.Fatalf("%s drifted sideways at tick %d: %+v", name, i, sole)
 			}
-			if (i == 44 && sole.Y < .08) || (!air && math.Abs(float64(sole.Y)) > .003) {
+			if (i == 44 && sole.Y < .08) || (air == false && math.Abs(float64(sole.Y)) > .003) {
 				t.Fatalf("%s wrong height at tick %d: %+v", name, i, sole)
 			}
+
 		}
 		if i == 44 && point("WristL").Z <= point("ShoulderL").Z {
 			t.Fatal("free arm swung behind Keen at the apex")
 		}
+
 	}
+
 }

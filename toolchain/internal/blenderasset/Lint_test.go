@@ -39,6 +39,7 @@ func validCapture(asset string) *Capture {
 	actions := make([]string, len(clipNames))
 	captureClips := make([]CaptureClip, len(clipNames))
 	for i, state := range clipNames {
+
 		actions[i] = asset + "_" + state
 		captureClips[i] = CaptureClip{
 			Action: actions[i], FPS: 30, Start: 0, End: 1,
@@ -47,6 +48,7 @@ func validCapture(asset string) *Capture {
 				{Frame: 1, Matrices: [][]float64{identity, identity}},
 			},
 		}
+
 	}
 	matName := asset + "_skin"
 	return &Capture{
@@ -298,7 +300,7 @@ func TestCompileSupportsSharedAnimationAlias(t *testing.T) {
 	}
 	walk, walk_ok := pack.Clips["shared/clip/enemy/testcreature_walk"]
 	run, run_ok := pack.Clips["shared/clip/enemy/testcreature_run"]
-	if !walk_ok || !run_ok || len(walk.Tracks) != len(run.Tracks) || walk.Duration != run.Duration {
+	if walk_ok == false || run_ok == false || len(walk.Tracks) != len(run.Tracks) || walk.Duration != run.Duration {
 		t.Fatalf("shared action alias not compiled: walk=%v run=%v", walk_ok, run_ok)
 	}
 

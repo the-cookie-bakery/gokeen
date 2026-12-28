@@ -9,12 +9,13 @@ func audioSourceRelativePath(group, name string) string {
 		return "characters/keen/" + name + ".wav"
 
 	case "enemy":
-		if strings.HasPrefix(name, "vorticon_") {
+		if strings.HasPrefix(name, "vorticon_") == true {
 			if i := strings.LastIndexByte(name, '_'); i > len("vorticon_") {
 				return "enemies/" + name[:i] + "/" + name + ".wav"
 			}
 		}
 		switch {
+
 		case strings.HasPrefix(name, "robot_"):
 			return "enemies/robot/" + name + ".wav"
 

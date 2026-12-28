@@ -53,16 +53,6 @@ var profiles = map[ActorKind]Profile{
 	KindVorticonWoman: vorticonProfile(KindVorticonWoman, 3.9, 8, 80),
 }
 
-func vorticonProfile(kind ActorKind, speed, jump float32, health int) Profile {
-	return Profile{
-		Kind: kind, Radius: 0.50, Height: 2.5, EyeHeight: 2.0,
-		MoveSpeed: speed, Acceleration: 34, AirControl: 0.35, JumpSpeed: jump, Gravity: 26,
-		AirDrag: 0.18, GroundFriction: 15, MaxMomentum: 20,
-		Mass: 1.2, MaxHealth: health, HeadHeight: 2.0, HeadRadius: 0.38, RespawnTime: 3.0,
-		ModelScale: 1.0, ModelOffsetY: 0, ModelOffsetZ: 0,
-	}
-}
-
 var rifle = WeaponSpec{
 	Name:           "Pulse Rifle",
 	Damage:         34,
@@ -121,8 +111,8 @@ const (
 	EventYorpAttack    EventType = "yorp_attack"
 	EventGargBite      EventType = "garg_bite"
 	EventVorticonSlash EventType = "vorticon_slash"
-	EventPlasma EventType = "plasma"
-	EventPlasmaImpact EventType = "plasma_impact"
+	EventPlasma        EventType = "plasma"
+	EventPlasmaImpact  EventType = "plasma_impact"
 	EventVorticonSpit  EventType = "vorticon_spit"
 	EventBurn          EventType = "burn"
 	EventMatchWon      EventType = "match_won"

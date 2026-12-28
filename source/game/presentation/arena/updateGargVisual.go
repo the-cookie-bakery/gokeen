@@ -42,12 +42,14 @@ func updateGargVisual(v *Visual, p gargVisualParams, dt float32, lookup func(ses
 		v.deathReady, v.splatterStarted, v.splatterFor, v.dissolve = false, false, 0, 0
 		var scan []maths.Transform
 		if v.rig != nil {
+
 			look_dir, look_target, look_weight := focusLookInput(a, lookup, p.scale, p.offsetY)
 			v.rig.Update(dt, animations.LocomotionInput{
 				Speed: speed, Airborne: !a.Grounded, LookDir: look_dir, LookWeight: look_weight,
 				LookTargetLocal: look_target, HasLookTarget: look_weight > 0,
 			})
 			scan = arenaIdleBase(v, dt)
+
 		}
 		if state := v.airState(dt, v.garg.ClipDuration(levels.StateLand)); state != "" {
 			// A Garg can fall off a ledge even though it never initiates a jump.
@@ -57,6 +59,7 @@ func updateGargVisual(v *Visual, p gargVisualParams, dt float32, lookup func(ses
 			}
 			local := v.garg.SampleClip(state, seconds)
 			v.applyGargPose(local, scan, lookup, dt)
+
 		} else if v.rig == nil {
 
 			v.garg.ClearLocalPose()
@@ -130,22 +133,4 @@ func updateGargVisual(v *Visual, p gargVisualParams, dt float32, lookup func(ses
 
 	}
 
-}
-
-func (v *Visual) applyGargPose(local, scan []maths.Transform, lookup func(session.ActorID) *session.Actor, dt float32) {
-	// Keep the two authored sway tracks on one uninterrupted clock across
-	// gait changes, windup and ledge drops. Each pupil aims independently.
-	if len(scan) > 0 && len(scan) == len(local) {
-		for _, name := range []string{"eye_l_02", "eye_r_02"} {
-			if i := animations.BoneIndex(v.rigSkeleton, name); i >= 0 {
-				local[i].Rotation = scan[i].Rotation
-			}
-		}
-	}
-	v.applyFlinch(local, "pelvis", 1.2)
-	v.applyGargMouth(local, v.actor, lookup, dt)
-	v.applyZapConvulsion(local)
-	v.rig.ApplyEyes(local)
-	v.garg.SetLocalPose(local)
-	v.garg.Update(dt)
 }

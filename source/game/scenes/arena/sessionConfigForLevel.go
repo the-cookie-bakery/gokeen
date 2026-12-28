@@ -15,41 +15,56 @@ func sessionConfigForLevel(level *levels.Level, players []session.PlayerConfig, 
 		EntrySpawn: entry_spawn,
 	}
 	if level != nil && level.ID == "arena" {
+
 		cfg.RandomVorticonCount = 2
 		cfg.Seed = uint64(time.Now().UnixNano())
 		if cfg.Seed == 0 {
 			cfg.Seed = 1
 		}
 		if host_net != nil {
+
 			settings := host_net.Lobby().Settings
 			cfg.YorpCount = settings.YorpCount
 			cfg.GargCount = settings.GargCount
 			cfg.ScoreLimit = settings.ScoreLimit
+
 		} else {
+
 			cfg.YorpCount = fallback_yorps
 			cfg.GargCount = fallback_gargs
+
 		}
 		return cfg
+
 	}
 	if level != nil {
 		for _, entity := range level.Entities {
 			switch entity.Type {
+
 			case "yorp_spawn":
 				cfg.YorpCount++
+
 			case "robot_spawn":
 				cfg.RobotCount++
+
 			case "garg_spawn":
 				cfg.GargCount++
+
 			case "vorticon_spawn", "vorticon_guard_spawn":
 				cfg.VorticonCount++
+
 			case "vorticon_grunt_spawn":
 				cfg.VorticonGruntCount++
+
 			case "vorticon_ninja_spawn":
 				cfg.VorticonNinjaCount++
+
 			case "vorticon_woman_spawn":
 				cfg.VorticonWomanCount++
+
 			}
 		}
 	}
 	return cfg
+
 }

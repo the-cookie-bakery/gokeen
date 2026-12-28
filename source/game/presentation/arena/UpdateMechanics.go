@@ -149,8 +149,10 @@ func UpdateMechanics(renderer *vulkan.Renderer, elevators []session.ElevatorView
 			w: w, h: h, tint: [4]float32{0.72, 0.92, 1.0, 1},
 		}
 		if d.DestPos != nil {
+
 			link.exitCenter = portalExitOrigin(*d.DestPos, h)
 			link.dstYaw = d.DestYaw
+
 		} else {
 			link.exitOnly = true
 		}

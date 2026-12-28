@@ -5,6 +5,7 @@ import "gokeen/engine/animations"
 import maths "gokeen/engine/mathematics"
 import "gokeen/engine/renderers/vulkan"
 import "gokeen/game/presentation"
+import "gokeen/game/presentation/weapon"
 import "gokeen/game/session"
 import "gokeen/levels"
 import "fmt"
@@ -50,21 +51,27 @@ func (v *Visual) handleEvent(ev session.Event, localID session.ActorID) {
 		if ev.Actor == v.actor.ID {
 			v.fireTtl = .16
 		}
+
 	case session.EventShot:
 		if ev.Actor == v.actor.ID {
+
 			v.fireTtl = 0.16
 			if v.actor.Kind == session.KindVorticonGrunt {
 				v.fireTtl = .59
 			}
+
 		}
+
 	case session.EventVorticonSlash, session.EventVorticonSpit:
 		if ev.Actor == v.actor.ID {
+
 			v.attackTtl = .65
 			if ev.Type == session.EventVorticonSpit {
 				v.attackTtl = .79
 			} else if v.actor.Kind == session.KindVorticonNinja {
 				v.attackTtl = .46
 			}
+
 		}
 
 	case session.EventYorpAttack, session.EventGargBite:
@@ -224,7 +231,7 @@ func (v *Visual) applyZapConvulsion(local []maths.Transform) {
 		apply("eye_r_01", -0.075*amt*j2, 0, 0.065*amt*j3)
 		apply("jaw", 0.060*amt*j3, 0, 0)
 
-	} else if v.actor.Kind.IsVorticon() {
+	} else if v.actor.Kind.IsVorticon() == true {
 
 		apply("spine_01", 0.050*amt*j2, 0, 0.045*amt*j1)
 		apply("spine_02", 0.040*amt*j3, 0, 0.035*amt*j2)
@@ -379,7 +386,7 @@ func (v *Visual) beginEnemyDeath() {
 		v.deathStagger = 0.24 + 0.08*r1
 		v.deathFallDur = 0.55 + 0.16*r2
 
-	} else if v.actor.Kind.IsVorticon() {
+	} else if v.actor.Kind.IsVorticon() == true {
 
 		v.deathStagger = 0.18 + 0.07*r1
 		v.deathFallDur = 0.50 + 0.14*r2
@@ -425,6 +432,7 @@ func (v *Visual) updateEnemyDeath(inst *vulkan.SkinnedInstance, dt float32) bool
 			yaw := float32(math.Atan2(float64(v.deathAxis.Z), float64(-v.deathAxis.X)))
 			animations.ApplyModelSpaceOffset(dead, v.rigSkeleton, "root", maths.QFromAxisAngle(maths.V3(0, 1, 0), yaw), maths.V3(0, drop, 0))
 			local = animations.BlendLocal(local, dead, 2*t-1)
+
 		}
 		v.applyZapConvulsion(local)
 		inst.SetLocalPose(local)
@@ -591,9 +599,11 @@ func NewVisual(store *assets.Store, renderer *vulkan.Renderer, actor *session.Ac
 
 				inst.SetClip(levels.StateIdle)
 				if actor.Kind == session.KindRobot {
+
 					v.robot = inst
 					v.modelScale, v.modelOffsetY = scales.RobotScale, scales.RobotOffset
 					break
+
 				}
 				v.vorticon = inst
 				v.modelScale, v.modelOffsetY = scales.VorticonScale, scales.VorticonOffset
@@ -669,5 +679,253 @@ func (v *Visual) TakeExplosion() bool {
 	} else {
 		return false
 	}
+
+}
+
+func (v *Visual) actorModel() maths.Mat4 {
+	return maths.M4Translate(v.actor.Position.Add(maths.V3(0, v.modelOffsetY, 0))).
+		Mul(maths.M4Rotation(actorVisualRotation(v.actor))).
+		Mul(maths.M4Scale(maths.V3(v.modelScale, v.modelScale, v.modelScale)))
+}
+
+func (v *Visual) skinnedMuzzle(inst *vulkan.SkinnedInstance, bone string, bind maths.Vec3) (maths.Vec3, bool) {
+
+	if inst == nil {
+		return maths.Vec3{}, false
+	} else {
+
+		skin, ok := inst.SkinTransform(bone)
+		if ok == true {
+			return v.actorModel().TransformPoint(skin.TransformPoint(bind)), true
+		} else {
+			return maths.Vec3{}, false
+		}
+
+	}
+
+}
+
+// KeenGunModel returns the world transform of Keen's currently placed pistol.
+// The first-person overlay uses it directly so both views show the same gun.
+func (v *Visual) KeenGunModel() (maths.Mat4, bool) {
+
+	if v == nil || v.actor == nil || v.actor.Kind != session.KindKeen || v.actor.Alive == false || v.gunModelValid == false {
+		return maths.Mat4{}, false
+	} else {
+		return v.gunModel, true
+	}
+
+}
+
+// MuzzlePosition returns the current world-space barrel tip for this actor.
+func (v *Visual) MuzzlePosition() (maths.Vec3, bool) {
+
+	if v != nil && v.actor != nil {
+		switch v.actor.Kind {
+
+		case session.KindKeen:
+			if v.gunModelValid == true {
+				return weapon.GunMuzzle(v.gunModel), true
+			}
+
+		case session.KindVorticonGrunt:
+			return v.skinnedMuzzle(v.vorticon, "weapon_r", vorticonMuzzleBind)
+
+		case session.KindRobot:
+			return v.skinnedMuzzle(v.robot, "cannon", robotMuzzleBind)
+
+		}
+	}
+	return maths.Vec3{}, false
+
+}
+
+// airState starts recovery only on actual airborne-to-ground transitions.
+func (v *Visual) airState(dt, duration float32) string {
+
+	if v.actor.Grounded == false {
+
+		v.airTime += dt
+		v.landTTL = 0
+		return levels.StateJump
+
+	}
+	if v.airTime > 0 {
+
+		v.airTime = 0
+		v.landTTL = duration
+
+	}
+	if v.landTTL > 0 {
+		v.landTTL -= dt
+	}
+	if v.landTTL > 0 {
+		return levels.StateLand
+	} else {
+		return ""
+	}
+
+}
+
+// NoteKeenInput also catches movement against walls and short taps that
+// never produce a visible change in velocity.
+func (v *Visual) NoteKeenInput(cmd session.Command) {
+	if v != nil && (cmd.Forward != 0 || cmd.Strafe != 0 || cmd.Climb != 0 || cmd.Jump || cmd.Fire || cmd.Reload) {
+		v.reading.input = true
+	}
+}
+
+// KeenGunWeight also drives the first-person viewmodel during holster/draw.
+func (v *Visual) KeenGunWeight() float32 {
+
+	if v == nil {
+		return 1
+	}
+	return 1 - animations.SmoothStep(v.reading.fold/.22)
+
+}
+
+func (v *Visual) blendReading(local []maths.Transform, speed, dt float32) []maths.Transform {
+
+	r, a := &v.reading, v.actor
+	sit, stand := v.keen.ClipDuration(levels.StateSit), v.keen.ClipDuration(levels.StateStand)
+	if sit <= 0 || stand <= 0 {
+		return local
+	} else {
+
+		is_active := speed > .1 || a.Reloading || a.FireCooldown > 0 || r.yaw != a.Yaw || r.pitch != a.Pitch
+		r.yaw, r.pitch = a.Yaw, a.Pitch
+		// A shot, hit or jump needs its active pose immediately.
+		if a.Grounded == true && v.fireTtl <= 0 && v.hitTtl <= 0 {
+
+			r.advance(dt, is_active, sit, stand)
+			if r.state != "" {
+
+				seconds := r.elapsed
+				switch r.state {
+
+				case levels.StateSit:
+					seconds = r.fold * sit
+
+				case levels.StateStand:
+					seconds = (1 - r.fold) * stand
+
+				}
+				pose := v.keen.SampleClip(r.state, seconds)
+				if r.state == levels.StateStand && r.elapsed > 0 && r.fold > .8 {
+					// Blend out the exact head/page pose that was interrupted.
+					pose = animations.BlendLocal(pose, v.keen.SampleClip(levels.StateThink, r.elapsed), animations.SmoothStep((r.fold-.8)/.2))
+				}
+				weight := animations.SmoothStep(r.fold / .28)
+				if weight == 1 {
+					return pose
+				} else {
+					return animations.BlendLocal(local, pose, weight)
+				}
+
+			} else {
+				return local
+			}
+
+		} else {
+
+			*r = keenReading{yaw: a.Yaw, pitch: a.Pitch}
+			return local
+
+		}
+
+	}
+
+}
+
+func (v *Visual) applyGargPose(local, scan []maths.Transform, lookup func(session.ActorID) *session.Actor, dt float32) {
+	// Keep the two authored sway tracks on one uninterrupted clock across
+	// gait changes, windup and ledge drops. Each pupil aims independently.
+	if len(scan) > 0 && len(scan) == len(local) {
+		for _, name := range []string{"eye_l_02", "eye_r_02"} {
+			if i := animations.BoneIndex(v.rigSkeleton, name); i >= 0 {
+				local[i].Rotation = scan[i].Rotation
+			}
+		}
+	}
+	v.applyFlinch(local, "pelvis", 1.2)
+	v.applyGargMouth(local, v.actor, lookup, dt)
+	v.applyZapConvulsion(local)
+	v.rig.ApplyEyes(local)
+	v.garg.SetLocalPose(local)
+	v.garg.Update(dt)
+
+}
+
+func (v *Visual) placeKeenGun(model maths.Mat4, is_visible, is_guarding bool) {
+
+	a := v.actor
+	v.gunModelValid = false
+	if v.gun != nil {
+
+		weight := v.KeenGunWeight()
+		if is_visible == false || weight == 0 {
+			v.gun.SetTransform(maths.M4Scale(maths.Vec3{}))
+		} else if skin, ok := v.keen.SkinTransform("HandR"); ok == true {
+
+			hand := skin.TransformPoint(keenHandGripBind)
+			if is_guarding == true {
+				// Invert the normal grip alignment: the wrist drives the gun.
+				skin[12], skin[13], skin[14] = 0, 0, 0
+				v.gunModel = maths.M4Translate(model.TransformPoint(hand)).
+					Mul(maths.M4Rotation(actorVisualRotation(a))).
+					Mul(skin).
+					Mul(maths.M4Rotation(keenBindToGun.Conjugate())).
+					Mul(maths.M4Scale(maths.V3(keenGunScale, keenGunScale, keenGunScale))).
+					Mul(maths.M4Translate(keenGunGripLocal.Scale(-1)))
+				v.gunModelValid = true
+				v.gun.SetTransform(v.gunModel)
+				return
+
+			}
+			aim := session.AimDirection(a.Yaw, a.Pitch)
+			kick := clampValue(v.fireTtl/0.16, 0, 1)
+			grip_world := model.TransformPoint(hand)
+			gun_rot := QuatFromForward(aim).Mul(maths.QFromAxisAngle(maths.V3(1, 0, 0), -0.16*kick))
+			// Follow the hand down, then tuck the barrel into the holster.
+			// Reverse the same path when Keen draws the gun on standing.
+			scale := keenGunScale
+			if weight < 1 {
+
+				down := maths.QFromAxisAngle(maths.V3(0, 1, 0), -a.Yaw).
+					Mul(maths.QFromAxisAngle(maths.V3(1, 0, 0), -math.Pi/2))
+				gun_rot = down.Slerp(gun_rot, weight)
+				if hip, ok := v.keen.BoneModelPosition("Holster"); ok == true {
+					grip_world = model.TransformPoint(hip).Lerp(grip_world, min(1, weight*2))
+				}
+				scale *= animations.SmoothStep(weight * 4)
+
+			}
+			gun_pos := grip_world.Sub(gun_rot.Rotate(keenGunGripLocal.Scale(scale)))
+			v.gunModel = maths.M4Translate(gun_pos).
+				Mul(maths.M4Rotation(gun_rot)).
+				Mul(maths.M4Scale(maths.V3(scale, scale, scale)))
+			v.gunModelValid = true
+			v.gun.SetTransform(v.gunModel)
+
+		}
+
+	}
+
+}
+
+// Melee hits can occur before the leap or landing recovery has finished.
+func (v *Visual) applyYorpPose(local []maths.Transform, dt float32) {
+
+	v.applyFlinch(local, "pelvis", 0.9)
+	if v.attackTtl > 0 && v.rigSkeleton != nil {
+
+		amt := clampValue(v.attackTtl/0.24, 0, 1)
+		applyBodyPoseOffset(local, v.rigSkeleton, "pelvis", 0.22*amt*actorForwardSign(v.actor.Kind), 0, 0, v.rigModelUnits(-0.015*amt))
+
+	}
+	v.applyZapConvulsion(local)
+	v.yorp.SetLocalPose(local)
+	v.yorp.Update(dt)
 
 }

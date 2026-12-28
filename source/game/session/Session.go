@@ -196,6 +196,7 @@ func (s *Session) syncActorEntity(actor *Actor) {
 	}
 
 	if body, found := s.ecs.Get[components.CharacterBody](entity_id); found == true {
+
 		profile := actor.Profile()
 		body.Kind = actor.Kind.String()
 		body.Radius = profile.Radius
@@ -217,6 +218,7 @@ func (s *Session) syncActorEntity(actor *Actor) {
 		body.Grounded = actor.Grounded
 		body.Momentum = actor.Momentum
 		body.Support = actor.SupportVelocity
+
 	}
 
 	if velocity, found := s.ecs.Get[components.Velocity](entity_id); found == true {
@@ -532,7 +534,7 @@ func (s *Session) spawnMarkersFor(kind ActorKind) []SpawnMarker {
 				position = transform.Value.Position
 			}
 			marker := SpawnMarker{Kind: kind, Position: position, Yaw: point.Yaw, Slot: point.Slot}
-			if exact {
+			if exact == true {
 				out = append(out, marker)
 			} else {
 				fallback = append(fallback, marker)
@@ -541,8 +543,9 @@ func (s *Session) spawnMarkersFor(kind ActorKind) []SpawnMarker {
 		})
 		if len(out) == 0 {
 			return fallback
+		} else {
+			return out
 		}
-		return out
 
 	} else {
 		return nil
@@ -665,52 +668,57 @@ func (s *Session) nearestEnemy(a *Actor) *Actor {
 }
 
 func (s *Session) botCommand(a *Actor, dt float32) Command {
-	if a.Kind == KindRobot {
-		return s.robotCommand(a)
-	}
 
-	target := s.nearestEnemy(a)
-	if target == nil {
+	if a.Kind != KindRobot {
 
-		a.Focus = 0
-		// Still wind down a charge if the last target died.
-		return s.idleBotCommand(a, dt)
+		target := s.nearestEnemy(a)
+		if target == nil {
 
-	}
-	a.Focus = target.ID
-	to_target := target.Position.Sub(a.Position)
-	dx, dz := to_target.X, to_target.Z
-	dist_horiz := float32(math.Sqrt(float64(dx*dx + dz*dz)))
-	dy := target.Position.Y - a.Position.Y
-	target_yaw := float32(math.Atan2(float64(dx), float64(-dz)))
+			a.Focus = 0
+			// Still wind down a charge if the last target died.
+			return s.idleBotCommand(a, dt)
 
-	switch a.Kind {
+		}
+		a.Focus = target.ID
+		to_target := target.Position.Sub(a.Position)
+		dx, dz := to_target.X, to_target.Z
+		dist_horiz := float32(math.Sqrt(float64(dx*dx + dz*dz)))
+		dy := target.Position.Y - a.Position.Y
+		target_yaw := float32(math.Atan2(float64(dx), float64(-dz)))
 
-	case KindGarg:
-		return s.gargCommand(a, target, target_yaw, dist_horiz, dy, dt)
+		switch a.Kind {
 
-	case KindYorp:
-		if (dist_horiz <= YorpAttackRange*0.82 && absf(dy) < 1.4) == false {
+		case KindGarg:
+			return s.gargCommand(a, target, target_yaw, dist_horiz, dy, dt)
 
-			desired := s.botNavDirection(a, target, dt)
-			cmd := botMoveCommand(target_yaw, desired)
-			if a.Grounded && a.leapCooldown <= 0 && dist_horiz > 2.4 && dist_horiz < 4.2 &&
-				absf(dy) < 1 && s.hasClearShot(a.Eye(), target.Center(), dist_horiz) {
-				cmd.Jump = true
-				a.leapCooldown = 1.6
+		case KindYorp:
+			if (dist_horiz <= YorpAttackRange*0.82 && absf(dy) < 1.4) == false {
+
+				desired := s.botNavDirection(a, target, dt)
+				cmd := botMoveCommand(target_yaw, desired)
+				if a.Grounded && a.leapCooldown <= 0 && dist_horiz > 2.4 && dist_horiz < 4.2 &&
+					absf(dy) < 1 && s.hasClearShot(a.Eye(), target.Center(), dist_horiz) {
+
+					cmd.Jump = true
+					a.leapCooldown = 1.6
+
+				}
+				return cmd
+
+			} else {
+				return Command{Yaw: target_yaw}
 			}
-			return cmd
 
-		} else {
-			return Command{Yaw: target_yaw}
+		case KindVorticonGuard, KindVorticonGrunt, KindVorticonNinja, KindVorticonWoman:
+			return s.vorticonCommand(a, target, target_yaw, dist_horiz, dy, dt)
+
+		default:
+			return Command{Yaw: a.Yaw}
+
 		}
 
-	case KindVorticonGuard, KindVorticonGrunt, KindVorticonNinja, KindVorticonWoman:
-		return s.vorticonCommand(a, target, target_yaw, dist_horiz, dy, dt)
-
-	default:
-		return Command{Yaw: a.Yaw}
-
+	} else {
+		return s.robotCommand(a)
 	}
 
 }
@@ -983,8 +991,10 @@ func (s *Session) resolveAlienAttacks() {
 
 		}
 		if a.Kind == KindRobot {
+
 			s.robotAttack(a)
 			continue
+
 		}
 		if a.Kind == KindGarg && a.Charge != ChargeNone {
 			continue
@@ -993,7 +1003,7 @@ func (s *Session) resolveAlienAttacks() {
 			continue
 		}
 		target := s.nearestEnemy(a)
-		if target == nil || (!verticalOverlap(a, target) && a.Kind != KindVorticonGrunt && a.Kind != KindVorticonWoman) {
+		if target == nil || (verticalOverlap(a, target) == false && a.Kind != KindVorticonGrunt && a.Kind != KindVorticonWoman) {
 			continue
 		}
 		a.Focus = target.ID
@@ -2144,10 +2154,12 @@ func (s *Session) configureLevelEntities(level *levels.Level, entry_spawn string
 		if d.DestPos == nil {
 
 			if d.Link == "" && d.ExitPos != nil {
+
 				if d.Cooldown < 0 {
 					d.Cooldown = 0
 				}
 				return // exit-only gateway: arrival point for another door
+
 			}
 			link_err = fmt.Errorf("session.Session.ConfigureLevelEntities: Transport door %q has no destination", d.ID)
 			return
@@ -3179,15 +3191,19 @@ func NewFromLevel(level *levels.Level, physical_world *physics.Mesh, cfg Config)
 
 				case "robot_spawn":
 					kind = KindRobot
+
 				case "garg_spawn":
 					kind = KindGarg
 
 				case "vorticon_spawn", "vorticon_guard_spawn":
 					kind = KindVorticon
+
 				case "vorticon_grunt_spawn":
 					kind = KindVorticonGrunt
+
 				case "vorticon_ninja_spawn":
 					kind = KindVorticonNinja
+
 				case "vorticon_woman_spawn":
 					kind = KindVorticonWoman
 
@@ -3329,7 +3345,7 @@ func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallback_spawn mat
 	}
 	if cfg.RandomVorticonCount > 0 {
 		for _, kind := range []ActorKind{KindVorticonGuard, KindVorticonGrunt, KindVorticonNinja, KindVorticonWoman} {
-			if _, ok := nav_grids[kind]; !ok {
+			if _, ok := nav_grids[kind]; ok == false {
 				nav_grids[kind] = buildNavGrid(world, profiles[kind])
 			}
 		}
@@ -3345,16 +3361,20 @@ func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallback_spawn mat
 	}
 	for _, bot := range bots {
 		for i := 0; i < bot.count; i++ {
+
 			marker := s.chooseSpawnMarker(bot.kind, TeamAlien, -1, nil)
 			a := s.spawnActor(bot.kind, TeamAlien, -1, bot.name, marker.Position, true)
 			a.Yaw = marker.Yaw
+
 		}
 	}
 	for i := 0; i < cfg.RandomVorticonCount; i++ {
+
 		kind := s.randomVorticonKind()
 		marker := s.chooseSpawnMarker(kind, TeamAlien, -1, nil)
 		a := s.spawnActor(kind, TeamAlien, -1, vorticonDisplayName(kind), marker.Position, true)
 		a.Yaw = marker.Yaw
+
 	}
 	s.initSystems()
 	return s, nil
@@ -3922,7 +3942,7 @@ func (s *Session) stepAmbient(dt float32) error {
 	}
 	for _, a := range s.actorList() {
 
-		if !a.Alive || a.Owner >= 0 || (a.Kind != KindYorp && a.Kind != KindGarg) {
+		if a.Alive == false || a.Owner >= 0 || (a.Kind != KindYorp && a.Kind != KindGarg) {
 			continue
 		}
 		a.VoiceCooldown -= dt
@@ -4043,6 +4063,7 @@ func (s *Session) stepMovement(dt float32) error {
 
 // stepCombat handles human weapons and alien attacks.
 func (s *Session) stepCombat(dt float32) error {
+
 	for i, a := range s.actorList() {
 
 		if a.Alive == false || a.Kind != KindKeen || a.Owner < 0 {
@@ -4186,6 +4207,242 @@ func (s *Session) triggerCapsuleEntities(actor *Actor) map[ecs.EntityID]bool {
 
 	} else {
 		return out
+	}
+
+}
+
+func (s *Session) vorticonCommand(a, target *Actor, yaw, distance, dy, dt float32) Command {
+
+	reach := float32(VorticonSlashRange * .8)
+	switch a.Kind {
+
+	case KindVorticonGrunt:
+		reach = VorticonAttackRange - 1
+
+	case KindVorticonWoman:
+		reach = VorticonSpitRange - 1
+
+	}
+	if distance <= reach && absf(dy) < 1.4 && s.hasClearShot(a.Eye(), target.Center(), distance) {
+		return Command{Yaw: yaw}
+	} else {
+
+		cmd := botMoveCommand(yaw, s.botNavDirection(a, target, dt))
+		if a.Grounded == true && a.leapCooldown <= 0 {
+
+			switch a.Kind {
+
+			case KindVorticonGuard:
+				cmd.Jump = distance < 5 && (dy > .65 || distance > 3.8)
+
+			case KindVorticonNinja:
+				cmd.Jump = distance > 2.4 && distance < 5.3 && s.hasClearShot(a.Eye(), target.Center(), distance)
+				if cmd.Jump == true {
+					cmd.Forward, cmd.Strafe = 1, 0
+				}
+
+			}
+			if cmd.Jump == true {
+				a.leapCooldown = 1.6
+			}
+
+		}
+		return cmd
+
+	}
+
+}
+
+func (s *Session) vorticonAttack(a, target *Actor, distance float32) {
+
+	reach, damage, delay := float32(VorticonSlashRange), 18, float32(.95)
+	event := EventVorticonSlash
+	switch a.Kind {
+
+	case KindVorticonGrunt:
+		reach, damage, delay, event = VorticonAttackRange, VorticonAttackDamage, VorticonAttackDelay, EventShot
+
+	case KindVorticonNinja:
+		damage, delay = 14, .62
+
+	case KindVorticonWoman:
+		reach, damage, delay, event = VorticonSpitRange, 7, 2.1, EventVorticonSpit
+
+	}
+	origin, point := a.Eye(), target.Center()
+	delta := point.Sub(origin)
+	if event != EventVorticonSlash {
+		distance = delta.Length()
+	}
+	if distance > reach || s.hasClearShot(origin, point, distance) == false {
+		return
+	}
+	dir := delta.Normalize()
+	s.events = append(s.events, Event{
+		Tick: s.tick, Type: event, Actor: a.ID, Target: target.ID, Team: a.Team,
+		Origin: origin, Direction: dir, Point: point,
+	})
+	a.AttackCooldown = delay
+	if s.applyDamage(target, a, damage, false, point, dir) > 0 && target.Alive && event == EventVorticonSpit {
+		target.burnSource, target.burnTicks, target.burnTimer = a.ID, 4, .45
+	}
+
+}
+
+// Burns are authoritative. Only damage and particle events travel over the wire.
+func (s *Session) tickBurn(a *Actor, dt float32) {
+
+	source := s.Actor(a.burnSource)
+	if a.Alive == false || source == nil {
+
+		a.burnTicks = 0
+		return
+
+	}
+	a.burnTimer -= dt
+	for a.burnTimer <= 0 && a.burnTicks > 0 && a.Alive {
+
+		a.burnTicks--
+		a.burnTimer += .45
+		point := a.Center()
+		if s.applyDamage(a, source, 3, false, point, point.Sub(source.Center()).Normalize()) > 0 {
+			s.events = append(s.events, Event{Tick: s.tick, Type: EventBurn, Actor: source.ID, Target: a.ID, Point: point})
+		}
+
+	}
+
+}
+
+func (s *Session) robotCommand(a *Actor) Command {
+
+	var target *Actor
+	nearest := float32(18)
+	for _, other := range s.actorList() {
+
+		if other.Alive == false || other.Team.Enemy(a.Team) == false {
+			continue
+		}
+		dist := a.Eye().Distance(other.Center())
+		if dist < nearest && s.hasClearShot(a.Eye(), other.Center(), dist) {
+			target, nearest = other, dist
+		}
+
+	}
+	if target == nil {
+
+		a.Focus, a.burstLeft = 0, 0
+		// Alternate between a short patrol and scanning in place.
+		phase := (s.time + float32(a.ID)) * 0.25
+		if phase-float32(int(phase)) > .7 {
+			return Command{Yaw: a.Yaw}
+		} else {
+
+			yaw := a.Yaw
+			if s.World != nil {
+				if _, blocked := s.World.Raycast(maths.NewRay(a.Center(), maths.QFromAxisAngle(maths.V3(0, 1, 0), -yaw).Rotate(maths.V3(0, 0, -1))), 1.15); blocked == true {
+					yaw += maths.Pi / 2
+				}
+			}
+			return Command{Yaw: yaw, Forward: .65}
+
+		}
+
+	}
+	if a.Focus != target.ID+1 {
+		// Zero is the unattached sentinel, while player IDs start at zero.
+		a.Focus, a.burstLeft = target.ID+1, 0
+		if a.AttackCooldown < .6 {
+			a.AttackCooldown = .6
+		}
+
+	}
+	return Command{Yaw: YawFromDirection(target.Position.Sub(a.Position))}
+
+}
+
+func (s *Session) robotAttack(a *Actor) {
+
+	if a.Focus == 0 || a.AttackCooldown > 0 {
+		return
+	}
+	target := s.Actor(a.Focus - 1)
+	if target == nil || target.Alive == false {
+		return
+	}
+	// Match the offset bore on the right of the turret.
+	center := a.Position.Add(maths.V3(0, 1.34, 0))
+	offset := maths.QFromAxisAngle(maths.V3(0, 1, 0), -a.Yaw).Rotate(maths.V3(.405, 0, -.85))
+	origin := center.Add(offset)
+	if s.hasClearShot(center, origin, 0) == false || s.hasClearShot(origin, target.Center(), 0) == false {
+		return
+	}
+	dir := target.Center().Sub(origin).Normalize()
+	s.plasma = append(s.plasma, plasmaBolt{a.ID, origin, dir, PlasmaRange})
+	s.events = append(s.events, Event{Type: EventPlasma, Tick: s.tick, Actor: a.ID, Target: target.ID,
+		Team: a.Team, Origin: origin, Direction: dir, Point: target.Center()})
+	a.burstLeft++
+	a.AttackCooldown = .22
+	if a.burstLeft == 3 {
+		a.burstLeft, a.AttackCooldown = 0, 1.65
+	}
+
+}
+
+// Sweep each tick's segment against the current world and actor positions.
+func (s *Session) advancePlasma(dt float32) {
+
+	kept := s.plasma[:0]
+	for _, b := range s.plasma {
+
+		source := s.Actor(b.owner)
+		if source == nil {
+			continue
+		}
+		step := min(b.remaining, PlasmaSpeed*dt)
+		blocked := false
+		if s.World != nil {
+			if hit, ok := s.World.Raycast(maths.NewRay(b.pos, b.dir), step); ok == true {
+				step, blocked = hit.Distance, true
+			}
+		}
+		var victim *Actor
+		for _, t := range s.actorList() {
+			if t.Alive && t.Team.Enemy(source.Team) {
+				if d, _, ok := rayActor(b.pos, b.dir, t, step); ok && d < step {
+					step, victim = d, t
+				}
+			}
+		}
+		b.pos = b.pos.Add(b.dir.Scale(step))
+		b.remaining -= step
+		if victim != nil || blocked {
+
+			ev := Event{Type: EventPlasmaImpact, Tick: s.tick, Actor: b.owner, Point: b.pos, Direction: b.dir}
+			if victim != nil {
+
+				ev.Target = victim.ID
+				s.applyDamage(victim, source, 8, false, b.pos, b.dir)
+
+			}
+			s.events = append(s.events, ev)
+
+		} else if b.remaining > 0 {
+			kept = append(kept, b)
+		}
+
+	}
+	s.plasma = kept
+
+}
+
+// randomVorticonKind picks uniformly from the four Vorticon variants using the
+// session's deterministic RNG.
+func (s *Session) randomVorticonKind() ActorKind {
+
+	if s == nil || s.rng == nil {
+		return KindVorticonGuard
+	} else {
+		return ActorKind(KindVorticonGuard + ActorKind(s.rng.Intn(4)))
 	}
 
 }

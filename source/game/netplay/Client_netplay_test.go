@@ -51,6 +51,7 @@ func waitFor(t *testing.T, what string, timeout time.Duration, cond func() bool)
 }
 
 func TestVorticonSnapshot(t *testing.T) {
+
 	point := maths.V3(2, 1, 3)
 	dir := maths.V3(0, 0, 1)
 	snap := session.Snapshot{
@@ -80,11 +81,14 @@ func TestVorticonSnapshot(t *testing.T) {
 		}
 	}
 	for i, ev := range snap.Events {
+
 		e := got.Events[i]
 		if e.Type != ev.Type || e.Actor != ev.Actor || e.Target != ev.Target || e.Point != ev.Point || e.Origin != ev.Origin || e.Direction != ev.Direction {
 			t.Fatalf("got %+v, want %+v", e, ev)
 		}
+
 	}
+
 }
 
 func TestInputAndSnapshotRoundTrip(t *testing.T) {

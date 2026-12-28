@@ -84,7 +84,7 @@ func TestEditorPaletteSortedBySizeShapeColor(t *testing.T) {
 		t.Fatalf("palette light variants = %d, want 6", lightCount)
 	}
 	for _, role := range []string{"guard", "grunt", "ninja", "woman"} {
-		if !types["vorticon_"+role+"_spawn"] {
+		if types["vorticon_"+role+"_spawn"] == false {
 			t.Fatalf("missing Vorticon %s spawn", role)
 		}
 	}

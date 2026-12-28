@@ -37,10 +37,11 @@ func finitePose(pose animations.Pose) bool {
 }
 
 func TestGargEyesKeepSwayingWhileTrackingNearbyTarget(t *testing.T) {
+
 	store := loadRigStore(t)
 	spec := gargRigSpec(1)
 	rig, sk, ok := buildLocomotionRig(store, "shared/mesh/enemy/garg", spec)
-	if !ok {
+	if ok == false {
 		t.Fatal("missing Garg rig")
 	}
 	scan, err := store.Clip("shared/clip/enemy/garg_think")
@@ -51,6 +52,7 @@ func TestGargEyesKeepSwayingWhileTrackingNearbyTarget(t *testing.T) {
 	var sideways, depth [2]float32
 	const dt = 1.0 / 60
 	for frame := 0; frame < 180; frame++ {
+
 		target := maths.V3(.2*float32(math.Sin(float64(frame)*.05)), 1.55, 1.7)
 		rig.Update(dt, animations.LocomotionInput{
 			LookDir: target.Sub(maths.V3(0, 1.75, 0)).Normalize(), LookWeight: 1,
@@ -65,6 +67,7 @@ func TestGargEyesKeepSwayingWhileTrackingNearbyTarget(t *testing.T) {
 		}
 		pose := animations.BuildPose(&sk, local)
 		for i, name := range spec.GazeBones {
+
 			skin := pose.Skin[animations.BoneIndex(&sk, name)]
 			origin := skin.TransformPoint(spec.GazeOrigins[i])
 			dir := skin.TransformVector(maths.V3(0, 0, 1)).Normalize()
@@ -77,13 +80,16 @@ func TestGargEyesKeepSwayingWhileTrackingNearbyTarget(t *testing.T) {
 			delta := origin.Sub(start[i])
 			sideways[i] = max(sideways[i], float32(math.Abs(float64(delta.X))))
 			depth[i] = max(depth[i], float32(math.Abs(float64(delta.Z))))
+
 		}
+
 	}
 	for i, name := range spec.GazeBones {
 		if sideways[i] < .035 || depth[i] < .025 {
 			t.Errorf("%s lost sway during focus: lateral=%f depth=%f", name, sideways[i], depth[i])
 		}
 	}
+
 }
 
 func TestYorpEyeStemCurvesTowardFocusAndScansWhenIdle(t *testing.T) {

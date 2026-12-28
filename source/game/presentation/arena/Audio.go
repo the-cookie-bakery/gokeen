@@ -82,6 +82,7 @@ func (g *Audio) HandleEvents(events []session.Event, localID session.ActorID, lo
 
 		case session.EventPlasma:
 			g.playSpatialSound("shared/audio/audio/enemy_robot_plasma", ev.Origin, .56, 1, 65, 12)
+
 		case session.EventShot:
 			pitch := 0.97 + float32(ev.Tick%7)*0.01
 			if kind_of(ev.Actor) == session.KindVorticonGrunt {
@@ -132,6 +133,7 @@ func (g *Audio) HandleEvents(events []session.Event, localID session.ActorID, lo
 
 			case session.KindRobot:
 				g.playSpatialSound("shared/audio/audio/enemy_robot_break", ev.Point, .82, 1, 65, 20)
+
 			case session.KindGarg:
 				g.playSpatialSound("shared/audio/audio/enemy_garg_die", ev.Point, 0.82, 0.97+float32(ev.Target%3)*0.02, 65, 20)
 
@@ -171,8 +173,10 @@ func (g *Audio) HandleEvents(events []session.Event, localID session.ActorID, lo
 				id = "shared/audio/audio/enemy_vorticon_ninja_slash"
 			}
 			g.playSpatialSound(id, ev.Point, .62, 1, 36, 16)
+
 		case session.EventVorticonSpit:
 			g.playSpatialSound("shared/audio/audio/enemy_vorticon_woman_spit", ev.Origin, .68, 1, 42, 16)
+
 		case session.EventGargBite:
 			g.playSpatialSound("shared/audio/audio/enemy_garg_bite", ev.Point, 0.62, 1.0, 36, 16)
 

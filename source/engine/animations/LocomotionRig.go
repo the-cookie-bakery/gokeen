@@ -388,14 +388,16 @@ func (r *LocomotionRig) Update(dt float32, in LocomotionInput) {
 
 		}
 		want := float32(0)
-		if !in.Airborne && in.Speed > 0.25 && (!r.spec.CanJump || r.landingTimer <= .75*r.landingDur) {
+		if in.Airborne == false && in.Speed > 0.25 && (r.spec.CanJump == false || r.landingTimer <= .75*r.landingDur) {
 			want = 1
 		}
 		blend := float32(1) - float32(math.Exp(-12*float64(dt)))
 		r.moveWeight += (want - r.moveWeight) * blend
-		if in.Airborne {
+		if in.Airborne == true {
+
 			r.airWeight += (1 - r.airWeight) * (1 - float32(math.Exp(-16*float64(dt))))
 			r.landingTimer = 0
+
 		} else {
 			// Ground contact is a constraint, not a gradual fade out of flight.
 			r.airWeight = 0
@@ -405,7 +407,7 @@ func (r *LocomotionRig) Update(dt float32, in LocomotionInput) {
 		// captured on the previous airborne frame.
 		if r.wasAirborne && in.Airborne == false {
 
-			if r.spec.CanJump {
+			if r.spec.CanJump == true {
 				r.moveWeight = 0
 			}
 			strength := r.lastFallSpeed / r.spec.JumpSpeed
@@ -513,7 +515,7 @@ func (r *LocomotionRig) bodyOffsets() (bob, sway float32) {
 	sway = r.spec.SideSway * float32(math.Sin(float64(2*math.Pi*r.phase))) * amp
 	if r.spec.CanJump == true {
 
-		if !in.AuthoredAirPose {
+		if in.AuthoredAirPose == false {
 			bob -= r.spec.LandingDrop * r.landingCurve()
 		}
 		if in.Airborne == true {
@@ -544,9 +546,11 @@ func (r *LocomotionRig) landingCurve() float32 {
 // idle clip sample; body bob, leg IK, jump posing, arm balance and eye wobble
 // are layered on top without mutating base.
 func (r *LocomotionRig) Evaluate(base []maths.Transform) []maths.Transform {
+
 	local := r.EvaluateBody(base)
 	r.ApplyEyes(local)
 	return local
+
 }
 
 // EvaluateBody leaves gaze correction until after any extra body motion.
@@ -579,12 +583,13 @@ func (r *LocomotionRig) EvaluateBody(base []maths.Transform) []maths.Transform {
 		v := in.VerticalVelocity / r.spec.JumpSpeed
 		air_tuck = SmoothStep(1 - float32(math.Abs(float64(v))))
 		air_fall = clamp01(-v)
-		if !in.AuthoredAirPose {
+		if in.AuthoredAirPose == false {
 			lean -= 0.10 * air_tuck * jump_weight * fs
 		}
+
 	}
 	lc := r.landingCurve()
-	if lc > 0 && !in.AuthoredAirPose {
+	if lc > 0 && in.AuthoredAirPose == false {
 
 		t := 1 - r.landingTimer/r.landingDur
 		// Lean forward on impact then straighten during recovery.
@@ -639,6 +644,7 @@ func (r *LocomotionRig) EvaluateBody(base []maths.Transform) []maths.Transform {
 			// Bend in the forward plane; lateral separation stays at bind width.
 			tuck := maths.V3(0, r.spec.JumpLift*air_tuck, r.spec.JumpBack*air_tuck*fs)
 			target = target.Lerp(leg.restFoot.Add(tuck), jump_weight)
+
 		}
 		planted_targets[i] = target
 
@@ -648,7 +654,7 @@ func (r *LocomotionRig) EvaluateBody(base []maths.Transform) []maths.Transform {
 	// consistent world pose.
 	arm_raise := float32(0)
 	arm_spread := float32(0)
-	if r.spec.CanJump && !in.AuthoredAirPose {
+	if r.spec.CanJump && in.AuthoredAirPose == false {
 
 		if in.Airborne == true {
 			// Arms swing up during launch, open for balance during the fall.
@@ -783,10 +789,12 @@ func (r *LocomotionRig) EvaluateBody(base []maths.Transform) []maths.Transform {
 	}
 
 	return local
+
 }
 
 // ApplyEyes layers spring motion and gaze onto an already posed skeleton.
 func (r *LocomotionRig) ApplyEyes(local []maths.Transform) {
+
 	if r == nil || len(local) != len(r.restLocal) {
 		return
 	}
@@ -853,6 +861,7 @@ func (r *LocomotionRig) ApplyEyes(local []maths.Transform) {
 		}
 
 	}
+
 }
 
 func (r *LocomotionRig) solveLeg(local []maths.Transform, leg_index int, target maths.Vec3) []maths.Transform {

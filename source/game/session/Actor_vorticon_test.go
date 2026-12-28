@@ -16,6 +16,7 @@ func TestVorticonCombatRoles(t *testing.T) {
 		{KindVorticonWoman, Config{VorticonWomanCount: 1}, EventVorticonSpit, false},
 	} {
 		t.Run(tc.kind.String(), func(t *testing.T) {
+
 			spawn := mathsV3(0, .05, 0)
 			tc.config.Players = []PlayerConfig{{Name: "Keen"}}
 			s, err := New(tc.config, flatWorld(), levels.Rules{}, spawn, []SpawnMarker{
@@ -38,24 +39,29 @@ func TestVorticonCombatRoles(t *testing.T) {
 			}
 			attacked, jumped, burns := false, false, 0
 			for i := 0; i < 240; i++ {
+
 				for _, ev := range s.Step(1.0 / 120) {
 					if ev.Actor == bot.ID && ev.Target == player.ID {
+
 						if ev.Type == tc.event {
 							attacked = true
 						}
 						if ev.Type == EventBurn {
 							burns++
 						}
+
 					}
 				}
 				jumped = jumped || bot.Velocity.Y > 1
+
 			}
-			if !attacked || jumped != tc.leaps || player.Health >= player.MaxHealth {
+			if attacked == false || jumped != tc.leaps || player.Health >= player.MaxHealth {
 				t.Fatalf("attack=%v jump=%v health=%d", attacked, jumped, player.Health)
 			}
 			if tc.kind == KindVorticonWoman && burns != 4 {
 				t.Fatalf("got %d burn ticks, want 4", burns)
 			}
+
 		})
 	}
 }
@@ -112,6 +118,7 @@ func TestVorticonSpawnsAndShootsKeen(t *testing.T) {
 }
 
 func TestRobotFiresPlasmaBurstAndDamagesKeen(t *testing.T) {
+
 	spawn := mathsV3(0, .05, 0)
 	s, err := New(Config{Players: []PlayerConfig{{Name: "Keen"}}, RobotCount: 1}, flatWorld(), levels.Rules{}, spawn, []SpawnMarker{
 		{Kind: KindKeen, Position: spawn}, {Kind: KindRobot, Position: mathsV3(0, .05, -8)},
@@ -130,15 +137,18 @@ func TestRobotFiresPlasmaBurstAndDamagesKeen(t *testing.T) {
 	fired, hits := 0, 0
 	for i := 0; i < 360; i++ {
 		for _, ev := range s.Step(1.0 / 120) {
+
 			if ev.Actor == bot.ID && ev.Type == EventPlasma {
 				fired++
 			}
 			if ev.Actor == bot.ID && ev.Type == EventPlasmaImpact && ev.Target == player.ID {
 				hits++
 			}
+
 		}
 	}
 	if fired < 3 || fired > 6 || hits < 2 || player.Health >= player.MaxHealth {
 		t.Fatalf("fired=%d hits=%d health=%d/%d", fired, hits, player.Health, player.MaxHealth)
 	}
+
 }

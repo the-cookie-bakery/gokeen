@@ -15,15 +15,19 @@ func showcaseActorKind(kind string) (session.ActorKind, bool) {
 
 	case "robot":
 		return session.KindRobot, true
+
 	case "garg":
 		return session.KindGarg, true
 
 	case "vorticon_guard":
 		return session.KindVorticonGuard, true
+
 	case "vorticon", "vorticon_grunt":
 		return session.KindVorticonGrunt, true
+
 	case "vorticon_ninja":
 		return session.KindVorticonNinja, true
+
 	case "vorticon_woman":
 		return session.KindVorticonWoman, true
 

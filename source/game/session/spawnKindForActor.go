@@ -15,6 +15,7 @@ func spawnKindForActor(kind ActorKind) string {
 
 	case KindVorticon:
 		return "vorticon_spawn"
+
 	case KindVorticonGrunt, KindVorticonNinja, KindVorticonWoman, KindRobot:
 		return kind.String() + "_spawn"
 

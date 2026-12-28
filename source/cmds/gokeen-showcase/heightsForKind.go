@@ -12,6 +12,7 @@ func heightsForKind(kind string) float32 {
 
 	case "robot":
 		return 2.2
+
 	case "garg":
 		return 2.90
 

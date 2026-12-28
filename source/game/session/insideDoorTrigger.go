@@ -11,8 +11,7 @@ func insideDoorTrigger(pos, facing maths.Vec3, d *components.Door) bool {
 
 	if d.Kind == components.DoorTransport && d.DestPos == nil {
 		return false
-	}
-	if (d.Kind != components.DoorTransport || d.Radius > 0 || d.Volume.X <= 0 || d.Volume.Y <= 0) == false {
+	} else if (d.Kind != components.DoorTransport || d.Radius > 0 || d.Volume.X <= 0 || d.Volume.Y <= 0) == false {
 
 		forward := maths.V3(float32(math.Sin(float64(d.Yaw))), 0, -float32(math.Cos(float64(d.Yaw))))
 		right := maths.V3(float32(math.Cos(float64(d.Yaw))), 0, float32(math.Sin(float64(d.Yaw))))

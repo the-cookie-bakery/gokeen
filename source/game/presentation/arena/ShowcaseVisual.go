@@ -76,6 +76,7 @@ func (s *ShowcaseVisual) applyState(phase float32) {
 	case session.KindRobot:
 		inst = v.robot
 		scale, offset = s.Scales.RobotScale, s.Scales.RobotOffset
+
 	case session.KindGarg:
 		inst = v.garg
 		scale, offset = s.Scales.GargScale, s.Scales.GargOffsetY
@@ -97,8 +98,10 @@ func (s *ShowcaseVisual) applyState(phase float32) {
 			Mul(maths.M4Scale(maths.V3(scale, scale, scale)))
 		inst.SetTransform(model)
 		if s.Kind == session.KindKeen {
+
 			hurt := s.State == levels.StateHurt
 			v.placeKeenGun(model, hurt || s.State == levels.StateAim || s.State == levels.StateAttack, hurt)
+
 		}
 
 	}
@@ -113,4 +116,5 @@ func (s *ShowcaseVisual) Update(dt float32) {
 	}
 	s.Elapsed += dt
 	s.applyState(dt)
+
 }

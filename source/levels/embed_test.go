@@ -68,6 +68,7 @@ func TestShowcaseLevelIsPassiveGallery(t *testing.T) {
 }
 
 func TestShowcaseGalleryIsAnimationStateGrid(t *testing.T) {
+
 	pack, err := assets.LoadEmbedded()
 	if err != nil {
 		t.Fatal(err)
@@ -91,6 +92,7 @@ func TestShowcaseGalleryIsAnimationStateGrid(t *testing.T) {
 	}
 	seen := map[string]map[string]bool{}
 	for _, entity := range lvl.Entities {
+
 		if entity.Type != "showcase" {
 			continue
 		}
@@ -100,7 +102,7 @@ func TestShowcaseGalleryIsAnimationStateGrid(t *testing.T) {
 		}
 		ci, ok := colIndex[props.State]
 		rj, rk := rowIndex[props.Kind]
-		if !ok || !rk {
+		if ok == false || rk == false {
 			t.Fatalf("unknown showcase %s/%s", props.Kind, props.State)
 		}
 		pos := entity.Transform.Position.Vector()
@@ -110,16 +112,18 @@ func TestShowcaseGalleryIsAnimationStateGrid(t *testing.T) {
 		if seen[props.Kind] == nil {
 			seen[props.Kind] = map[string]bool{}
 		}
-		if seen[props.Kind][props.State] {
+		if seen[props.Kind][props.State] == true {
 			t.Fatalf("duplicate %s/%s", props.Kind, props.State)
 		}
 		seen[props.Kind][props.State] = true
+
 	}
 	for _, r := range rows {
 		for _, state := range ShowcaseStates(r) {
-			if !seen[r][state] {
+			if seen[r][state] == false {
 				t.Fatalf("missing %s/%s", r, state)
 			}
 		}
 	}
+
 }

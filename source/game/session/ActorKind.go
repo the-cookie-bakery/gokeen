@@ -13,15 +13,19 @@ func (k ActorKind) String() string {
 
 	case KindRobot:
 		return "robot"
+
 	case KindGarg:
 		return "garg"
 
 	case KindVorticonGuard:
 		return "vorticon_guard"
+
 	case KindVorticonGrunt:
 		return "vorticon_grunt"
+
 	case KindVorticonNinja:
 		return "vorticon_ninja"
+
 	case KindVorticonWoman:
 		return "vorticon_woman"
 

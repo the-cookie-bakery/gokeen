@@ -7,6 +7,7 @@ import "math"
 import "testing"
 
 func TestPortalApertureIsOneSidedAndForwardFacing(t *testing.T) {
+
 	dest := maths.V3(4, 0, 0)
 	d := &components.Door{
 		Kind: components.DoorTransport, Position: maths.V3(0, 2, 0),
@@ -17,18 +18,20 @@ func TestPortalApertureIsOneSidedAndForwardFacing(t *testing.T) {
 	back := maths.V3(0.2, 0, 0)
 	facing_in := AimDirection(float32(math.Pi/2), 0)
 	facing_away := AimDirection(float32(-math.Pi/2), 0)
-	if !insideDoorTrigger(front, facing_in, d) {
+	if insideDoorTrigger(front, facing_in, d) == false {
 		t.Fatal("front-side entry was rejected")
 	}
-	if insideDoorTrigger(back, AimDirection(float32(-math.Pi/2), 0), d) {
+	if insideDoorTrigger(back, AimDirection(float32(-math.Pi/2), 0), d) == true {
 		t.Fatal("backside entry was accepted")
 	}
-	if insideDoorTrigger(front, facing_away, d) {
+	if insideDoorTrigger(front, facing_away, d) == true {
 		t.Fatal("backward movement through the front face was accepted")
 	}
+
 }
 
 func TestPortalDoorRejectsBacksideAndBackwardTravel(t *testing.T) {
+
 	lvl := testLevel([]levels.EntitySpec{
 		entity("keen_1", "keen_spawn", [3]float32{-3, 0.05, 0}, 90, levels.SpawnProps{Slot: 1}),
 		entity("door_a", "transport_door", [3]float32{-1, 2, 0}, -90, levels.TransportDoorProps{
@@ -48,6 +51,7 @@ func TestPortalDoorRejectsBacksideAndBackwardTravel(t *testing.T) {
 		{"backside_forward", maths.V3(1, 0.05, 0), float32(-math.Pi / 2), 1, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+
 			s, err := NewFromLevel(lvl, flatWorld(), Config{Players: []PlayerConfig{{Name: "P1"}}})
 			if err != nil {
 				t.Fatal(err)
@@ -57,21 +61,26 @@ func TestPortalDoorRejectsBacksideAndBackwardTravel(t *testing.T) {
 			human.Yaw = tc.yaw
 			teleported := false
 			for i := 0; i < 180; i++ {
+
 				s.SetCommand(0, Command{Yaw: tc.yaw, Forward: tc.fwd})
 				for _, ev := range s.Step(1.0 / 120.0) {
 					if ev.Type == EventTeleport && ev.Actor == human.ID {
 						teleported = true
 					}
 				}
+
 			}
 			if teleported != tc.want {
 				t.Fatalf("teleported=%v want %v pos=%v", teleported, tc.want, human.Position)
 			}
+
 		})
 	}
+
 }
 
 func TestPortalShotRejectsBacksideCrossing(t *testing.T) {
+
 	lvl := testLevel([]levels.EntitySpec{
 		entity("keen_1", "keen_spawn", [3]float32{2, 0.05, 0}, -90, levels.SpawnProps{Slot: 1}),
 		entity("door_a", "transport_door", [3]float32{-1, 2, 0}, -90, levels.TransportDoorProps{
@@ -91,9 +100,11 @@ func TestPortalShotRejectsBacksideCrossing(t *testing.T) {
 			t.Fatal("backside shot crossed the portal")
 		}
 	}
+
 }
 
 func TestPortalExitOnlyDestinationCannotBeEntered(t *testing.T) {
+
 	exit := levels.Vec3{4, 0.05, 0}
 	lvl := testLevel([]levels.EntitySpec{
 		entity("keen_1", "keen_spawn", [3]float32{-3, 0.05, 0}, 90, levels.SpawnProps{Slot: 1}),
@@ -126,7 +137,8 @@ func TestPortalExitOnlyDestinationCannotBeEntered(t *testing.T) {
 			found = true
 		}
 	}
-	if !found {
+	if found == false {
 		t.Fatal("exit-only portal view was not exported for shimmer rendering")
 	}
+
 }

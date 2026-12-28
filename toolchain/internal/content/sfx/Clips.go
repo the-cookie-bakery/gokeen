@@ -185,31 +185,43 @@ func Clips() []Definition {
 			}, 0.86)
 		}()},
 		{ID: "shared/audio/audio/enemy_robot_plasma", Group: "enemy", Name: "robot plasma", Samples: build(.22, func(d []float32) {
+
 			addTone(d, 0, .18, 1760, 170, .42, waveSaw, 2)
 			addTone(d, .02, .19, 840, 80, .38, waveSquare, 1.4)
 			addThump(d, 0, .12, 180, 52, .45)
+
 		}, .77)},
 		{ID: "shared/audio/audio/enemy_robot_break", Group: "enemy", Name: "robot break", Samples: build(.82, func(d []float32) {
+
 			addThump(d, 0, .55, 142, 34, .7)
 			addNoise(d, 0, .78, .54, 0x2331, 1.9, .52, false)
 			addTone(d, .12, .43, 1490, 51, .24, waveSaw, 1.7)
+
 		}, .83)},
 		{ID: "shared/audio/audio/enemy_vorticon_guard_slash", Group: "enemy", Name: "vorticon guard slash", Samples: build(0.39, func(d []float32) {
+
 			addVibrato(d, 0, 0.32, 175, 65, 16, 0.1, 0.46, waveSaw, 0.9)
 			addNoise(d, 0.08, 0.24, 0.42, 0x379a, 1.5, 0.65, true)
+
 		}, 0.82)},
 		{ID: "shared/audio/audio/enemy_vorticon_grunt_zap", Group: "enemy", Name: "vorticon grunt zap", Samples: build(0.26, func(d []float32) {
+
 			addTone(d, 0, 0.22, 1420, 130, 0.4, waveSaw, 1.8)
 			addThump(d, 0, 0.14, 255, 67, 0.45)
+
 		}, 0.72)},
 		{ID: "shared/audio/audio/enemy_vorticon_ninja_slash", Group: "enemy", Name: "vorticon ninja slash", Samples: build(0.28, func(d []float32) {
+
 			addNoise(d, 0, 0.17, 0.49, 0x912a, 1.8, 0.85, true)
 			addNoise(d, 0.09, 0.15, 0.45, 0x891b, 1.6, 0.65, true)
+
 		}, 0.76)},
 		{ID: "shared/audio/audio/enemy_vorticon_woman_spit", Group: "enemy", Name: "vorticon woman spit", Samples: build(0.83, func(d []float32) {
+
 			addThump(d, 0, 0.3, 190, 55, 0.55)
 			addNoise(d, 0, 0.81, 0.55, 0x377b, 1.1, 0.34, false)
 			addNoise(d, 0.06, 0.66, 0.23, 0x172b, 1.5, 0.82, true)
+
 		}, 0.83)},
 		{ID: "shared/audio/audio/enemy_garg_bite", Group: "enemy", Name: "garg bite", Samples: func() []float32 {
 			return build(0.25, func(d []float32) {

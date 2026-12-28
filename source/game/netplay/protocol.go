@@ -47,8 +47,8 @@ var eventTypeCodes = map[session.EventType]uint8{
 	session.EventVorticonSlash:     28,
 	session.EventVorticonSpit:      29,
 	session.EventBurn:              30,
-	session.EventPlasma: 31,
-	session.EventPlasmaImpact: 32,
+	session.EventPlasma:            31,
+	session.EventPlasmaImpact:      32,
 }
 
 var codeEventTypes = func() map[uint8]session.EventType {

@@ -261,14 +261,14 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 									host.Renderer().SetBlood(fx_sys.Blood)
 									arenaPres.UpdateMechanics(host.Renderer(), latest_elevators, mech_doors, mech_key_doors, mech_pickups, eye, aim, cam_up, w, h, mech_visuals, fx_sys, dt)
 									show_gun := local_visual != nil && human != nil && human.Alive && cam_controller.Mode() != engcamera.ModeThirdPerson
-									if show_gun {
-										if model, ok := local_visual.KeenGunModel(); ok {
+									if show_gun == true {
+										if model, ok := local_visual.KeenGunModel(); ok == true {
 											gun_inst.SetTransform(model)
 										} else {
 											show_gun = false
 										}
 									}
-									if !show_gun {
+									if show_gun == false {
 										gun_inst.SetTransform(maths.M4Scale(maths.Vec3{}))
 									}
 

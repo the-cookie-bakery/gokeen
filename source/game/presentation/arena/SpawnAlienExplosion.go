@@ -29,7 +29,7 @@ func SpawnAlienExplosion(sys *fx.System, world *physics.Mesh, a *session.Actor, 
 	center := a.Position.Add(maths.V3(0, 0.45, 0))
 	if big == true {
 		center = a.Position.Add(maths.V3(0, 0.70, 0))
-	} else if a.Kind.IsVorticon() {
+	} else if a.Kind.IsVorticon() == true {
 		center = a.Position.Add(maths.V3(0, 0.55, 0))
 	}
 	col := bloodColor(a.Kind)

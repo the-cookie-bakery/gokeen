@@ -41,13 +41,16 @@ func updateYorpVisual(v *Visual, scale, offset_y, dt float32, lookup func(sessio
 		v.explodePending = false
 		v.deathReady, v.splatterStarted, v.splatterFor, v.dissolve = false, false, 0, 0
 		if state := v.airState(dt, v.yorp.ClipDuration(levels.StateLand)); state != "" {
+
 			seconds := v.yorp.ClipDuration(state) - v.landTTL
 			if state == levels.StateJump {
 				// Fit the tuck to ballistic flight and hold the final frame on long falls.
 				profile := a.Profile()
 				seconds = v.airTime * v.yorp.ClipDuration(state) * profile.Gravity / (2 * profile.JumpSpeed)
+
 			}
 			v.applyYorpPose(v.yorp.SampleClip(state, seconds), dt)
+
 		} else if v.rig == nil {
 			// Fallback for assets without a usable rig.
 			v.yorp.ClearLocalPose()
@@ -103,16 +106,4 @@ func updateYorpVisual(v *Visual, scale, offset_y, dt float32, lookup func(sessio
 
 	}
 
-}
-
-// Melee hits can occur before the leap or landing recovery has finished.
-func (v *Visual) applyYorpPose(local []maths.Transform, dt float32) {
-	v.applyFlinch(local, "pelvis", 0.9)
-	if v.attackTtl > 0 && v.rigSkeleton != nil {
-		amt := clampValue(v.attackTtl/0.24, 0, 1)
-		applyBodyPoseOffset(local, v.rigSkeleton, "pelvis", 0.22*amt*actorForwardSign(v.actor.Kind), 0, 0, v.rigModelUnits(-0.015*amt))
-	}
-	v.applyZapConvulsion(local)
-	v.yorp.SetLocalPose(local)
-	v.yorp.Update(dt)
 }

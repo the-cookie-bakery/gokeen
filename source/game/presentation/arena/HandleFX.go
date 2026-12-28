@@ -45,7 +45,7 @@ func HandleFX(sys *fx.System, world *physics.Mesh, events []session.Event, local
 			}
 			start := ev.Origin.Add(dir.Scale(0.7)).Add(offset)
 			muzzle_pos := ev.Origin.Add(dir.Scale(0.55)).Add(offset)
-			if point, ok := muzzles.Resolve(ev); ok {
+			if point, ok := muzzles.Resolve(ev); ok == true {
 				start, muzzle_pos = point, point
 			}
 			end := ev.Point
@@ -88,17 +88,21 @@ func HandleFX(sys *fx.System, world *physics.Mesh, events []session.Event, local
 
 		case session.EventPlasma:
 			origin := ev.Origin
-			if point, ok := muzzles.Resolve(ev); ok {
+			if point, ok := muzzles.Resolve(ev); ok == true {
 				origin = point
 			}
 			sys.Plasma(origin, ev.Direction.Scale(session.PlasmaSpeed), float32(session.PlasmaRange)/session.PlasmaSpeed)
+
 		case session.EventPlasmaImpact:
 			sys.PlasmaImpact(ev.Point, ev.Direction.Scale(-1))
+
 		case session.EventHit:
 			target_kind := kind_of(ev.Target)
 			if target_kind == session.KindRobot {
+
 				sys.WorldImpact(ev.Point, ev.Direction.Scale(-1), [4]float32{1, .64, .14, 1})
 				continue
+
 			}
 			if isEnemyActorKind(target_kind) == true {
 				spawnZapArcs(sys, ev, target_kind)
@@ -131,9 +135,11 @@ func HandleFX(sys *fx.System, world *physics.Mesh, events []session.Event, local
 
 		case session.EventKill:
 			if kind_of(ev.Target) == session.KindRobot {
+
 				sys.SpawnGlow(ev.Point, [4]float32{1, .46, .04, 1}, 2, .4)
 				sys.WorldImpact(ev.Point, maths.V3(0, 1, 0), [4]float32{1, .7, .22, 1})
 				sys.SpawnDust(ev.Point, [4]float32{.22, .25, .3, .85}, 24)
+
 			}
 			// The full death explosion is deferred until the 333 ms dying
 			// animation finishes (spawnAlienExplosion); EventHit already
@@ -189,9 +195,11 @@ func HandleFX(sys *fx.System, world *physics.Mesh, events []session.Event, local
 		case session.EventVorticonSpit:
 			sys.AcidSpit(ev.Origin, ev.Point, [4]float32{1, .32, .03, 1})
 			sys.SpawnGlow(ev.Origin, [4]float32{1, .52, .06, .9}, .65, .25)
+
 		case session.EventBurn:
 			sys.SpawnGlow(ev.Point, [4]float32{1, .27, .01, .85}, .78, .45)
 			sys.SpawnDust(ev.Point, [4]float32{1, .46, .06, .9}, 10)
+
 		case session.EventGargBite, session.EventVorticonSlash:
 			sys.BiteSlash(ev.Point, [4]float32{1.0, 0.45, 0.2, 0.85})
 			sys.SpawnGlow(ev.Point, [4]float32{1.0, 0.38, 0.2, 0.45}, 0.36, 0.11)

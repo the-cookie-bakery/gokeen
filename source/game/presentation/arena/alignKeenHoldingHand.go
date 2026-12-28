@@ -29,8 +29,10 @@ func alignKeenHoldingHand(local []maths.Transform, sk *animations.Skeleton, acto
 	bind := sk.Bones[wrist].Local.Rotation
 	parent := maths.QIdentity()
 	for i := sk.Bones[wrist].Parent; i >= 0; i = sk.Bones[i].Parent {
+
 		bind = sk.Bones[i].Local.Rotation.Mul(bind)
 		parent = local[i].Rotation.Mul(parent)
+
 	}
 	local[wrist].Rotation = parent.Conjugate().Mul(desired).Mul(bind).Normalize()
 	local[hand].Rotation = sk.Bones[hand].Local.Rotation

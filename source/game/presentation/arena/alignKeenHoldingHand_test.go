@@ -9,7 +9,7 @@ import "testing"
 func TestKeenWalkingGrip(t *testing.T) {
 
 	rig, sk, ok := buildLocomotionRig(loadRigStore(t), "shared/mesh/character/keen_skinned", keenRigSpec(PlayerModelScale))
-	if !ok {
+	if ok == false {
 		t.Fatal("missing Keen rig")
 	}
 	left := animations.BoneIndex(&sk, "HandL")

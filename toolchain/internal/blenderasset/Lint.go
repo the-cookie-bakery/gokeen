@@ -480,7 +480,7 @@ func Lint(c *Capture) Report {
 			if namePattern.MatchString(clip) == false {
 				add(SeverityError, "CLIP001", "clips."+clip, "clip name must be snake_case")
 			}
-			if replacement, retired := RetiredClipAliases[clip]; retired {
+			if replacement, retired := RetiredClipAliases[clip]; retired == true {
 				add(SeverityError, "CLIP011", "clips."+clip, "clip name %q is retired; use common state %q", clip, replacement)
 			}
 			action_name := cm.Action

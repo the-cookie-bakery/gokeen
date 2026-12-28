@@ -12,6 +12,7 @@ func UpdateVisual(v *Visual, scales Scales, level *levels.Level, dt float32, loo
 
 	case v.robot != nil:
 		updateRobotVisual(v, scales, dt)
+
 	case v.yorp != nil:
 		updateYorpVisual(v, scales.YorpScale, scales.YorpOffsetY, dt, lookup)
 

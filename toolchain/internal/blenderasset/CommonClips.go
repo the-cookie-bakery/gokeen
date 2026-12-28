@@ -19,9 +19,3 @@ var RetiredClipAliases = map[string]string{
 	"lunge":  "attack",
 	"spit":   "attack",
 }
-
-// RequiresCommonClips reports whether a lint profile is an animated
-// character/enemy contract.
-func RequiresCommonClips(profile string) bool {
-	return profile == "character" || profile == "enemy"
-}

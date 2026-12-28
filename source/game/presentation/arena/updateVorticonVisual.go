@@ -42,35 +42,46 @@ func updateVorticonVisual(v *Visual, scale, offset_y, dt float32, lookup func(se
 		v.deathReady, v.splatterStarted, v.splatterFor, v.dissolve = false, false, 0, 0
 		state := v.airState(dt, v.vorticon.ClipDuration(levels.StateLand))
 		switch {
+
 		case v.attackTtl > 0 || v.fireTtl > 0:
 			state = levels.StateAttack
+
 		case state == "" && speed < .35:
 			state = levels.StateThink
 			if a.Focus != 0 {
 				state = levels.StateAim
 			}
+
 		}
 		if state != "" {
+
 			v.vorticon.ClearLocalPose()
 			v.vorticon.SetPaused(false)
 			v.vorticon.SetSpeed(1)
 			v.vorticon.SetClip(state)
 			v.vorticon.Update(dt)
+
 		} else if v.rig == nil {
 
 			v.vorticon.ClearLocalPose()
 			if speed > 5.2 {
+
 				v.vorticon.SetPaused(false)
 				v.vorticon.SetClip(levels.StateRun)
 				v.vorticon.SetSpeed(1.25)
+
 			} else if speed > 0.35 {
+
 				v.vorticon.SetPaused(false)
 				v.vorticon.SetClip(levels.StateWalk)
 				v.vorticon.SetSpeed(1.6)
+
 			} else {
+
 				v.vorticon.SetPaused(false)
 				v.vorticon.SetClip(levels.StateIdle)
 				v.vorticon.SetSpeed(1.0)
+
 			}
 			v.vorticon.Update(dt)
 

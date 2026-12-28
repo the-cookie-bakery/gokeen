@@ -278,8 +278,10 @@ func (s *arenaLevelSession) Step(dt float32) error {
 			s.hostNet.ApplyRemoteInputs(s.sim)
 		}
 		if s.human != nil && s.human.Alive {
+
 			s.localVisual.NoteKeenInput(cmd)
 			s.sim.SetCommand(0, cmd)
+
 		} else {
 			s.sim.SetCommand(0, session.Command{})
 		}
@@ -316,12 +318,14 @@ func (s *arenaLevelSession) Step(dt float32) error {
 		s.audio.HandleEvents(events, s.localID, 0, s.kindLookup)
 		muzzles := arenaPres.MuzzleResolver{
 			VisualOf: func(id session.ActorID) *arenaPres.Visual {
+
 				for _, v := range s.visuals {
 					if v.ActorRef() != nil && v.ActorRef().ID == id {
 						return v
 					}
 				}
 				return nil
+
 			},
 		}
 		arenaPres.HandleFX(s.fxSys, s.world, events, s.localID, s.kindLookup, muzzles, g.Settings().Gore)
@@ -461,14 +465,14 @@ func (s *arenaLevelSession) Render(alpha float32, dt float32) error {
 			g.Renderer().SetBlood(s.fxSys.Blood)
 			arenaPres.UpdateMechanics(g.Renderer(), s.sim.Elevators(), s.sim.Doors(), s.sim.KeyDoors(), s.sim.Pickups(), eye, aim, cam_up, w, h, s.mechVisuals, s.fxSys, dt)
 			show_gun := s.inspect == nil && s.human.Alive && s.camera.Controller.Mode() != engcamera.ModeThirdPerson && s.localVisual != nil
-			if show_gun {
-				if model, ok := s.localVisual.KeenGunModel(); ok {
+			if show_gun == true {
+				if model, ok := s.localVisual.KeenGunModel(); ok == true {
 					s.gunInst.SetTransform(model)
 				} else {
 					show_gun = false
 				}
 			}
-			if !show_gun {
+			if show_gun == false {
 				s.gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
 			}
 

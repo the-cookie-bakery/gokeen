@@ -4,6 +4,7 @@ import "gokeen/levels"
 import "testing"
 
 func TestYorpLeapsLandsAndAttacks(t *testing.T) {
+
 	spawn := mathsV3(0, .05, 0)
 	s, err := New(Config{Players: []PlayerConfig{{Name: "Keen"}}, YorpCount: 1},
 		flatWorld(), levels.Rules{}, spawn, []SpawnMarker{
@@ -26,15 +27,18 @@ func TestYorpLeapsLandsAndAttacks(t *testing.T) {
 	}
 	jumped, landed, attacked := false, false, false
 	for i := 0; i < 240; i++ {
+
 		for _, ev := range s.Step(1.0 / 120) {
 			if ev.Type == EventYorpAttack && ev.Actor == yorp.ID && ev.Target == player.ID {
 				attacked = true
 			}
 		}
-		jumped = jumped || (!yorp.Grounded && yorp.Velocity.Y > 1)
+		jumped = jumped || (yorp.Grounded == false && yorp.Velocity.Y > 1)
 		landed = landed || (jumped && yorp.Grounded)
+
 	}
-	if !landed || !attacked || player.Health >= player.MaxHealth {
+	if landed == false || attacked == false || player.Health >= player.MaxHealth {
 		t.Fatalf("jumped=%v landed=%v attacked=%v health=%d", jumped, landed, attacked, player.Health)
 	}
+
 }
