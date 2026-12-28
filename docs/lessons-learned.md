@@ -166,7 +166,7 @@ changing the engine without reintroducing known failures.
   `.blend` source manifests are generated under `assets/manifests/`.
 - Skinned clips/rigs are applied through `engine/animations`; locomotion rigs
   derive foot planting/body motion from speed and phase.
-- Headless asset inspection uses `source/build/gokeen-showcase` /
+- Headless asset inspection uses `build/gokeen-showcase` /
   `tools/capture_showcase.py` with `vulkan.NewHeadless` offscreen targets and
   PNG readback. Never add windowed SDL/mouse capture to the showcase helper.
 - Keen is one canonical generated asset

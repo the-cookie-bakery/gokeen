@@ -54,7 +54,7 @@ for signs/letters. The UI `Batch` exposes the face through `FontGalactic` /
 
 The passive `showcase_test` level displays character asset animation states for
 visual verification. Capture headless 90-degree inspection views without a
-window or mouse capture via `source/build/gokeen-showcase` (offscreen Vulkan
+window or mouse capture via `build/gokeen-showcase` (offscreen Vulkan
 renderer, `vulkan.NewHeadless`) or the wrapper:
 
 ```sh
@@ -72,8 +72,8 @@ forms a relaxed fist; the right hand wraps the pistol grip. After changing
 the grip, use the generator's printed centre (Blender X, Y, Z → engine X, Z, −Y)
 for `keenHandGripBind` in `source/game/presentation/arena/updateKeenVisual.go`.
 `alignKeenHoldingHand.go` keeps the trigger finger and wrist aligned during gait.
-Run `make generate` in
-`source/` to embed the model, then rebuild the game and showcase helper.
+Run `make generate` from the
+repository root to embed the model, then rebuild the game and showcase helper.
 Future team or armor variants
 should be added as separate `.blend` assets rather than duplicating the base
 Keen model.
@@ -210,7 +210,7 @@ proportions from the legacy reference material:
 
 Write Yorp, Garg, and Robot as bright lime and deep green organic forms and a
 brushed steel wheeled machine, respectively, against `references/artstyle/`.
-Run `make generate-martians` in `source/` to regenerate Yorp, Garg, and Robot,
+Run `make generate-martians` from the repository root to regenerate Yorp, Garg, and Robot,
 or `make generate-vorticons` to regenerate just the four
 Blender files with `tools/blender/generate_enemies.py`. Each has its own rig,
 packed albedo/surface maps and actions. `make generate` imports them and
@@ -265,7 +265,7 @@ the authored clips directly, without gameplay locomotion or aiming overrides.
 
 ## Deterministic Full Pack Build
 
-From `source/`:
+From the repository root:
 
 ```sh
 make generate
@@ -282,7 +282,7 @@ make generate
 5. synthesizes deterministic audio via `toolchain/internal/content/sfx` and
    writes WAV audition sources + audio manifest,
 6. writes raw source manifests to `assets/manifests/<style>.json` and
-   `source/build/asset-report.json`,
+   `build/asset-report.json`,
 7. validates and writes `source/assets/pack/gokeen.gkp` atomically, plus the
    golden SHA-256 in `source/assets/pack/gokeen.sha256`.
 
@@ -291,7 +291,7 @@ byte-compares both the pack and report against the committed outputs.
 
 ## Validation Commands
 
-From `source/`:
+From the repository root:
 
 ```sh
 make test             # Go tests including golden embedded pack hash

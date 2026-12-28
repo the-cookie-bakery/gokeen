@@ -1,1 +1,7 @@
 /output-*.mp4
+!/build/.gitkeep
+/build/asset-report.json
+/build/gokeen
+/build/gokeen-*
+/source/gokeen
+/source/gokeen-*

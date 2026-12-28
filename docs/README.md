@@ -8,13 +8,13 @@ Blender-only offline asset pipeline.
 
 ## Quick Start
 
-From `source/`:
+From the repository root:
 
 ```sh
 make generate      # rebuild pack + audio/level sources from raw assets/*.blend
 make test          # go test ./... and toolchain tests
 make vet           # go vet ./...
-make build         # binaries in source/build/
+make build         # binaries in build/
 make check         # generate, tests, vet, build, lint, asset/level/pack checks
 make run           # open the main menu
 ```
@@ -26,13 +26,13 @@ glTF/bin/PNG mirrors are checked into `source/assets/`.
 Direct game runs bypass the menu. The editor is a separate binary:
 
 ```sh
-go run ./cmds/gokeen -level arena -yorps 6 -gargs 2
-go run ./cmds/gokeen -level portal_test -yorps 0 -gargs 0
-go run ./cmds/gokeen -level elevator_test -yorps 0 -gargs 0
-go run ./cmds/gokeen -level keycard_test -yorps 0 -gargs 0
-go run ./cmds/gokeen -level campaign_test
-go run ./cmds/gokeen -level showcase_test
-go run ./cmds/gokeen-editor -level arena       # separate level editor
+go run -C source ./cmds/gokeen -level arena -yorps 6 -gargs 2
+go run -C source ./cmds/gokeen -level portal_test -yorps 0 -gargs 0
+go run -C source ./cmds/gokeen -level elevator_test -yorps 0 -gargs 0
+go run -C source ./cmds/gokeen -level keycard_test -yorps 0 -gargs 0
+go run -C source ./cmds/gokeen -level campaign_test
+go run -C source ./cmds/gokeen -level showcase_test
+go run -C source ./cmds/gokeen-editor -level arena       # separate level editor
 ```
 
 ## Controls
@@ -82,14 +82,12 @@ go run ./cmds/gokeen-editor -level arena       # separate level editor
 ## Verification
 
 ```sh
-cd source
 make check
 ```
 
 Individual checks are also available:
 
 ```sh
-cd source
 make test vet build assetlint assetcheck levelcheck packcheck lint
 ```
 
@@ -103,4 +101,4 @@ make test vet build assetlint assetcheck levelcheck packcheck lint
 
 The same full gate is defined for CI in `.github/workflows/ci.yml` (install
 Go, Blender, SDL2/Vulkan build dependencies, and `gorify`, then run
-`make -C source check`).
+`make check`).

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Headless 90-degree showcase capture wrapper.
 
-Calls source/build/gokeen-showcase (offscreen Vulkan renderer, no window or
+Calls build/gokeen-showcase (offscreen Vulkan renderer, no window or
 mouse capture) to capture the asset showcase level from fixed camera poses.
 """
 import argparse
@@ -16,7 +16,7 @@ def main():
     ap.add_argument("--bin", default="")
     ap.add_argument("--level", default="showcase_test")
     ap.add_argument("--ids", default="keen_idle,keen_walk,keen_run,keen_attack,keen_die")
-    ap.add_argument("--out", default=os.path.join(root, "source", "build", "showcase_shots"))
+    ap.add_argument("--out", default=os.path.join(root, "build", "showcase_shots"))
     ap.add_argument("--width", type=int, default=720)
     ap.add_argument("--height", type=int, default=900)
     ap.add_argument("--fov", type=float, default=32.0)
@@ -24,9 +24,9 @@ def main():
     ap.add_argument("--angles", default="0,90,180,270")
     ap.add_argument("--frames", type=int, default=3)
     args = ap.parse_args()
-    binary = args.bin or os.path.join(args.root, "source", "build", "gokeen-showcase")
+    binary = args.bin or os.path.join(args.root, "build", "gokeen-showcase")
     if not os.path.exists(binary):
-        raise SystemExit("missing helper tool: %s (run make build in source/)" % binary)
+        raise SystemExit("missing helper tool: %s (run make build from the repository root)" % binary)
     cmd = [binary, "-level", args.level, "-ids", args.ids, "-out", args.out,
            "-width", str(args.width), "-height", str(args.height),
            "-fov", str(args.fov), "-distance", str(args.distance),
