@@ -73,6 +73,9 @@ func (s *menuSession) Render(alpha float32, frame_dt float32) error {
 	case screenMain:
 		s.state.drawMain(&s.batch, w, h, s.input)
 
+	case screenCampaign:
+		s.state.courses.draw(&s.batch, w, h)
+
 	case screenHostSetup:
 		s.state.drawHostSetup(&s.batch, w, h, s.input)
 
@@ -114,6 +117,15 @@ func (s *menuSession) handleAction(action menuAction, w, h float32) (bool, error
 	_ = w
 	_ = h
 	switch action {
+
+	case actCampaign:
+		g.PlayUISound("shared/audio/audio/ui_click", .5)
+		st.courses.open(g)
+		st.screen = screenCampaign
+
+	case actCourse:
+		s.title = nil
+		return st.courses.play(g)
 
 	case actQuit:
 		g.PlayUISound("shared/audio/audio/ui_back", 0.45)

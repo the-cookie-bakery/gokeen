@@ -43,6 +43,12 @@ a live harness transaction.
 
 ## Effective world
 
+`place_tile` accepts an optional `variant` alongside `kind`, `position` and
+`rotation`. Variant writes require the asset resolver supplied by the editor
+or session adapter. Discovery includes authored and overlay variant names.
+The same allowed-kind and occupancy checks still apply; automatic joins are
+derived from the effective level rather than written into the overlay.
+
 A live session is an authored base level plus an owned overlay. Overlay objects
 have stable `hx_...` handles and record the principal and transaction that
 created them. `base/...` handles identify immutable authored content.

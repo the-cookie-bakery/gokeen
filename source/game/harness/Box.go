@@ -33,6 +33,7 @@ type ownedObject struct {
 	OperationID   string
 	Kind          string
 	Type          string
+	Variant       string
 	Position      levels.Vec3
 	Rotation      levels.Euler
 	Item          string

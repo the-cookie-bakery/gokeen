@@ -30,6 +30,7 @@ const (
 // the 1 m cell. Unsupported kinds such as hazards and lights are rejected.
 type TilePayload struct {
 	Kind     string       `json:"kind"`
+	Variant  string       `json:"variant,omitempty"`
 	Position levels.Vec3  `json:"position"`
 	Rotation levels.Euler `json:"rotation,omitempty"`
 }

@@ -4,7 +4,6 @@ import "gokeen/assets"
 import "gokeen/engine/audio"
 import "gokeen/engine/platforms/sdl2"
 import "gokeen/engine/renderers/vulkan"
-import "gokeen/game/campaign"
 import "gokeen/game/editor"
 import arenaScene "gokeen/game/scenes/arena"
 import "gokeen/game/scenes/menu"
@@ -70,8 +69,7 @@ func Run(cfg Config, start levels.LevelID) error {
 						rt := &gameRuntime{
 							window: window, renderer: renderer, store: store, pack: pack, cfg: cfg,
 							signals: signals, audio: mixer, settings: loaded_settings,
-							library:  levels.NewLibrary(level_dir, levels.StoreResolver{Store: store}),
-							campaign: campaign.LoadState(),
+							library: levels.NewLibrary(level_dir, levels.StoreResolver{Store: store}),
 						}
 						if cfg.Menu == false {
 

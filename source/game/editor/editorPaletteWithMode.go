@@ -3,6 +3,7 @@ package editor
 import "gokeen/assets"
 import "gokeen/levels"
 import "sort"
+import "strings"
 
 func editorPaletteWithMode(pack *assets.Pack, styleID string, mode levels.Mode) []editorPaletteEntry {
 
@@ -23,6 +24,23 @@ func editorPaletteWithMode(pack *assets.Pack, styleID string, mode levels.Mode) 
 		}
 		out = append(out, editorPaletteEntry{Key: kind, Type: kind, IsTile: true, Info: editorEntityMeta(kind)})
 
+	}
+	if pack != nil {
+		for name, variant := range pack.Styles[assets.StyleID(styleID)].Variants {
+
+			mesh, ok := pack.Meshes[variant.Mesh]
+			if ok == false {
+				continue
+			}
+			info := editorTileMeta(levels.TileSpec{Kind: variant.Kind, Variant: name})
+			info.Shape = strings.ToUpper(variant.Group)
+			info.Footprint = mesh.Bounds.Max.Sub(mesh.Bounds.Min)
+			out = append(out, editorPaletteEntry{
+				Key: "variant_" + name, Type: variant.Kind, Variant: name,
+				IsTile: true, Info: info, Mesh: mesh,
+			})
+
+		}
 	}
 	for _, light_type := range []string{levels.LightWarm, levels.LightCool, levels.LightAlien} {
 
@@ -54,7 +72,15 @@ func editorPaletteWithMode(pack *assets.Pack, styleID string, mode levels.Mode) 
 	sort.SliceStable(out, func(i, j int) bool {
 
 		a, b := out[i].Info, out[j].Info
-		if a.SortVolume != b.SortVolume {
+		if out[i].Variant != "" || out[j].Variant != "" {
+			if out[i].Variant == "" || out[j].Variant == "" {
+				return out[i].Variant == ""
+			} else if a.Shape != b.Shape {
+				return a.Shape < b.Shape
+			} else {
+				return a.Display < b.Display
+			}
+		} else if a.SortVolume != b.SortVolume {
 			return a.SortVolume < b.SortVolume
 		} else if a.Shape != b.Shape {
 			return a.Shape < b.Shape

@@ -6,15 +6,16 @@ import "strings"
 // Style describes one tileset/theme variant (for example commander keen 1,
 // commander keen 2, the first-party arena, or shared base assets).
 type Style struct {
-	FormatVersion int                   `json:"format_version"`
-	ID            StyleID               `json:"id"`
-	Name          string                `json:"name"`
-	Series        string                `json:"series"`
-	Episode       int                   `json:"episode,omitempty"`
-	Source        string                `json:"source,omitempty"`
-	FallbackStyle StyleID               `json:"fallback_style,omitempty"`
-	Tiles         map[string]MaterialID `json:"tiles,omitempty"`
-	Lights        map[string]StyleLight `json:"lights,omitempty"`
+	FormatVersion int                     `json:"format_version"`
+	ID            StyleID                 `json:"id"`
+	Name          string                  `json:"name"`
+	Series        string                  `json:"series"`
+	Episode       int                     `json:"episode,omitempty"`
+	Source        string                  `json:"source,omitempty"`
+	FallbackStyle StyleID                 `json:"fallback_style,omitempty"`
+	Tiles         map[string]MaterialID   `json:"tiles,omitempty"`
+	Variants      map[string]StyleVariant `json:"variants,omitempty"`
+	Lights        map[string]StyleLight   `json:"lights,omitempty"`
 }
 
 func (s *Style) Validate() error {
@@ -37,6 +38,11 @@ func (s *Style) Validate() error {
 		for kind, mat := range s.Tiles {
 			if kind == "" || mat == "" {
 				return fmt.Errorf("assets.Style.Validate: Style %q has empty tile kind or material", s.ID)
+			}
+		}
+		for name, variant := range s.Variants {
+			if ValidStyleID(name) == false || variant.Mesh == "" || variant.Group == "" || s.Tiles[variant.Kind] == "" {
+				return fmt.Errorf("assets.Style.Validate: Style %q has invalid tile variant %q", s.ID, name)
 			}
 		}
 		for light_type, light := range s.Lights {

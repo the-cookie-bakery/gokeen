@@ -4,14 +4,18 @@ import "gokeen/assets"
 import "fmt"
 
 // ValidateMeshesOnGrid verifies that every vertex of every referenced level
-// geometry mesh lies on the global level grid. This makes imported/converted
-// meshes subject to the same grid rule as authored tiles and entities.
+// collision mesh lies on the global level grid. Like BuildStaticMesh, skip
+// explicitly visual-only props; Level.Validate still checks their transforms.
 func ValidateMeshesOnGrid(level *Level, store *assets.Store) error {
 
 	if (level == nil || store == nil) == false {
 
 		seen := make(map[string]bool)
 		for _, g := range level.Geometry {
+
+			if g.Visible != nil && *g.Visible == true && g.Collision == "" {
+				continue
+			}
 			for _, meshID := range []string{g.Mesh, g.Collision} {
 
 				if meshID == "" || seen[meshID] {
@@ -30,6 +34,7 @@ func ValidateMeshesOnGrid(level *Level, store *assets.Store) error {
 				}
 
 			}
+
 		}
 		return nil
 

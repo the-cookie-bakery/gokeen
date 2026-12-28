@@ -23,7 +23,11 @@ Raw editable assets live under repository `assets/` as `.blend` files. The
 embedded runtime pack is generated at `source/assets/pack/gokeen.gkp`; no
 glTF/bin/PNG mirrors are checked into `source/assets/`.
 
-Direct game runs bypass the menu. The editor is a separate binary:
+Run `go run -C source ./cmds/gokeen` and choose **Campaign Mode → Keen 1:
+Marooned on Mars → New Game** for the [ten-level campaign](../keen1-plan.md#campaign-routes).
+Continue resumes at the start of the saved course. Level Select replays unlocked
+courses independently. Direct game runs bypass the menu and the campaign save.
+The editor is a separate binary:
 
 ```sh
 go run -C source ./cmds/gokeen -level arena -yorps 6 -gargs 2
@@ -34,6 +38,7 @@ go run -C source ./cmds/gokeen -level pogostick_test
 go run -C source ./cmds/gokeen -level dodge_test
 go run -C source ./cmds/gokeen -level hazard_test
 go run -C source ./cmds/gokeen -level level01
+go run -C source ./cmds/gokeen -level keen1_tileset_test
 go run -C source ./cmds/gokeen -level campaign_test
 go run -C source ./cmds/gokeen -level showcase_test
 go run -C source ./cmds/gokeen -level vorticon_elder_test

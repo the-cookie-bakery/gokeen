@@ -21,7 +21,7 @@ func NewState(progress Progress, path string) *State {
 		progress.Health = 100
 	}
 
-	if progress.Lives <= 0 {
+	if progress.Lives <= 0 && progress.CampaignID == "" {
 
 		progress.Lives = 3
 	}
@@ -46,7 +46,23 @@ func (s *State) Save() error {
 				if marshal_err == nil {
 
 					data = append(data, '\n')
-					return os.WriteFile(s.path, data, 0o644)
+					temp, create_err := os.CreateTemp(filepath.Dir(s.path), ".campaign-*")
+					if create_err == nil {
+
+						defer os.Remove(temp.Name())
+						_, write_err := temp.Write(data)
+						close_err := temp.Close()
+						if write_err == nil && close_err == nil {
+							return os.Rename(temp.Name(), s.path)
+						} else if write_err != nil {
+							return write_err
+						} else {
+							return close_err
+						}
+
+					} else {
+						return create_err
+					}
 
 				}
 
@@ -101,7 +117,7 @@ func (s *State) CaptureFromSession(sim *session.Session) {
 		s.Progress.Health = actor.Health
 	}
 
-	if actor.Ammo >= 0 {
+	if actor.Ammo >= 0 && sim.Rules.AmmoMode != "disabled" {
 
 		s.Progress.Ammo = actor.Ammo
 	}
@@ -175,6 +191,8 @@ func (s *State) CompleteLevel(level_id string, next string) {
 	}
 
 	s.Progress.PogoEnabled = false
+	s.Progress.Keys = 0
+	s.Progress.Objectives = nil
 	if next == "" {
 
 		s.Progress.CampaignComplete = true

@@ -8,6 +8,7 @@ import "gokeen/levels"
 
 type HazardEffects struct {
 	pulse  float32
+	phase  int
 	points []maths.Vec3
 }
 
@@ -18,6 +19,7 @@ func (h *HazardEffects) Update(renderer *vulkan.Renderer, sys *fx.System, level 
 	if emit == true {
 
 		h.pulse = .07
+		h.phase = (h.phase + 1) % 4
 		for _, tile := range level.Tiles {
 
 			if tile.Kind != levels.TileFire && tile.Kind != levels.TileWater {
@@ -28,7 +30,10 @@ func (h *HazardEffects) Update(renderer *vulkan.Renderer, sys *fx.System, level 
 				continue
 			}
 			if tile.Kind == levels.TileFire {
-				fx.Fire(sys, center.Add(maths.V3(0, .14, 0)))
+
+				phase := int(tile.Position[0]+2*tile.Position[1]-tile.Position[2]) & 3
+				fx.FirePulse(sys, center.Add(maths.V3(0, .14, 0)), phase == h.phase)
+
 			} else {
 				sys.ColdMist(center.Add(maths.V3(0, 1, 0)))
 			}

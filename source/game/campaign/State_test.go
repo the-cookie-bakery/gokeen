@@ -56,3 +56,40 @@ func TestCampaignState_ApplyCaptureSession(t *testing.T) {
 	}
 
 }
+
+func TestStealthLoadoutAndGameOver(t *testing.T) {
+
+	path := t.TempDir() + "/campaign.json"
+	t.Setenv("GOKEEN_CAMPAIGN_PATH", path)
+	state := NewState(Catalog[0].Fresh(), path)
+	state.StartLevel("level08")
+	sim, err := session.New(session.Config{Players: []session.PlayerConfig{{Name: "Pilot"}}}, physics.NewMesh(nil), levels.Rules{AmmoMode: "disabled"}, maths.Vec3{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.ApplyToSession(sim)
+	a := sim.ActorByOwner(0)
+	if a.Magazine != 0 || a.Ammo != 0 {
+		t.Fatal("campaign armed the player in stealth mode")
+	}
+	a.Alive = false
+	sim.Step(1.0 / 120)
+	if a.Alive == false || a.Magazine != 0 || a.Ammo != 0 {
+		t.Fatal("stealth respawn changed loadout")
+	}
+	state.CaptureFromSession(sim)
+	state.CompleteLevel("level08", "level09")
+	if state.Snapshot().Ammo != 50 {
+		t.Fatal("stealth consumed campaign ammunition")
+	}
+	for i := 0; i < 3; i++ {
+		state.LoseLife()
+	}
+	if err := state.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if LoadState().Snapshot().Lives != 0 {
+		t.Fatal("game over restored lives")
+	}
+
+}

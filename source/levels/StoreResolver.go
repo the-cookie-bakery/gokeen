@@ -7,6 +7,16 @@ type StoreResolver struct {
 	Store *assets.Store
 }
 
+func (r StoreResolver) TileStyle(id string) assets.Style {
+
+	if r.Store != nil && r.Store.Pack() != nil {
+		return r.Store.Pack().Styles[assets.StyleID(id)]
+	} else {
+		return assets.Style{}
+	}
+
+}
+
 func (r StoreResolver) HasStyle(id string) bool {
 
 	if (r.Store == nil || r.Store.Pack() == nil) == false {

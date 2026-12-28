@@ -3,6 +3,7 @@ package menu
 import "gokeen/assets"
 import "gokeen/engine/platforms/sdl2"
 import "gokeen/engine/renderers/vulkan"
+import "gokeen/game/campaign"
 import "gokeen/game/netplay"
 import gameui "gokeen/game/presentation/ui"
 import "gokeen/game/session"
@@ -44,6 +45,9 @@ func (h *menuSmokeHost) PlayUISound(string, float32)        {}
 func (h *menuSmokeHost) PollUIInput() (gameui.Input, error) { return h.input, nil }
 func (h *menuSmokeHost) PlayArena(levels.LevelID) (string, bool, error) {
 	return "", true, nil
+}
+func (h *menuSmokeHost) PlayCourse(levels.LevelID, *campaign.State) (bool, error) {
+	return false, nil
 }
 func (h *menuSmokeHost) PlayArenaHost(levels.LevelID, *netplay.Host, []session.PlayerConfig) (string, bool, error) {
 	return "", true, nil

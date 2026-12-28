@@ -50,10 +50,9 @@ func BuildStaticMesh(store *assets.Store, level *levels.Level) (*physics.Mesh, e
 
 		}
 
-		if tile_visual, tile_collision, has_tiles, err := levels.BuildTileMeshes(level, store.Pack()); err == nil {
-			if has_tiles == true {
+		if tile_collision, err := levels.BuildTileCollision(level, store.Pack()); err == nil {
+			if len(tile_collision.Indices) > 0 {
 
-				_ = tile_visual
 				positions := make([]maths.Vec3, len(tile_collision.Vertices))
 				for i, vertex := range tile_collision.Vertices {
 

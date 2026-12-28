@@ -1,6 +1,7 @@
 package blenderasset
 
 import "bytes"
+import "crypto/sha256"
 import "fmt"
 import "gokeen/assets"
 import "gokeen/engine/animations"
@@ -116,6 +117,14 @@ func Compile(c *Capture, work_dir string) (*assets.Pack, error) {
 							} else {
 
 								tid := texture_id_for(img_name)
+								if m.Metadata["texture_pool"] == "content" {
+
+									// Repeated kit finishes remain packed in each editable
+									// source, but merge under one stable ID at runtime.
+									img_name = fmt.Sprintf("png_%x", sha256.Sum256(data))
+									tid = texture_id_for(img_name)
+
+								}
 								pack.Textures[tid] = assets.Texture{
 									ID: tid, Name: img_name, Width: uint32(cfg.Width), Height: uint32(cfg.Height),
 									Format: assets.TextureFormatPNG, Data: data,

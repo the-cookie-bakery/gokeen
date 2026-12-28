@@ -1,5 +1,6 @@
 package levels
 
+import "gokeen/assets"
 import "bytes"
 import "encoding/json"
 import "errors"
@@ -199,6 +200,18 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 		entity_types[e.ID] = e.Type
 	}
 	transport_props := make(map[string]TransportDoorProps)
+	if l.Rules != nil {
+
+		if l.Rules.AmmoMode != "" && l.Rules.AmmoMode != "disabled" || l.Rules.PatrolDistance < 0 {
+			errs = append(errs, fmt.Errorf("levels.Level.Validate: Invalid ammunition mode or patrol distance"))
+		}
+		if l.Rules.Encounter != nil {
+			if err := l.Rules.Encounter.Validate(entity_types); err != nil {
+				errs = append(errs, err)
+			}
+		}
+
+	}
 	for _, e := range l.Entities {
 
 		addID("entity", e.ID)
@@ -307,12 +320,19 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 		if ValidTileKind(tile.Kind) == false {
 			errs = append(errs, fmt.Errorf("levels.Level.Validate: Tile %q has unknown kind %q", tile.ID, tile.Kind))
 		}
-		if tile.Variant != "" {
+		if tile.Variant != "" && resolver != nil {
 
-			id, err := TileVariantMesh(l.Style, tile)
+			styles, ok := resolver.(interface{ TileStyle(string) assets.Style })
+			if ok == false {
+
+				errs = append(errs, fmt.Errorf("levels.Level.Validate: Cannot resolve tile variants for %q", l.Style))
+				continue
+
+			}
+			id, err := TileVariantMesh(styles.TileStyle(l.Style), tile)
 			if err != nil {
 				errs = append(errs, err)
-			} else if resolver != nil && resolver.HasMesh(id) == false {
+			} else if resolver.HasMesh(string(id)) == false {
 				errs = append(errs, fmt.Errorf("levels.Level.Validate: Tile %q references missing mesh %q", tile.ID, id))
 			}
 

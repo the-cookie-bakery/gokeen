@@ -274,6 +274,9 @@ func (w *World) Prepare(principal harness.Principal, _ harness.Policy, revision 
 					if w.allowedTileKinds[payload.Kind] == false {
 						return nil, nil, rejection("forbidden_type", fmt.Sprintf("tile kind %q is not allowed", payload.Kind)), nil
 					}
+					if payload.Variant != "" && w.config.Resolver == nil {
+						return nil, nil, rejection("invalid_placement", "tile variants require an asset resolver"), nil
+					}
 					if rejection_value := validateTilePayload(authority, payload); rejection_value != nil {
 						return nil, nil, rejection_value, nil
 					}
@@ -281,7 +284,7 @@ func (w *World) Prepare(principal harness.Principal, _ harness.Policy, revision 
 					handle := w.nextHandle(next_sequence)
 					object := ownedObject{
 						Handle: handle, OperationID: operation.ID, Kind: OpPlaceTile, Type: payload.Kind,
-						Position: payload.Position, Rotation: payload.Rotation, Owner: principal.ID,
+						Position: payload.Position, Rotation: payload.Rotation, Owner: principal.ID, Variant: payload.Variant,
 						Transaction: fmt.Sprintf("%s-%d-%d", principal.ID, revision, next_sequence),
 					}
 
@@ -427,7 +430,7 @@ func (w *World) Prepare(principal harness.Principal, _ harness.Policy, revision 
 		next_level, err := w.buildEffective(next_overlay, next_order, next_styles)
 
 		if err == nil {
-			if err := next_level.Validate(nil, levels.BuiltinRegistry()); err == nil {
+			if err := next_level.Validate(w.config.Resolver, levels.BuiltinRegistry()); err == nil {
 
 				if rejection_value := w.validateSafety(authority, next_level, next_overlay); rejection_value != nil {
 					return nil, nil, rejection_value, nil
@@ -713,7 +716,7 @@ func (w *World) views(authority Authority) []EntityView {
 			Handle: "base/tile/" + tile.ID, ID: tile.ID, Source: "base",
 			Kinds: []string{"tile", "tile:" + tile.Kind}, Type: tile.Kind,
 			Position: tile.Position, Rotation: tile.Rotation, Protected: true,
-			Style: w.base.Style,
+			Style: w.base.Style, Variant: tile.Variant,
 		}
 		if authority.Region == nil || authority.Region.Contains(tile.Position) {
 			out = append(out, view)
@@ -771,7 +774,7 @@ func (w *World) views(authority Authority) []EntityView {
 		out = append(out, EntityView{
 			Handle: handle, ID: handle, Source: "harness", Kinds: kinds, Type: type_name,
 			Position: object.Position, Rotation: object.Rotation, Owned: true,
-			Owner: string(object.Owner), Style: style,
+			Owner: string(object.Owner), Style: style, Variant: object.Variant,
 		})
 
 	}
@@ -1055,7 +1058,7 @@ func (w *World) buildEffective(overlay map[string]ownedObject, order []string, s
 
 			case OpPlaceTile:
 				next.Tiles = append(next.Tiles, levels.TileSpec{
-					ID: "hx_" + object.Handle, Kind: object.Type,
+					ID: "hx_" + object.Handle, Kind: object.Type, Variant: object.Variant,
 					Position: object.Position, Rotation: object.Rotation,
 				})
 

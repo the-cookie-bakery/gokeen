@@ -13,6 +13,7 @@ import "strings"
 import "time"
 
 type menuState struct {
+	courses    campaignBrowser
 	screen     menuScreen
 	mainSel    int
 	hostActive int
@@ -249,10 +250,10 @@ func (st *menuState) handleInput(in gameui.Input, w, h float32, g Host) menuActi
 			}
 		}
 		if in.Pressed(gameui.KeyUp) == true {
-			st.mainSel = (st.mainSel + 5) % 6
+			st.mainSel = (st.mainSel + len(rects) - 1) % len(rects)
 		}
 		if in.Pressed(gameui.KeyDown) == true {
-			st.mainSel = (st.mainSel + 1) % 6
+			st.mainSel = (st.mainSel + 1) % len(rects)
 		}
 		if hover >= 0 && (in.MouseMoved || in.Clicked) {
 			st.mainSel = hover
@@ -269,30 +270,13 @@ func (st *menuState) handleInput(in gameui.Input, w, h float32, g Host) menuActi
 			}
 		}
 		if activate == true {
-			switch st.mainSel {
-
-			case 0:
-				return actSolo
-
-			case 1:
-				return actOpenLevels
-
-			case 2:
-				return actOpenHostSetup
-
-			case 3:
-				return actOpenJoin
-
-			case 4:
-				return actOpenOptions
-
-			case 5:
-				return actQuit
-
-			}
+			return [...]menuAction{actCampaign, actSolo, actOpenLevels, actOpenHostSetup, actOpenJoin, actOpenOptions, actQuit}[st.mainSel]
 		} else {
 			return actNone
 		}
+
+	case screenCampaign:
+		return st.courses.input(st, in, w, h)
 
 	case screenHostSetup:
 		return st.handleHostSetup(in, w, h)
@@ -1272,7 +1256,7 @@ func (st *menuState) drawMain(b *ui.Batch, w, h float32, in gameui.Input) {
 	gameui.DrawHeading(b, cx, title_y, 14, "GOKEEN")
 	b.TextCentered(cx, title_y+131, 2, "M A R O O N E D   O N   M A R S", gameui.Ink)
 	rects := mainButtonRects(w, h)
-	labels := []string{"SOLO PRACTICE", "LEVELS / EDITOR", "HOST LAN GAME", "JOIN LAN GAME", "OPTIONS", "QUIT"}
+	labels := []string{"CAMPAIGN MODE", "SOLO PRACTICE", "LEVELS / EDITOR", "HOST LAN GAME", "JOIN LAN GAME", "OPTIONS", "QUIT"}
 	for i, label := range labels {
 
 		gameui.DrawButton(b, rects[i], label, i == st.mainSel, 3)

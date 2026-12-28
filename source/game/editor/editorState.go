@@ -413,7 +413,7 @@ func (ed *editorState) placeFromPalette(entry editorPaletteEntry) {
 		if entry.Type == levels.TileLight {
 			ed.placeLightTile(entry.LightType, entry.LightVisible)
 		} else {
-			ed.placeTile(entry.Type)
+			ed.placeTileVariant(entry.Type, entry.Variant)
 		}
 		return
 
@@ -423,6 +423,10 @@ func (ed *editorState) placeFromPalette(entry editorPaletteEntry) {
 }
 
 func (ed *editorState) placeTile(kind string) {
+	ed.placeTileVariant(kind, "")
+}
+
+func (ed *editorState) placeTileVariant(kind, variant string) {
 
 	if kind == levels.TileLight {
 
@@ -433,7 +437,7 @@ func (ed *editorState) placeTile(kind string) {
 	cell := ed.snappedPlacement()
 	pos := levels.Vec3{cell.X, cell.Y, cell.Z}
 	rot_y := float32(0)
-	if kind == levels.TileRamp || kind == levels.TilePatPat {
+	if kind == levels.TileRamp || kind == levels.TilePatPat || variant != "" {
 		rot_y = ed.snappedTileYawDeg()
 	}
 	for i := range ed.level.Tiles {
@@ -441,6 +445,7 @@ func (ed *editorState) placeTile(kind string) {
 
 			ed.pushUndo()
 			ed.level.Tiles[i].Kind = kind
+			ed.level.Tiles[i].Variant = variant
 			ed.level.Tiles[i].Rotation = levels.Euler{0, rot_y, 0}
 			ed.selectedTile = i
 			ed.selected = -1
@@ -456,6 +461,7 @@ func (ed *editorState) placeTile(kind string) {
 	tile := levels.TileSpec{
 		ID:       id,
 		Kind:     kind,
+		Variant:  variant,
 		Position: pos,
 		Rotation: levels.Euler{0, rot_y, 0},
 	}
@@ -690,6 +696,7 @@ func (ed *editorState) applyTileProperties() error {
 								} else {
 
 									tile.Kind = kind
+									tile.Variant = strings.ToLower(strings.TrimSpace(vals["variant"]))
 									tile.Rotation = levels.Euler{0, ry, 0}
 									tile.Light = nil
 
@@ -1726,7 +1733,36 @@ func (ed *editorState) drawOverlay(b *ui.Batch, w, h float32, vp maths.Mat4, pal
 
 		}
 		if preview_size.X > 0 || preview_size.Y > 0 || preview_size.Z > 0 {
-			if entry.Type == levels.TileLight && entry.LightVisible == false {
+			if entry.Variant != "" {
+
+				yaw := ed.snappedTileYawDeg()
+				if strings.HasPrefix(entry.Variant, "auto_") == true {
+
+					tile := levels.IndexTileNeighbors(ed.level.Tiles).Resolve(levels.TileSpec{
+						Variant: entry.Variant, Position: levels.Vec3{preview_pos.X, preview_pos.Y, preview_pos.Z},
+						Rotation: levels.Euler{0, yaw, 0},
+					})
+					yaw = tile.Rotation[1]
+					for _, candidate := range palette {
+						if candidate.Variant == tile.Variant {
+
+							entry = candidate
+							break
+
+						}
+					}
+
+				}
+				if entry.Type == levels.TileRamp {
+					yaw = -yaw
+				}
+				q := (levels.Euler{0, yaw, 0}).Quaternion()
+				origin := preview_pos.Add(maths.V3(.5, 0, .5))
+				drawVariant(b, entry.Mesh, color, .36, func(v maths.Vec3) (float32, float32, bool) {
+					return projectWorld(vp, ed.cam.position, forward, origin.Add(q.Rotate(v)), w, h)
+				})
+
+			} else if entry.Type == levels.TileLight && entry.LightVisible == false {
 				// Transparent light preview: outline only so it reads as a light source
 				// with no rendered block.
 				drawWireBox(b, vp, ed.cam.position, forward, w, h, preview_center, preview_size,
@@ -1862,8 +1898,16 @@ func (ed *editorState) drawSidebar(b *ui.Batch, w, h float32, palette []editorPa
 
 		}
 		meta := entry.Info
-		b.Rect(row.X+8, row.Y+6, 15, 15, ui.RGBA(meta.Color.R, meta.Color.G, meta.Color.B, 0.35))
-		b.Outline(row.X+8, row.Y+6, 15, 15, 2, meta.Color)
+		if entry.Variant != "" {
+			drawVariant(b, entry.Mesh, meta.Color, 1, func(v maths.Vec3) (float32, float32, bool) {
+				return row.X + 15 + (v.X-v.Z)*11, row.Y + 20 - v.Y*14 + (v.X+v.Z)*5, true
+			})
+		} else {
+
+			b.Rect(row.X+8, row.Y+6, 15, 15, ui.RGBA(meta.Color.R, meta.Color.G, meta.Color.B, 0.35))
+			b.Outline(row.X+8, row.Y+6, 15, 15, 2, meta.Color)
+
+		}
 		name_color := ui.ColorWhite
 		if selected == true {
 			name_color = ui.ColorGold
@@ -2080,8 +2124,13 @@ func (ed *editorState) NewHarnessAdapter() (*editoradapter.Adapter, error) {
 		},
 		MaxOperations: 64,
 	}
+	var resolver levels.AssetResolver
+	if ed.lib != nil {
+		resolver = ed.lib.Resolver
+	}
 	return editoradapter.New(editoradapter.Config{
 		Document: ed, Principal: "editor", Policy: policy,
+		Resolver:  resolver,
 		Authority: gameharness.Authority{Region: &bounds},
 		Styles:    []string{"arena", "keen1", "shared"},
 	})

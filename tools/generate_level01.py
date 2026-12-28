@@ -3,53 +3,7 @@
 X runs left to right in the reference, Y is up, and Z separates the routes.
 Run explicitly: this replaces any manual edits to the level JSON.
 """
-import json
-from pathlib import Path
-
-
-cells = {}
-entities = []
-lights = []
-
-
-def transform(x, y, z, yaw=90):
-    return dict(position=[x, y, z], rotation=[0, yaw, 0])
-
-
-def block(variant, x, y, z, width=1, height=1, depth=1, yaw=0):
-    if variant in ("water", "fire", "pat_pat"):
-        kind = variant
-    elif variant in ("bridge_red", "platform_purple"):
-        kind = "platform"
-    elif variant in ("column_shaft", "beam_diamond", "ice_icicle"):
-        kind = "cover"
-    else:
-        kind = "floor" if y == 0 else "wall"
-    for i in range(x, x + width):
-        for j in range(y, y + height):
-            for k in range(z, z + depth):
-                assert (i, j, k) not in cells, (variant, i, j, k)
-                tile = dict(id=f"{variant}_{i}_{j}_{k}", kind=kind)
-                if variant != kind:
-                    tile["variant"] = variant
-                tile["position"] = [i, j, k]
-                if yaw:
-                    tile["rotation"] = [0, yaw, 0]
-                cells[i, j, k] = tile
-
-
-def entity(name, kind, x, y, z, yaw=90, **props):
-    entities.append(dict(id=name, type=kind, transform=transform(x, y, z, yaw),
-                         properties=props))
-
-
-def item(kind, x, y, z):
-    entity(f"{kind}_{x}_{z}", "pickup", x, y, z, item=kind)
-
-
-def glow(name, x, y, z, color):
-    lights.append(dict(id=name, type="point", transform=transform(x, y, z),
-                       color=color, intensity=3, range=6))
+from keen1_builder import block, enclosure, entity, entities, exit_sign, glow, item, lights, write
 
 
 # The 116-tile skyline opens onto a twelve-metre-wide mesa. Break both
@@ -77,7 +31,9 @@ for x, z, heights in ((12, -6, [1, 2, 1]), (23, -6, [1, 2, 3, 2, 1]),
 entity("player", "keen_spawn", 3, 1, 0, slot=1)
 for x in (1, 5, 9):
     for z in (-4, 3):
-        block("column_shaft", x, 1, z, height=4)
+        block("column_base", x, 1, z)
+        block("column_shaft", x, 2, z, height=2)
+        block("column_cap", x, 4, z)
 for z in (-4, 3):
     block("pyramid_cyan", 1, 5, z, width=9)
     block("beam_diamond", 1, 6, z, width=9)
@@ -85,6 +41,7 @@ block("pyramid_cyan", 1, 5, -3, width=3, depth=6)
 block("pyramid_cyan", 1, 6, -3, width=2, height=3, depth=6)
 glow("portico", 4, 4, 0, [.2, .85, 1])
 item("pogostick", 8, 1, 0)
+block("sign_arrow", 10, 1, -3)
 for i in range(3):
     block("metal_blue", 13+i, 1+i, -2, width=6-2*i, depth=4)
     item("lollipop", 14+i, 2+i, 0)
@@ -116,6 +73,7 @@ block("mars_rock", 51, 1, 1, width=6, height=2, depth=3)
 block("mars_rock_edge", 53, 3, 1, width=2, depth=3)
 item("pizza", 54, 4, 2)
 entity("first_cairn", "checkpoint", 59, 1, 0, size=[3, 4, 12])
+block("sign_warning", 63, 1, -1, yaw=-90)
 
 # Two parallel-height spans on opposite sides. Shift laterally across a
 # staggered set of violet slabs to switch bridges above the freezing trench.
@@ -139,6 +97,7 @@ for i, (x, z) in enumerate(((60, 2), (64, 1), (68, -1), (72, -3))):
 block("pat_pat", 70, 1, 2, depth=2)
 block("pat_pat", 74, 1, -1)
 entity("second_cairn", "checkpoint", 78, 1, 0, size=[3, 4, 12])
+block("sign_warning", 81, 1, 0, yaw=-90)
 item("pizza", 80, 1, -2)
 glow("rift", 85, 2, 0, [1, .24, .04])
 
@@ -153,28 +112,26 @@ block("metal_purple", 104, 6, 2, width=3, depth=2)
 block("mars_rock", 109, 1, -4, width=7, height=6, depth=8)
 block("mars_rock_top", 109, 7, -4, width=7, depth=8)
 for z in (-3, 2):
-    block("metal_purple", 113, 8, z, width=2, height=4)
+    block("exit_frame", 113, 8, z, width=2, height=4, yaw=-90)
 block("pyramid_cyan", 113, 12, -3, width=2, depth=6)
-block("crystal_purple", 115, 8, -2, height=4, depth=4)
+block("exit_panel", 115, 8, -2, height=4, depth=4, yaw=-90)
 glow("exit_glow", 113, 10, 0, [1, .18, .8])
 item("soda", 110, 8, 0)
-entity("summit", "exit", 114, 9, 0, size=[2, 4, 4], target_level="")
+entity("summit", "exit", 114, 9, 0, size=[2, 4, 4], target_level="level02")
 
 for i, (x, y, z) in enumerate(((19, 1, -3), (32, 1, 3), (46, 9, -2),
                                 (57, 1, -3), (81, 9, 2), (91, 1, 3))):
     entity(f"yorp_{i}", "yorp_spawn", x, y, z, -90)
 entity("rift_guard", "garg_spawn", 82, 1, 3, -90)
 
-level = dict(format_version=3, id="level01", name="level01", style="keen1", mode="campaign",
+enclosure(0, 115, -6, 5, -1, 18, "mars_rock", "mars_rock_top", outdoor=True)
+level = dict(format_version=3, id="level01", name="Martian Outpost", style="keen1", mode="campaign",
              metadata=dict(author="gokeen", tags=["keen1", "campaign"],
                            notes="Follow the sweets east to the violet summit gate. Take the twin bridges or jump the ice and fire below."),
              environment=dict(ambient=[.46, .45, .52],
                               sun=dict(direction=[-.45, -.8, .36], color=[1, .91, .8], intensity=.95)),
              view=dict(default="third_person", allowed=["first_person", "third_person"], toggle=True),
              rules=dict(runtime="session", pogo_allowed=True, spawn_protection=2),
-             geometry=[], spawn=entities[0]["transform"], entities=entities,
+             geometry=[exit_sign(112, 11, 0)], spawn=entities[0]["transform"], entities=entities,
              lights=lights, triggers=[])
-path = Path(__file__).resolve().parents[1]/"source"/"levels"/"data"/"level01.json"
-rows = ",\n".join("\t\t"+json.dumps(t) for t in cells.values())
-path.write_text(json.dumps(level, indent="\t")[:-2]+',\n\t"tiles": [\n'+rows+"\n\t]\n}\n")
-print(f"{path}: {len(cells)} tiles, {len(entities)} entities")
+write(level)

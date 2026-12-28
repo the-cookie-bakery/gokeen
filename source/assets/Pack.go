@@ -4,6 +4,7 @@ import "gokeen/engine/animations"
 import "crypto/sha256"
 import "errors"
 import "fmt"
+import "maps"
 import "math"
 import "sort"
 
@@ -60,6 +61,7 @@ func (p *Pack) Clone() *Pack {
 	for k, v := range p.Styles {
 
 		clone := v
+		clone.Variants = maps.Clone(v.Variants)
 		if v.Tiles != nil {
 
 			clone.Tiles = make(map[string]MaterialID, len(v.Tiles))
@@ -208,6 +210,11 @@ func (p *Pack) validateStyles() error {
 		for kind, mat := range st.Tiles {
 			if _, ok := p.Materials[mat]; ok == false {
 				errs = append(errs, fmt.Errorf("assets.Pack.ValidateStyles: Style %q tile %q references missing material %q", id, kind, mat))
+			}
+		}
+		for name, variant := range st.Variants {
+			if _, ok := p.Meshes[variant.Mesh]; ok == false {
+				errs = append(errs, fmt.Errorf("assets.Pack.ValidateStyles: Style %q variant %q references missing mesh %q", id, name, variant.Mesh))
 			}
 		}
 		for light_type, light := range st.Lights {

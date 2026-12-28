@@ -5,15 +5,17 @@ import "encoding/json"
 import "fmt"
 
 // Rules contains the per-level gameplay switches that the simulation must
-// honour. Every field is required in level JSON; there are no implicit
-// defaults. Custom unmarshalling rejects missing keys instead of silently
+// honour. Custom unmarshalling rejects missing required keys instead of silently
 // treating them as false or guessing a runtime.
 type Rules struct {
-	PogoAllowed       bool     `json:"pogo_allowed"`
-	Runtime           string   `json:"runtime"`
-	FriendlyFire      *bool    `json:"friendly_fire,omitempty"`
-	SpawnProtection   *float32 `json:"spawn_protection,omitempty"`
-	SharedCheckpoints *bool    `json:"shared_checkpoints,omitempty"`
+	AmmoMode          string     `json:"ammo_mode,omitempty"`
+	PatrolDistance    int        `json:"patrol_distance,omitempty"`
+	Encounter         *Encounter `json:"encounter,omitempty"`
+	PogoAllowed       bool       `json:"pogo_allowed"`
+	Runtime           string     `json:"runtime"`
+	FriendlyFire      *bool      `json:"friendly_fire,omitempty"`
+	SpawnProtection   *float32   `json:"spawn_protection,omitempty"`
+	SharedCheckpoints *bool      `json:"shared_checkpoints,omitempty"`
 }
 
 // FriendlyFireEnabled reports the explicit friendly-fire rule.
@@ -42,11 +44,14 @@ func (r Rules) SharedCheckpointsEnabled() bool {
 func (r *Rules) UnmarshalJSON(data []byte) error {
 
 	var raw struct {
-		PogoAllowed       *bool    `json:"pogo_allowed"`
-		Runtime           *string  `json:"runtime"`
-		FriendlyFire      *bool    `json:"friendly_fire"`
-		SpawnProtection   *float32 `json:"spawn_protection"`
-		SharedCheckpoints *bool    `json:"shared_checkpoints"`
+		AmmoMode          string     `json:"ammo_mode"`
+		PatrolDistance    int        `json:"patrol_distance"`
+		Encounter         *Encounter `json:"encounter"`
+		PogoAllowed       *bool      `json:"pogo_allowed"`
+		Runtime           *string    `json:"runtime"`
+		FriendlyFire      *bool      `json:"friendly_fire"`
+		SpawnProtection   *float32   `json:"spawn_protection"`
+		SharedCheckpoints *bool      `json:"shared_checkpoints"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
@@ -59,6 +64,9 @@ func (r *Rules) UnmarshalJSON(data []byte) error {
 			} else {
 
 				r.PogoAllowed = *raw.PogoAllowed
+				r.AmmoMode = raw.AmmoMode
+				r.PatrolDistance = raw.PatrolDistance
+				r.Encounter = raw.Encounter
 				r.Runtime = *raw.Runtime
 				r.FriendlyFire = raw.FriendlyFire
 				r.SpawnProtection = raw.SpawnProtection

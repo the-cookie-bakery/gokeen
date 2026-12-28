@@ -119,6 +119,74 @@ func TestPackedHazardBlocks(t *testing.T) {
 
 }
 
+func TestKeen1TerrainJoinsAndOcclusion(t *testing.T) {
+
+	cells := TileNeighbors{{1, 0, 0}: "auto_mars", {0, 0, -1}: "auto_mars"}
+	tile := TileSpec{Kind: TileFloor, Variant: "auto_mars"}
+	if got := cells.Resolve(tile); got.Variant != "mars_rock_corner" || got.Rotation[1] != 0 {
+		t.Fatalf("unexpected exposed corner: %+v", got)
+	}
+	cells[Vec3{-1, 0, 0}] = "auto_mars"
+	if got := cells.Resolve(tile); got.Variant != "mars_rock_edge" {
+		t.Fatalf("unexpected exposed edge: %+v", got)
+	}
+	cells[Vec3{0, 1, 0}] = "auto_mars"
+	if got := cells.Resolve(tile); got.Variant != "mars_rock" {
+		t.Fatalf("unexpected buried terrain: %+v", got)
+	}
+	pack, err := assets.LoadEmbedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	level := &Level{Style: "keen1", Tiles: []TileSpec{
+		{Kind: TileFloor, Variant: "mars_rock_top"},
+		{Kind: TileFloor, Variant: "mars_rock_top", Position: Vec3{1, 0, 0}, Rotation: Euler{0, 90, 0}},
+		{Kind: TileLight, Position: Vec3{1, 0, 0}},
+	}}
+	visual, solid, _, err := BuildTileMeshes(level, pack)
+	if err != nil || len(visual.Indices) != 60 || len(solid.Indices) != 72 {
+		t.Fatalf("only two internal visual faces should be hidden: %d / %d, %v", len(visual.Indices), len(solid.Indices), err)
+	}
+
+}
+
+func TestKeen1RampAndSpikeCollision(t *testing.T) {
+
+	pack, err := assets.LoadEmbedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	level := &Level{Style: "keen1", Tiles: []TileSpec{{Kind: TileRamp, Variant: "mars_rock_ramp"}}}
+	for yaw := 0; yaw < 360; yaw += 90 {
+
+		level.Tiles[0].Rotation[1] = float32(yaw)
+		visual, solid, _, err := BuildTileMeshes(level, pack)
+		if err != nil || len(solid.Vertices) == 0 {
+			t.Fatalf("ramp yaw %d: %v", yaw, err)
+		}
+		for _, v := range visual.Vertices {
+
+			found := false
+			for _, c := range solid.Vertices {
+				if v.Position.Distance(c.Position) < .0001 {
+					found = true
+				}
+			}
+			if found == false {
+				t.Fatalf("ramp yaw %d: visual vertex %v not on collider", yaw, v.Position)
+			}
+
+		}
+
+	}
+	level.Tiles[0] = TileSpec{Kind: TileHazard, Variant: "spikes"}
+	visual, solid, _, err := BuildTileMeshes(level, pack)
+	if err != nil || len(visual.Indices) == 0 || len(solid.Indices) != 0 || len(HazardTileVolumes(level)) != 1 {
+		t.Fatalf("expected non-solid visible spike trigger: %v", err)
+	}
+
+}
+
 func TestKeenEntityValidation(t *testing.T) {
 
 	base := func(entities []EntitySpec) *Level {

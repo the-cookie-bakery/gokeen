@@ -101,6 +101,15 @@ func (g *gameRuntime) PlayArena(id levels.LevelID) (string, bool, error) {
 	return arenaScene.Play(g, id)
 }
 
+// Only an explicit campaign launch may modify the saved campaign.
+func (g *gameRuntime) PlayCourse(id levels.LevelID, state *campaign.State) (bool, error) {
+
+	g.campaign = state
+	defer func() { g.campaign = nil }()
+	return arenaScene.PlayCourse(g, id)
+
+}
+
 func (g *gameRuntime) PlayArenaHost(id levels.LevelID, host_net *netplay.Host, players []session.PlayerConfig) (string, bool, error) {
 	return arenaScene.PlayHost(g, id, host_net, players)
 }

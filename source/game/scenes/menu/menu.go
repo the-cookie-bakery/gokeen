@@ -8,6 +8,7 @@ const (
 	screenOptions
 	screenLevels
 	screenLevelForm
+	screenCampaign
 )
 
 const (
@@ -32,6 +33,8 @@ const (
 	actDeleteLevel
 	actLevelFormSubmit
 	actLevelFormCancel
+	actCampaign
+	actCourse
 )
 
 const optionRowCount = 10

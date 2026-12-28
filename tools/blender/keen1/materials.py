@@ -1,5 +1,6 @@
 """Periodic, metre-scale finishes shared by the Keen 1 construction kit."""
 from pathlib import Path
+from functools import lru_cache
 
 import bpy
 import numpy as np
@@ -20,9 +21,18 @@ FINISHES = {
     "graphite": ("313849", .47, .65, .30, 34),
     "ice": ("65dce7", .21, 0, .58, 86),
     "frost": ("c3eaf7", .43, 0, .40, 45),
+    "green": ("369345", .32, .29, .41, 58),
+    "lime": ("84cf53", .28, .10, .45, 54),
+    "gold": ("e5b83e", .27, .73, .55, 74),
+    "bronze": ("b96528", .38, .62, .40, 43),
+    "white": ("e8eff1", .28, .05, .45, 62),
+    "snow": ("eef6ff", .86, 0, .15, 14),
+    "glass": ("65c5f8", .12, .08, .68, 96),
+    "amber": ("ffc941", .24, .12, .52, 72),
 }
 
 
+@lru_cache(maxsize=None)
 def textures(kind):
     color, rough, metal, _, _ = FINISHES[kind]
     stone = kind in ("rock", "dust")
@@ -48,7 +58,10 @@ def textures(kind):
         fissure = np.maximum(0, 1 - 32*abs(noise(6, 8) + .2*cloud))
         relief = .35*cloud + .18*strata + .28*noise(96, 96) - .48*fissure + .055*grain
         tint = .47*relief + .07*grain
-    elif kind in ("ice", "frost"):
+    elif kind == "snow":
+        relief = .08*noise(48, 48) + .04*grain
+        tint = .04*cloud + .38*relief
+    elif kind in ("ice", "frost", "glass"):
         vein = np.maximum(0, 1 - 34*abs(noise(5, 6) + .08*noise(25, 30)))
         frost = np.maximum(0, noise(15, 15) + cloud - .6)
         relief = -.12*vein + .035*cloud + .02*grain*frost
@@ -68,7 +81,7 @@ def textures(kind):
     length = np.sqrt(1 + dx*dx + dy*dy)
     surface = np.stack((.5+.5*dx/length, .5+.5*dy/length,
                         rough+.07*cloud+.016*grain, np.full_like(x, metal)), axis=2)
-    return [np.clip(a*255+.5, 0, 255).astype(np.uint8) for a in (albedo, surface)]
+    return [mesh.png_bytes(np.clip(a*255+.5, 0, 255).astype(np.uint8)) for a in (albedo, surface)]
 
 
 def material(asset, kind):
@@ -82,11 +95,15 @@ def material(asset, kind):
     data = dict(base_color=[1]*4, specular=[spec]*3, shininess=shine,
                 emissive=[0]*3, alpha_mode="opaque", double_sided=False)
     mesh.TEXTURES[name] = data
+    if kind == "amber":
+        data["emissive"] = [.8, .38, .035]
+        shader.inputs["Emission Color"].default_value = (*data["emissive"], 1)
+        shader.inputs["Emission Strength"].default_value = 1
     for channel, pixels in zip(("albedo", "surface"), textures(kind)):
         key = name + "_" + channel
         data[channel] = key
         path = Path(mesh.TMP_TEXTURE_DIR) / (key + ".png")
-        path.write_bytes(mesh.png_bytes(pixels))
+        path.write_bytes(pixels)
         image = bpy.data.images.load(str(path))
         image.name = key
         image.pack()

@@ -620,7 +620,7 @@ func (s *Session) ApplyPlayerLoadout(slot, health, ammo int, is_pogo bool, keys 
 		actor.Health = health
 
 	}
-	if ammo > 0 {
+	if ammo > 0 && s.Rules.AmmoMode != "disabled" {
 
 		actor.Ammo = ammo
 	}
@@ -1838,7 +1838,7 @@ func (s *Session) resolveKeyDoorBlocking(prev_positions []maths.Vec3) {
 			} else if actorOverlapsVolume(a, d.Position, d.Size, d.Radius) == false {
 				return
 			}
-			if a.Keys&d.Key != 0 {
+			if a.Keys&d.Key != 0 && (s.Rules.Encounter == nil || d.ID != s.Rules.Encounter.Gate) {
 
 				a.Keys &^= d.Key
 				d.Open = true
@@ -1912,20 +1912,30 @@ func (s *Session) updatePickups() {
 	if s.ecs.Store[components.Pickup]().Len() == 0 {
 		return
 	}
+	// All pickups see the same post-movement capsule. Query once per player
+	// rather than scanning the entire hazard field for every collectible.
+	actors := s.actorList()
+	hits := make(map[ActorID]map[ecs.EntityID]bool)
+	if s.hasPhysicsTriggers() == true {
+		for _, a := range actors {
+			if a.Alive && a.Kind == KindKeen && a.Effect.Kind != EffectFrozen {
+				hits[a.ID] = s.triggerCapsuleEntities(a)
+			}
+		}
+	}
 	s.ecs.Store[components.Pickup]().Each(func(entity_id ecs.EntityID, p *components.Pickup) {
 
 		if p.Collected == true {
 			return
 		}
-		for _, a := range s.actorList() {
+		for _, a := range actors {
 
 			if a.Alive == false || a.Effect.Kind == EffectFrozen || a.Kind != KindKeen {
 				continue
 			}
 			if s.hasPhysicsTriggers() == true {
 
-				hits := s.triggerCapsuleEntities(a)
-				if hits[entity_id] == false {
+				if hits[a.ID][entity_id] == false {
 					continue
 				}
 
@@ -1955,6 +1965,7 @@ func (s *Session) updatePickups() {
 func (s *Session) applyPickup(a *Actor, p *components.Pickup) bool {
 
 	item := strings.ToLower(strings.TrimSpace(p.Item))
+
 	score := p.Score
 	default_score := func(v int) int {
 
@@ -1965,7 +1976,9 @@ func (s *Session) applyPickup(a *Actor, p *components.Pickup) bool {
 		}
 
 	}
-	if card, ok := levels.KeyCardByID(keyCardPickupAlias(item)); ok == true {
+	if s.Rules.AmmoMode == "disabled" && (item == "battery" || item == "gun" || item == "soda") {
+		return false
+	} else if card, ok := levels.KeyCardByID(keyCardPickupAlias(item)); ok == true {
 
 		a.Keys |= KeyMask(card.ID)
 		score = default_score(100)
@@ -2503,6 +2516,9 @@ func (s *Session) updateLevelTriggers(dt float32) {
 				inside = point_hits[entity_id]
 			} else {
 				inside = insideVolume(a.Position, d.Position, d.Volume, d.Radius)
+			}
+			if d.Kind == components.DoorLevelExit && s.Rules.Encounter != nil && s.wave < len(s.Rules.Encounter.Waves) {
+				return
 			}
 			if d.Inside == nil {
 				d.Inside = make(map[uint32]bool)
@@ -3177,6 +3193,10 @@ func (s *Session) destroyReplicatedEntity(entity_id ecs.EntityID) {
 }
 
 type Session struct {
+	wave                 int
+	waveActors           map[string]*Actor
+	waveHomes            map[string]Actor
+	patrols              map[ActorID]SpawnMarker
 	plasma               []plasmaBolt
 	elderWaves           []elderWave
 	pendingElderConjures []elderConjureRequest
@@ -3299,11 +3319,24 @@ func NewFromLevel(level *levels.Level, physical_world *physics.Mesh, cfg Config)
 
 				cfg.FriendlyFire = *level.Rules.FriendlyFire
 			}
+			if level.Rules.Encounter != nil {
+
+				counts := make(map[ActorKind]int)
+				for _, m := range markers {
+					counts[m.Kind]++
+				}
+				cfg.VorticonCount = counts[KindVorticonGuard]
+				cfg.VorticonNinjaCount = counts[KindVorticonNinja]
+				cfg.VorticonGruntCount = counts[KindVorticonGrunt]
+				cfg.VorticonWomanCount = counts[KindVorticonWoman]
+
+			}
 			s, err := New(cfg, physical_world, *level.Rules, level.Spawn.Position.Vector(), markers)
 			if err == nil {
 
 				s.LevelID = level.ID
 				s.Mode = mode
+				s.prepareEncounter(level)
 				// Authored Elder markers spawn exactly one neutral Elder each.
 				// They are never part of the random hostile Vorticon spawner.
 				for _, marker := range markers {
@@ -3473,6 +3506,14 @@ func New(cfg Config, world *physics.Mesh, rules levels.Rules, fallback_spawn mat
 			marker := s.chooseSpawnMarker(bot.kind, TeamAlien, -1, nil)
 			a := s.spawnActor(bot.kind, TeamAlien, -1, bot.name, marker.Position, true)
 			a.Yaw = marker.Yaw
+			if bot.kind == KindRobot && rules.PatrolDistance > 0 {
+
+				if s.patrols == nil {
+					s.patrols = make(map[ActorID]SpawnMarker)
+				}
+				s.patrols[a.ID] = marker
+
+			}
 
 		}
 	}
@@ -3503,6 +3544,9 @@ func (s *Session) spawnActor(kind ActorKind, team Team, owner int, name string, 
 		a.Weapon = rifle
 		a.Magazine = rifle.Magazine
 		a.Ammo = -1 // practice reserve; the HUD renders -1 as infinite
+		if s.Rules.AmmoMode == "disabled" {
+			a.Magazine, a.Ammo = 0, 0
+		}
 		a.SpawnProtection = s.spawnProtectionFor(1.5)
 		a.Yaw = 0
 
@@ -3737,12 +3781,123 @@ func (s *Session) Step(dt float32) []Event {
 		// Install queued conjure transactions only after all simulation systems
 		// have finished iterating this tick's actor and component collections.
 		s.flushElderConjures()
+		if s.Rules.Encounter != nil {
+			s.stepEncounter()
+		}
 		s.tick++
 		s.time += dt
 		return append([]Event(nil), s.events...)
 
 	} else {
 		return nil
+	}
+
+}
+
+// Reuse a fixed actor pool so the renderer and ECS keep stable identities.
+func (s *Session) prepareEncounter(level *levels.Level) {
+
+	if s.Rules.Encounter == nil {
+		return
+	}
+	s.wave = -1
+	s.waveActors = make(map[string]*Actor)
+	s.waveHomes = make(map[string]Actor)
+	pool := make(map[string][]*Actor)
+	for _, a := range s.actorList() {
+		if a.Kind.IsVorticon() == true {
+
+			kind := a.Kind.String() + "_spawn"
+			pool[kind] = append(pool[kind], a)
+
+		}
+	}
+	for _, e := range level.Entities {
+
+		group := pool[e.Type]
+		if len(group) == 0 {
+			continue
+		}
+		a := group[0]
+		pool[e.Type] = group[1:]
+		a.Position = e.Transform.Position.Vector()
+		a.Yaw = e.Transform.Rotation[1] * maths.DegToRad
+		s.waveHomes[e.ID] = *a
+		s.waveActors[e.ID] = a
+		a.Alive = false
+		a.Position.Y = -1000
+
+	}
+
+}
+
+// WaveStatus reports zero before activation and total+1 after victory.
+func (s *Session) WaveStatus() (current, total, remaining int) {
+
+	if e := s.Rules.Encounter; e != nil {
+
+		total = len(e.Waves)
+		current = s.wave + 1
+		if s.wave >= 0 && s.wave < total {
+			for _, id := range e.Waves[s.wave] {
+				if s.waveActors[id].Alive == true {
+					remaining++
+				}
+			}
+		}
+
+	}
+	return
+
+}
+
+func (s *Session) stepEncounter() {
+
+	e := s.Rules.Encounter
+	if s.wave >= len(e.Waves) {
+		return
+	}
+	player := s.ActorByOwner(0)
+	if player == nil || player.Alive == false {
+		return
+	}
+	if s.wave < 0 {
+		if insideVolume(player.Position, e.Start.Vector(), e.Size.Vector(), 0) == false {
+			return
+		}
+	} else if _, _, left := s.WaveStatus(); left > 0 {
+		return
+	}
+	s.wave++
+	if s.wave == len(e.Waves) {
+
+		s.ecs.Store[components.KeyDoor]().Each(func(_ ecs.EntityID, d *components.KeyDoor) {
+			if d.ID == e.Gate {
+
+				d.Open = true
+				s.events = append(s.events, Event{Tick: s.tick, Type: EventDoorOpen, Name: d.ID, Actor: player.ID, Point: d.Position})
+
+			}
+		})
+		return
+
+	}
+	if s.wave > 0 {
+
+		player.Health = min(player.MaxHealth, player.Health+35)
+		if player.Ammo >= 0 && s.Rules.AmmoMode != "disabled" {
+			player.Ammo += 120
+		}
+		player.SpawnProtection = 2
+
+	}
+	for _, id := range e.Waves[s.wave] {
+
+		a := s.waveActors[id]
+		*a = s.waveHomes[id]
+		a.SpawnProtection = .5
+		s.events = append(s.events, Event{Tick: s.tick, Type: EventRespawn, Actor: a.ID, Slot: a.Owner, Team: a.Team, Point: a.Position})
+
 	}
 
 }
@@ -3998,6 +4153,9 @@ func (s *Session) stepTimers(dt float32) error {
 		}
 		if a.Alive == false {
 
+			if s.Rules.Encounter != nil && a.Kind.IsVorticon() {
+				continue
+			}
 			a.RespawnTimer -= dt
 			if a.RespawnTimer <= 0 && a.Kind != KindVorticonElder {
 
@@ -4059,7 +4217,12 @@ func (s *Session) stepTimers(dt float32) error {
 					a.SpawnProtection = s.spawnProtectionFor(1.0)
 				}
 				if a.Kind == KindKeen {
+
 					a.Magazine = magazine
+					if s.Rules.AmmoMode == "disabled" {
+						a.Magazine, a.Ammo = 0, 0
+					}
+
 				} else {
 					a.VoiceCooldown = 2.5 + float32((uint32(a.ID)*37)%45)/10
 				}
@@ -4170,6 +4333,9 @@ func (s *Session) stepCommands(dt float32) error {
 		if a.Owner >= 0 {
 
 			cmd := s.commands[a.Owner]
+			if s.Rules.AmmoMode == "disabled" {
+				cmd.Fire, cmd.Reload = false, false
+			}
 			s.tickState.cmds[i] = cmd
 			s.tickState.firing[i] = cmd.Fire
 			s.tickState.reload[i] = cmd.Reload
@@ -4569,6 +4735,23 @@ func (s *Session) robotCommand(a *Actor, dt float32) Command {
 
 func (s *Session) robotPatrolCommand(a *Actor) Command {
 
+	if marker, ok := s.patrols[a.ID]; ok == true {
+
+		// Track the patrol segment independently of the current aiming yaw.
+		target := marker.Position.Add(AimDirection(marker.Yaw, 0).Scale(float32(s.Rules.PatrolDistance)))
+		delta := target.Sub(a.Position)
+		delta.Y = 0
+		if delta.LengthSquared() < .25 {
+
+			marker.Position = target
+			marker.Yaw = YawFromDirection(AimDirection(marker.Yaw, 0).Scale(-1))
+			s.patrols[a.ID] = marker
+			return Command{Yaw: marker.Yaw}
+
+		}
+		return Command{Yaw: YawFromDirection(delta), Forward: .65}
+
+	}
 	// Alternate between a short patrol and scanning in place.
 	phase := (s.time + float32(a.ID)) * 0.25
 	if phase-float32(int(phase)) > .7 {

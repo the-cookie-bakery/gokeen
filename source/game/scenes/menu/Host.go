@@ -3,6 +3,7 @@ package menu
 import "gokeen/assets"
 import "gokeen/engine/platforms/sdl2"
 import "gokeen/engine/renderers/vulkan"
+import "gokeen/game/campaign"
 import "gokeen/game/netplay"
 import gameui "gokeen/game/presentation/ui"
 import "gokeen/game/session"
@@ -23,6 +24,7 @@ type Host interface {
 	PollUIInput() (gameui.Input, error)
 
 	PlayArena(levelID levels.LevelID) (next string, quit bool, err error)
+	PlayCourse(levelID levels.LevelID, state *campaign.State) (bool, error)
 	PlayArenaHost(levelID levels.LevelID, host *netplay.Host, players []session.PlayerConfig) (next string, quit bool, err error)
 	PlayArenaClient(client *netplay.Client) (next string, quit bool, err error)
 	EditLevel(levelID levels.LevelID) (quit bool, err error)

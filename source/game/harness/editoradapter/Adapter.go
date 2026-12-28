@@ -27,6 +27,7 @@ func New(config Config) (*Adapter, error) {
 			world, err := gameharness.New(gameharness.Config{
 				Base: base, Authority: func(harness.PrincipalID) gameharness.Authority { return config.Authority },
 				Styles: config.Styles, TileKinds: config.TileKinds, Items: config.Items,
+				Resolver: config.Resolver,
 				Apply: func(previous, next *levels.Level) error {
 					return document.CommitHarness(previous, next)
 				},

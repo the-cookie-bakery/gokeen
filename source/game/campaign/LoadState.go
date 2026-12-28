@@ -13,8 +13,11 @@ func LoadState() *State {
 		if read_err == nil {
 
 			progress := DefaultProgress()
-			_ = json.Unmarshal(data, &progress)
-			return NewState(progress, path)
+			if json.Unmarshal(data, &progress) == nil {
+				return NewState(progress, path)
+			} else {
+				return NewState(DefaultProgress(), path)
+			}
 
 		}
 

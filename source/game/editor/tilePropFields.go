@@ -33,6 +33,7 @@ func tilePropFields(t levels.TileSpec) []editorField {
 	return append(fields,
 		editorField{Key: "ry", Label: "ROTATION Y (0/90/180/270)", Value: fmtFloat(t.Rotation[1]), Kind: edFieldFloat},
 		editorField{Key: "kind", Label: "TILE KIND (FLOOR/WALL/RAMP/COVER/TUNNEL/HIGH/HAZARD/PLATFORM/POLE)", Value: t.Kind, Kind: edFieldText},
+		editorField{Key: "variant", Label: "VARIANT (BLANK FOR STYLE DEFAULT)", Value: t.Variant, Kind: edFieldText},
 	)
 
 }

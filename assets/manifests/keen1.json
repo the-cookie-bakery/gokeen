@@ -3,6 +3,24 @@
 	"style": "keen1",
 	"assets": [
 		{
+			"id": "keen1/mesh/block/alien_diamond",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "alien_diamond",
+			"path": "keen1/blocks/alien_diamond/alien_diamond.blend",
+			"mesh_id": "keen1/mesh/block/alien_diamond"
+		},
+		{
+			"id": "keen1/mesh/block/alien_octagon",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "alien_octagon",
+			"path": "keen1/blocks/alien_octagon/alien_octagon.blend",
+			"mesh_id": "keen1/mesh/block/alien_octagon"
+		},
+		{
 			"id": "keen1/mesh/block/beam_diamond",
 			"kind": "mesh",
 			"style": "keen1",
@@ -12,22 +30,67 @@
 			"mesh_id": "keen1/mesh/block/beam_diamond"
 		},
 		{
-			"id": "keen1/mesh/block/blue_column_2x2",
+			"id": "keen1/mesh/block/beam_metal",
 			"kind": "mesh",
 			"style": "keen1",
 			"category": "block",
-			"group": "blue_column_2x2",
-			"path": "keen1/blocks/blue_column_2x2/blue_column_2x2.blend",
-			"mesh_id": "keen1/mesh/block/blue_column_2x2"
+			"group": "beam_metal",
+			"path": "keen1/blocks/beam_metal/beam_metal.blend",
+			"mesh_id": "keen1/mesh/block/beam_metal"
 		},
 		{
-			"id": "keen1/mesh/block/blue_platform",
+			"id": "keen1/mesh/block/border_cap",
 			"kind": "mesh",
 			"style": "keen1",
 			"category": "block",
-			"group": "blue_platform",
-			"path": "keen1/blocks/blue_platform/blue_platform.blend",
-			"mesh_id": "keen1/mesh/block/blue_platform"
+			"group": "border_cap",
+			"path": "keen1/blocks/border_cap/border_cap.blend",
+			"mesh_id": "keen1/mesh/block/border_cap"
+		},
+		{
+			"id": "keen1/mesh/block/border_corner",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "border_corner",
+			"path": "keen1/blocks/border_corner/border_corner.blend",
+			"mesh_id": "keen1/mesh/block/border_corner"
+		},
+		{
+			"id": "keen1/mesh/block/border_cyan",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "border_cyan",
+			"path": "keen1/blocks/border_cyan/border_cyan.blend",
+			"mesh_id": "keen1/mesh/block/border_cyan"
+		},
+		{
+			"id": "keen1/mesh/block/bridge_anchor",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "bridge_anchor",
+			"path": "keen1/blocks/bridge_anchor/bridge_anchor.blend",
+			"mesh_id": "keen1/mesh/block/bridge_anchor"
+		},
+		{
+			"id": "keen1/mesh/block/bridge_green",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "bridge_green",
+			"path": "keen1/blocks/bridge_green/bridge_green.blend",
+			"mesh_id": "keen1/mesh/block/bridge_green"
+		},
+		{
+			"id": "keen1/mesh/block/bridge_ice",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "bridge_ice",
+			"path": "keen1/blocks/bridge_ice/bridge_ice.blend",
+			"mesh_id": "keen1/mesh/block/bridge_ice"
 		},
 		{
 			"id": "keen1/mesh/block/bridge_red",
@@ -39,6 +102,24 @@
 			"mesh_id": "keen1/mesh/block/bridge_red"
 		},
 		{
+			"id": "keen1/mesh/block/column_base",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "column_base",
+			"path": "keen1/blocks/column_base/column_base.blend",
+			"mesh_id": "keen1/mesh/block/column_base"
+		},
+		{
+			"id": "keen1/mesh/block/column_cap",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "column_cap",
+			"path": "keen1/blocks/column_cap/column_cap.blend",
+			"mesh_id": "keen1/mesh/block/column_cap"
+		},
+		{
 			"id": "keen1/mesh/block/column_shaft",
 			"kind": "mesh",
 			"style": "keen1",
@@ -46,6 +127,24 @@
 			"group": "column_shaft",
 			"path": "keen1/blocks/column_shaft/column_shaft.blend",
 			"mesh_id": "keen1/mesh/block/column_shaft"
+		},
+		{
+			"id": "keen1/mesh/block/column_short",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "column_short",
+			"path": "keen1/blocks/column_short/column_short.blend",
+			"mesh_id": "keen1/mesh/block/column_short"
+		},
+		{
+			"id": "keen1/mesh/block/crystal_green",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "crystal_green",
+			"path": "keen1/blocks/crystal_green/crystal_green.blend",
+			"mesh_id": "keen1/mesh/block/crystal_green"
 		},
 		{
 			"id": "keen1/mesh/block/crystal_purple",
@@ -57,6 +156,15 @@
 			"mesh_id": "keen1/mesh/block/crystal_purple"
 		},
 		{
+			"id": "keen1/mesh/block/energy_strip",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "energy_strip",
+			"path": "keen1/blocks/energy_strip/energy_strip.blend",
+			"mesh_id": "keen1/mesh/block/energy_strip"
+		},
+		{
 			"id": "keen1/mesh/block/fire",
 			"kind": "mesh",
 			"style": "keen1",
@@ -64,6 +172,42 @@
 			"group": "fire",
 			"path": "keen1/blocks/fire/fire.blend",
 			"mesh_id": "keen1/mesh/block/fire"
+		},
+		{
+			"id": "keen1/mesh/block/hazard_grate",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "hazard_grate",
+			"path": "keen1/blocks/hazard_grate/hazard_grate.blend",
+			"mesh_id": "keen1/mesh/block/hazard_grate"
+		},
+		{
+			"id": "keen1/mesh/block/hourglass_gold",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "hourglass_gold",
+			"path": "keen1/blocks/hourglass_gold/hourglass_gold.blend",
+			"mesh_id": "keen1/mesh/block/hourglass_gold"
+		},
+		{
+			"id": "keen1/mesh/block/hourglass_steel",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "hourglass_steel",
+			"path": "keen1/blocks/hourglass_steel/hourglass_steel.blend",
+			"mesh_id": "keen1/mesh/block/hourglass_steel"
+		},
+		{
+			"id": "keen1/mesh/block/ice_arch",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "ice_arch",
+			"path": "keen1/blocks/ice_arch/ice_arch.blend",
+			"mesh_id": "keen1/mesh/block/ice_arch"
 		},
 		{
 			"id": "keen1/mesh/block/ice_brick",
@@ -75,6 +219,51 @@
 			"mesh_id": "keen1/mesh/block/ice_brick"
 		},
 		{
+			"id": "keen1/mesh/block/ice_column",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "ice_column",
+			"path": "keen1/blocks/ice_column/ice_column.blend",
+			"mesh_id": "keen1/mesh/block/ice_column"
+		},
+		{
+			"id": "keen1/mesh/block/ice_corner",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "ice_corner",
+			"path": "keen1/blocks/ice_corner/ice_corner.blend",
+			"mesh_id": "keen1/mesh/block/ice_corner"
+		},
+		{
+			"id": "keen1/mesh/block/ice_crystal",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "ice_crystal",
+			"path": "keen1/blocks/ice_crystal/ice_crystal.blend",
+			"mesh_id": "keen1/mesh/block/ice_crystal"
+		},
+		{
+			"id": "keen1/mesh/block/ice_edge",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "ice_edge",
+			"path": "keen1/blocks/ice_edge/ice_edge.blend",
+			"mesh_id": "keen1/mesh/block/ice_edge"
+		},
+		{
+			"id": "keen1/mesh/block/ice_glass",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "ice_glass",
+			"path": "keen1/blocks/ice_glass/ice_glass.blend",
+			"mesh_id": "keen1/mesh/block/ice_glass"
+		},
+		{
 			"id": "keen1/mesh/block/ice_icicle",
 			"kind": "mesh",
 			"style": "keen1",
@@ -82,6 +271,15 @@
 			"group": "ice_icicle",
 			"path": "keen1/blocks/ice_icicle/ice_icicle.blend",
 			"mesh_id": "keen1/mesh/block/ice_icicle"
+		},
+		{
+			"id": "keen1/mesh/block/ice_launcher",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "ice_launcher",
+			"path": "keen1/blocks/ice_launcher/ice_launcher.blend",
+			"mesh_id": "keen1/mesh/block/ice_launcher"
 		},
 		{
 			"id": "keen1/mesh/block/ice_solid",
@@ -93,202 +291,49 @@
 			"mesh_id": "keen1/mesh/block/ice_solid"
 		},
 		{
-			"id": "keen1/mesh/block/level0",
+			"id": "keen1/mesh/block/ice_spikes",
 			"kind": "mesh",
 			"style": "keen1",
 			"category": "block",
-			"group": "level0",
-			"path": "keen1/blocks/level0/level0.blend",
-			"mesh_id": "keen1/mesh/block/level0"
+			"group": "ice_spikes",
+			"path": "keen1/blocks/ice_spikes/ice_spikes.blend",
+			"mesh_id": "keen1/mesh/block/ice_spikes"
 		},
 		{
-			"id": "keen1/mesh/block/level1_blockblue",
+			"id": "keen1/mesh/block/icicle_hazard",
 			"kind": "mesh",
 			"style": "keen1",
 			"category": "block",
-			"group": "level1_blockblue",
-			"path": "keen1/blocks/level1_blockblue/level1_blockblue.blend",
-			"mesh_id": "keen1/mesh/block/level1_blockblue"
+			"group": "icicle_hazard",
+			"path": "keen1/blocks/icicle_hazard/icicle_hazard.blend",
+			"mesh_id": "keen1/mesh/block/icicle_hazard"
 		},
 		{
-			"id": "keen1/mesh/block/level1_column_pyramid",
+			"id": "keen1/mesh/block/lamp_ceiling",
 			"kind": "mesh",
 			"style": "keen1",
 			"category": "block",
-			"group": "level1_column_pyramid",
-			"path": "keen1/blocks/level1_column_pyramid/level1_column_pyramid.blend",
-			"mesh_id": "keen1/mesh/block/level1_column_pyramid"
+			"group": "lamp_ceiling",
+			"path": "keen1/blocks/lamp_ceiling/lamp_ceiling.blend",
+			"mesh_id": "keen1/mesh/block/lamp_ceiling"
 		},
 		{
-			"id": "keen1/mesh/block/level1_exit_blue",
+			"id": "keen1/mesh/block/lamp_wall",
 			"kind": "mesh",
 			"style": "keen1",
 			"category": "block",
-			"group": "level1_exit_blue",
-			"path": "keen1/blocks/level1_exit_blue/level1_exit_blue.blend",
-			"mesh_id": "keen1/mesh/block/level1_exit_blue"
+			"group": "lamp_wall",
+			"path": "keen1/blocks/lamp_wall/lamp_wall.blend",
+			"mesh_id": "keen1/mesh/block/lamp_wall"
 		},
 		{
-			"id": "keen1/mesh/block/level1_exit_purple",
+			"id": "keen1/mesh/block/mars_crystal",
 			"kind": "mesh",
 			"style": "keen1",
 			"category": "block",
-			"group": "level1_exit_purple",
-			"path": "keen1/blocks/level1_exit_purple/level1_exit_purple.blend",
-			"mesh_id": "keen1/mesh/block/level1_exit_purple"
-		},
-		{
-			"id": "keen1/mesh/block/level1_funkyblue",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_funkyblue",
-			"path": "keen1/blocks/level1_funkyblue/level1_funkyblue.blend",
-			"mesh_id": "keen1/mesh/block/level1_funkyblue"
-		},
-		{
-			"id": "keen1/mesh/block/level1_funkyred",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_funkyred",
-			"path": "keen1/blocks/level1_funkyred/level1_funkyred.blend",
-			"mesh_id": "keen1/mesh/block/level1_funkyred"
-		},
-		{
-			"id": "keen1/mesh/block/level1_mars1a",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_mars1a",
-			"path": "keen1/blocks/level1_mars1a/level1_mars1a.blend",
-			"mesh_id": "keen1/mesh/block/level1_mars1a"
-		},
-		{
-			"id": "keen1/mesh/block/level1_octpurple",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_octpurple",
-			"path": "keen1/blocks/level1_octpurple/level1_octpurple.blend",
-			"mesh_id": "keen1/mesh/block/level1_octpurple"
-		},
-		{
-			"id": "keen1/mesh/block/level1_pillar",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_pillar",
-			"path": "keen1/blocks/level1_pillar/level1_pillar.blend",
-			"mesh_id": "keen1/mesh/block/level1_pillar"
-		},
-		{
-			"id": "keen1/mesh/block/level1_pillar_platform",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_pillar_platform",
-			"path": "keen1/blocks/level1_pillar_platform/level1_pillar_platform.blend",
-			"mesh_id": "keen1/mesh/block/level1_pillar_platform"
-		},
-		{
-			"id": "keen1/mesh/block/level1_platform_1",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_platform_1",
-			"path": "keen1/blocks/level1_platform_1/level1_platform_1.blend",
-			"mesh_id": "keen1/mesh/block/level1_platform_1"
-		},
-		{
-			"id": "keen1/mesh/block/level1_platform_1a",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_platform_1a",
-			"path": "keen1/blocks/level1_platform_1a/level1_platform_1a.blend",
-			"mesh_id": "keen1/mesh/block/level1_platform_1a"
-		},
-		{
-			"id": "keen1/mesh/block/level1_platform_2",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_platform_2",
-			"path": "keen1/blocks/level1_platform_2/level1_platform_2.blend",
-			"mesh_id": "keen1/mesh/block/level1_platform_2"
-		},
-		{
-			"id": "keen1/mesh/block/level1_platform_3",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_platform_3",
-			"path": "keen1/blocks/level1_platform_3/level1_platform_3.blend",
-			"mesh_id": "keen1/mesh/block/level1_platform_3"
-		},
-		{
-			"id": "keen1/mesh/block/level1_purple1",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_purple1",
-			"path": "keen1/blocks/level1_purple1/level1_purple1.blend",
-			"mesh_id": "keen1/mesh/block/level1_purple1"
-		},
-		{
-			"id": "keen1/mesh/block/level1_redtile",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_redtile",
-			"path": "keen1/blocks/level1_redtile/level1_redtile.blend",
-			"mesh_id": "keen1/mesh/block/level1_redtile"
-		},
-		{
-			"id": "keen1/mesh/block/level1_shine1",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_shine1",
-			"path": "keen1/blocks/level1_shine1/level1_shine1.blend",
-			"mesh_id": "keen1/mesh/block/level1_shine1"
-		},
-		{
-			"id": "keen1/mesh/block/level1_shinepurple2",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_shinepurple2",
-			"path": "keen1/blocks/level1_shinepurple2/level1_shinepurple2.blend",
-			"mesh_id": "keen1/mesh/block/level1_shinepurple2"
-		},
-		{
-			"id": "keen1/mesh/block/level1_shoe",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_shoe",
-			"path": "keen1/blocks/level1_shoe/level1_shoe.blend",
-			"mesh_id": "keen1/mesh/block/level1_shoe"
-		},
-		{
-			"id": "keen1/mesh/block/level1_water",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level1_water",
-			"path": "keen1/blocks/level1_water/level1_water.blend",
-			"mesh_id": "keen1/mesh/block/level1_water"
-		},
-		{
-			"id": "keen1/mesh/block/level3_platform_2",
-			"kind": "mesh",
-			"style": "keen1",
-			"category": "block",
-			"group": "level3_platform_2",
-			"path": "keen1/blocks/level3_platform_2/level3_platform_2.blend",
-			"mesh_id": "keen1/mesh/block/level3_platform_2"
+			"group": "mars_crystal",
+			"path": "keen1/blocks/mars_crystal/mars_crystal.blend",
+			"mesh_id": "keen1/mesh/block/mars_crystal"
 		},
 		{
 			"id": "keen1/mesh/block/mars_rock",
@@ -300,6 +345,33 @@
 			"mesh_id": "keen1/mesh/block/mars_rock"
 		},
 		{
+			"id": "keen1/mesh/block/mars_rock_boulder",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "mars_rock_boulder",
+			"path": "keen1/blocks/mars_rock_boulder/mars_rock_boulder.blend",
+			"mesh_id": "keen1/mesh/block/mars_rock_boulder"
+		},
+		{
+			"id": "keen1/mesh/block/mars_rock_ceiling",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "mars_rock_ceiling",
+			"path": "keen1/blocks/mars_rock_ceiling/mars_rock_ceiling.blend",
+			"mesh_id": "keen1/mesh/block/mars_rock_ceiling"
+		},
+		{
+			"id": "keen1/mesh/block/mars_rock_corner",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "mars_rock_corner",
+			"path": "keen1/blocks/mars_rock_corner/mars_rock_corner.blend",
+			"mesh_id": "keen1/mesh/block/mars_rock_corner"
+		},
+		{
 			"id": "keen1/mesh/block/mars_rock_edge",
 			"kind": "mesh",
 			"style": "keen1",
@@ -307,6 +379,24 @@
 			"group": "mars_rock_edge",
 			"path": "keen1/blocks/mars_rock_edge/mars_rock_edge.blend",
 			"mesh_id": "keen1/mesh/block/mars_rock_edge"
+		},
+		{
+			"id": "keen1/mesh/block/mars_rock_inner_corner",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "mars_rock_inner_corner",
+			"path": "keen1/blocks/mars_rock_inner_corner/mars_rock_inner_corner.blend",
+			"mesh_id": "keen1/mesh/block/mars_rock_inner_corner"
+		},
+		{
+			"id": "keen1/mesh/block/mars_rock_ramp",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "mars_rock_ramp",
+			"path": "keen1/blocks/mars_rock_ramp/mars_rock_ramp.blend",
+			"mesh_id": "keen1/mesh/block/mars_rock_ramp"
 		},
 		{
 			"id": "keen1/mesh/block/mars_rock_top",
@@ -318,6 +408,15 @@
 			"mesh_id": "keen1/mesh/block/mars_rock_top"
 		},
 		{
+			"id": "keen1/mesh/block/mars_rubble",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "mars_rubble",
+			"path": "keen1/blocks/mars_rubble/mars_rubble.blend",
+			"mesh_id": "keen1/mesh/block/mars_rubble"
+		},
+		{
 			"id": "keen1/mesh/block/metal_blue",
 			"kind": "mesh",
 			"style": "keen1",
@@ -325,6 +424,33 @@
 			"group": "metal_blue",
 			"path": "keen1/blocks/metal_blue/metal_blue.blend",
 			"mesh_id": "keen1/mesh/block/metal_blue"
+		},
+		{
+			"id": "keen1/mesh/block/metal_cyan",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "metal_cyan",
+			"path": "keen1/blocks/metal_cyan/metal_cyan.blend",
+			"mesh_id": "keen1/mesh/block/metal_cyan"
+		},
+		{
+			"id": "keen1/mesh/block/metal_gold",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "metal_gold",
+			"path": "keen1/blocks/metal_gold/metal_gold.blend",
+			"mesh_id": "keen1/mesh/block/metal_gold"
+		},
+		{
+			"id": "keen1/mesh/block/metal_green",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "metal_green",
+			"path": "keen1/blocks/metal_green/metal_green.blend",
+			"mesh_id": "keen1/mesh/block/metal_green"
 		},
 		{
 			"id": "keen1/mesh/block/metal_purple",
@@ -336,13 +462,22 @@
 			"mesh_id": "keen1/mesh/block/metal_purple"
 		},
 		{
-			"id": "keen1/mesh/block/octpurple_platform_3x3",
+			"id": "keen1/mesh/block/metal_red",
 			"kind": "mesh",
 			"style": "keen1",
 			"category": "block",
-			"group": "octpurple_platform_3x3",
-			"path": "keen1/blocks/octpurple_platform_3x3/octpurple_platform_3x3.blend",
-			"mesh_id": "keen1/mesh/block/octpurple_platform_3x3"
+			"group": "metal_red",
+			"path": "keen1/blocks/metal_red/metal_red.blend",
+			"mesh_id": "keen1/mesh/block/metal_red"
+		},
+		{
+			"id": "keen1/mesh/block/metal_white",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "metal_white",
+			"path": "keen1/blocks/metal_white/metal_white.blend",
+			"mesh_id": "keen1/mesh/block/metal_white"
 		},
 		{
 			"id": "keen1/mesh/block/pat_pat",
@@ -354,6 +489,42 @@
 			"mesh_id": "keen1/mesh/block/pat_pat"
 		},
 		{
+			"id": "keen1/mesh/block/platform_cap",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "platform_cap",
+			"path": "keen1/blocks/platform_cap/platform_cap.blend",
+			"mesh_id": "keen1/mesh/block/platform_cap"
+		},
+		{
+			"id": "keen1/mesh/block/platform_glass",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "platform_glass",
+			"path": "keen1/blocks/platform_glass/platform_glass.blend",
+			"mesh_id": "keen1/mesh/block/platform_glass"
+		},
+		{
+			"id": "keen1/mesh/block/platform_ice",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "platform_ice",
+			"path": "keen1/blocks/platform_ice/platform_ice.blend",
+			"mesh_id": "keen1/mesh/block/platform_ice"
+		},
+		{
+			"id": "keen1/mesh/block/platform_metal",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "platform_metal",
+			"path": "keen1/blocks/platform_metal/platform_metal.blend",
+			"mesh_id": "keen1/mesh/block/platform_metal"
+		},
+		{
 			"id": "keen1/mesh/block/platform_purple",
 			"kind": "mesh",
 			"style": "keen1",
@@ -363,13 +534,13 @@
 			"mesh_id": "keen1/mesh/block/platform_purple"
 		},
 		{
-			"id": "keen1/mesh/block/purple_platform",
+			"id": "keen1/mesh/block/platform_snow",
 			"kind": "mesh",
 			"style": "keen1",
 			"category": "block",
-			"group": "purple_platform",
-			"path": "keen1/blocks/purple_platform/purple_platform.blend",
-			"mesh_id": "keen1/mesh/block/purple_platform"
+			"group": "platform_snow",
+			"path": "keen1/blocks/platform_snow/platform_snow.blend",
+			"mesh_id": "keen1/mesh/block/platform_snow"
 		},
 		{
 			"id": "keen1/mesh/block/pyramid_cyan",
@@ -381,6 +552,24 @@
 			"mesh_id": "keen1/mesh/block/pyramid_cyan"
 		},
 		{
+			"id": "keen1/mesh/block/pyramid_gold",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "pyramid_gold",
+			"path": "keen1/blocks/pyramid_gold/pyramid_gold.blend",
+			"mesh_id": "keen1/mesh/block/pyramid_gold"
+		},
+		{
+			"id": "keen1/mesh/block/pyramid_green",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "pyramid_green",
+			"path": "keen1/blocks/pyramid_green/pyramid_green.blend",
+			"mesh_id": "keen1/mesh/block/pyramid_green"
+		},
+		{
 			"id": "keen1/mesh/block/pyramid_red",
 			"kind": "mesh",
 			"style": "keen1",
@@ -390,31 +579,76 @@
 			"mesh_id": "keen1/mesh/block/pyramid_red"
 		},
 		{
-			"id": "keen1/mesh/block/round_block_1a",
+			"id": "keen1/mesh/block/pyramid_steel",
 			"kind": "mesh",
 			"style": "keen1",
 			"category": "block",
-			"group": "round_block_1a",
-			"path": "keen1/blocks/round_block_1a/round_block_1a.blend",
-			"mesh_id": "keen1/mesh/block/round_block_1a"
+			"group": "pyramid_steel",
+			"path": "keen1/blocks/pyramid_steel/pyramid_steel.blend",
+			"mesh_id": "keen1/mesh/block/pyramid_steel"
 		},
 		{
-			"id": "keen1/mesh/block/round_block_2",
+			"id": "keen1/mesh/block/sign_arrow",
 			"kind": "mesh",
 			"style": "keen1",
 			"category": "block",
-			"group": "round_block_2",
-			"path": "keen1/blocks/round_block_2/round_block_2.blend",
-			"mesh_id": "keen1/mesh/block/round_block_2"
+			"group": "sign_arrow",
+			"path": "keen1/blocks/sign_arrow/sign_arrow.blend",
+			"mesh_id": "keen1/mesh/block/sign_arrow"
 		},
 		{
-			"id": "keen1/mesh/block/round_block_exit_1a",
+			"id": "keen1/mesh/block/sign_wall",
 			"kind": "mesh",
 			"style": "keen1",
 			"category": "block",
-			"group": "round_block_exit_1a",
-			"path": "keen1/blocks/round_block_exit_1a/round_block_exit_1a.blend",
-			"mesh_id": "keen1/mesh/block/round_block_exit_1a"
+			"group": "sign_wall",
+			"path": "keen1/blocks/sign_wall/sign_wall.blend",
+			"mesh_id": "keen1/mesh/block/sign_wall"
+		},
+		{
+			"id": "keen1/mesh/block/sign_warning",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "sign_warning",
+			"path": "keen1/blocks/sign_warning/sign_warning.blend",
+			"mesh_id": "keen1/mesh/block/sign_warning"
+		},
+		{
+			"id": "keen1/mesh/block/snow_block",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "snow_block",
+			"path": "keen1/blocks/snow_block/snow_block.blend",
+			"mesh_id": "keen1/mesh/block/snow_block"
+		},
+		{
+			"id": "keen1/mesh/block/snow_surface",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "snow_surface",
+			"path": "keen1/blocks/snow_surface/snow_surface.blend",
+			"mesh_id": "keen1/mesh/block/snow_surface"
+		},
+		{
+			"id": "keen1/mesh/block/spikes",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "spikes",
+			"path": "keen1/blocks/spikes/spikes.blend",
+			"mesh_id": "keen1/mesh/block/spikes"
+		},
+		{
+			"id": "keen1/mesh/block/switch_housing",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "switch_housing",
+			"path": "keen1/blocks/switch_housing/switch_housing.blend",
+			"mesh_id": "keen1/mesh/block/switch_housing"
 		},
 		{
 			"id": "keen1/mesh/block/water",
@@ -426,13 +660,31 @@
 			"mesh_id": "keen1/mesh/block/water"
 		},
 		{
-			"id": "keen1/mesh/special/exit",
+			"id": "keen1/mesh/special/exit_frame",
 			"kind": "mesh",
 			"style": "keen1",
 			"category": "special",
-			"group": "exit",
-			"path": "keen1/specials/exit/exit.blend",
-			"mesh_id": "keen1/mesh/special/exit"
+			"group": "exit_frame",
+			"path": "keen1/specials/exit_frame/exit_frame.blend",
+			"mesh_id": "keen1/mesh/special/exit_frame"
+		},
+		{
+			"id": "keen1/mesh/special/exit_panel",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "special",
+			"group": "exit_panel",
+			"path": "keen1/specials/exit_panel/exit_panel.blend",
+			"mesh_id": "keen1/mesh/special/exit_panel"
+		},
+		{
+			"id": "keen1/mesh/special/exit_sign",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "special",
+			"group": "exit_sign",
+			"path": "keen1/specials/exit_sign/exit_sign.blend",
+			"mesh_id": "keen1/mesh/special/exit_sign"
 		}
 	]
 }

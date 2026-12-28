@@ -24,11 +24,18 @@ func playLevel(host Host, level *levels.Level, players []session.PlayerConfig, h
 
 			if campaign_state := host.Campaign(); campaign_state != nil && host.InPlaytest() == false && level.EffectiveMode() == levels.ModeCampaign {
 
-				campaign_state.CaptureFromSession(scene.sim)
 				if scene.levelCompleted == true {
+
+					campaign_state.CaptureFromSession(scene.sim)
+					if scene.next == MenuSentinel {
+						scene.next = ""
+					}
 					campaign_state.CompleteLevel(string(level.ID), scene.next)
+
 				}
-				_ = campaign_state.Save()
+				if err := campaign_state.Save(); err != nil {
+					return "", false, err
+				}
 
 			}
 			return scene.next, scene.quit, nil

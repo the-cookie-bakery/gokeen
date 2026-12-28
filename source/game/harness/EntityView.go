@@ -9,6 +9,7 @@ type EntityView struct {
 	Source    string       `json:"source"`
 	Kinds     []string     `json:"kinds"`
 	Type      string       `json:"type"`
+	Variant   string       `json:"variant,omitempty"`
 	Position  levels.Vec3  `json:"position"`
 	Rotation  levels.Euler `json:"rotation,omitempty"`
 	Protected bool         `json:"protected"`

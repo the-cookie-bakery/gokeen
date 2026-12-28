@@ -346,16 +346,18 @@ func (s *arenaLevelSession) Step(dt float32) error {
 		for _, ev := range events {
 
 			if g.Campaign() != nil && g.InPlaytest() == false && s.level.EffectiveMode() == levels.ModeCampaign &&
-				ev.Type == session.EventKill && s.human != nil && ev.Target == s.human.ID {
+				s.human != nil && ((ev.Type == session.EventKill && ev.Target == s.human.ID) ||
+				(ev.Type == session.EventHazard && ev.Actor == s.human.ID)) {
 
 				g.Campaign().LoseLife()
 				_ = g.Campaign().Save()
 				if g.Campaign().Snapshot().Lives <= 0 {
 
 					g.SetLastMenuMessage("CAMPAIGN FAILED - NO LIVES REMAINING")
-					s.next = ""
-					s.quit = true
+					s.next = MenuSentinel
+					s.quit = false
 					s.stopLoop()
+					return nil
 
 				}
 
@@ -549,6 +551,19 @@ func (s *arenaLevelSession) Render(alpha float32, dt float32) error {
 
 			gamehud.DrawArenaHUD(&s.batch, float32(w), float32(h), s.sim.Score(session.TeamKeen), s.sim.Score(session.TeamAlien), s.sim.Winner(), s.human, s.hud)
 			gamehud.DrawObjectives(&s.batch, float32(w), float32(h), s.sim.Objectives())
+			if wave, total, left := s.sim.WaveStatus(); total > 0 {
+
+				label := fmt.Sprintf("WAVE %d / %d    %d REMAINING", wave, total, left)
+				if wave == 0 {
+					label = "ENTER THE COURTYARD"
+				} else if wave > total {
+					label = "COMMAND GATE OPEN"
+				}
+				s.batch.TextCentered(float32(w)/2, float32(h)*.15, 2, label, gameui.Gold)
+
+			} else if s.sim.Rules.AmmoMode == "disabled" {
+				s.batch.TextCentered(float32(w)/2, float32(h)*.15, 2, "UNARMED - STAY OUT OF SIGHT", gameui.Gold)
+			}
 			g.Renderer().SetUI(s.batch.Vertices)
 
 		} else {

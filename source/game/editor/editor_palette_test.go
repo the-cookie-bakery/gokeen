@@ -283,6 +283,53 @@ func TestEditorLightTileStacksWithSolidTile(t *testing.T) {
 
 }
 
+func TestKeen1VariantEditing(t *testing.T) {
+
+	pack, err := assets.LoadEmbedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := assets.NewStore(pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lib := levels.NewLibrary(t.TempDir(), levels.StoreResolver{Store: store})
+	level, _, err := lib.Load("level01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	level.Tiles = nil
+	ed := &editorState{level: level, lib: lib, selected: -1, selectedTile: -1, placeDist: 3}
+	ed.cam.yaw = math.Pi / 2
+	for _, entry := range editorPalette(pack, "keen1") {
+		if entry.Variant == "bridge_green" {
+			ed.placeFromPalette(entry)
+		}
+	}
+	if len(level.Tiles) != 1 || level.Tiles[0].Kind != levels.TilePlatform || level.Tiles[0].Rotation[1] != 90 {
+		t.Fatalf("missing or misplaced bridge: %+v", level.Tiles)
+	}
+	ed.placeTile(levels.TileWall)
+	if ed.level.Tiles[0].Variant != "" {
+		t.Fatal("plain replacement retained a stale variant")
+	}
+	ed.undoAction()
+	ed.placeDist++
+	ed.cloneSelected()
+	ed.undoAction()
+	ed.redoAction()
+	ed.save()
+	saved, _, err := lib.Load("level01")
+	if err != nil || len(saved.Tiles) != 2 || saved.Tiles[1].Variant != "bridge_green" {
+		t.Fatalf("lost cloned bridge after redo and reload: %s, %v", ed.status, err)
+	}
+	saved.Tiles[0].Variant = "not_a_variant"
+	if err := lib.Save(saved); err == nil {
+		t.Fatal("saved an unknown variant")
+	}
+
+}
+
 func TestEditorPaletteFiltersByStyle(t *testing.T) {
 
 	pack := PaletteTestPack()

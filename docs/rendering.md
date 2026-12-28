@@ -31,6 +31,12 @@ targets.
 
 ### Materials and Lighting
 
+`levels.BuildTileMeshes` batches authored variants by packed material. It
+resolves opt-in neighbor joins before placement and skips internal visual
+faces between complete rock/ice cubes only. Collision remains independent.
+Editor silhouettes project the packed triangles into the UI batch; they do
+not reproduce material lighting. Use the Vulkan showcase for finish checks.
+
 - Blinn-Phong-style forward shading with directional sun + ambient + up to 32
   point/spot lights, fog, procedural sky, emissive materials, and lightmaps.
 - Per-instance hit flash via mesh/skinned draw parameters.

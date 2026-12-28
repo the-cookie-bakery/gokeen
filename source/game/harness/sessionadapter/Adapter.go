@@ -38,9 +38,12 @@ func New(config Config) (*Adapter, error) {
 				store := config.Store
 
 				resolver := config.Resolver
+				if resolver == nil {
+					resolver = levels.StoreResolver{Store: store}
+				}
 				registry := config.Registry
 				world, err := gameharness.New(gameharness.Config{
-					Base: base,
+					Base: base, Resolver: resolver,
 					Authority: func(principal harness.PrincipalID) gameharness.Authority {
 
 						if config.AuthorityProvider == nil {

@@ -23,6 +23,11 @@ generate-spaceship:
 generate-keen1:
 	blender -b --factory-startup --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_keen1.py -- $(REPO_ROOT)
 
+.PHONY: generate-keen1-levels
+generate-keen1-levels:
+	python3 -B tools/generate_level01.py
+	@for n in 02 03 04 05 06 07 08 09 10; do python3 -B tools/generate_keen1_levels.py $$n || exit 1; done
+
 .PHONY: generate-hazards
 generate-hazards:
 	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_hazards.py -- $(REPO_ROOT)

@@ -21,7 +21,7 @@ assets/
   arena/blocks/*/*.blend
   arena/props/{light_cool,light_alien,skyline}/*.blend
   keen1/blocks/*/*.blend
-  keen1/specials/exit/exit.blend
+  keen1/specials/*/*.blend
   debug/cube/cube.blend
   effect/laser_bolt/laser_bolt.blend
   fonts/standard_galactic_alphabet/
@@ -354,10 +354,18 @@ go run -C ../toolchain ./assetimport build --blender blender --out /tmp/assets.g
 
 ## Adding or Changing an Asset
 
-`make generate-keen1` rebuilds the 15 modular environment blocks used in
-`level01`. See [keen1-plan.md](../keen1-plan.md) for the Blender source
-inventory, placement contract, previews and remaining work. Run `make generate`
-after rebuilding the blends to update the embedded pack.
+`make generate-keen1` rebuilds 70 blocks and three exit specials from the
+`variants` registry in `source/assets/keen1/style.json`. Each entry specifies
+`mesh`, placement `kind` and palette `group`. The four `auto_` aliases resolve
+neighbors at placement/render time; they have no additional source files.
+The three animated hazards use their own generator. Run `make generate` after
+authoring to rebuild manifests, embedded pack and golden hash.
+
+The kit opts into `metadata.texture_pool = "content"`: the converter assigns
+a SHA-256-based texture ID within the style/category so matching packed PNGs
+share a runtime record. Material and mesh IDs stay name-based. Images in the
+editable files still follow the normal naming rules. See [keen1-plan.md](../keen1-plan.md)
+for the kit inventory, previews, tests and remaining playtest work.
 
 `make generate-hazards` runs `tools/blender/generate_hazards.py` to author
 `assets/keen1/blocks/{fire,water,pat_pat}`. Each block has a floor-centred

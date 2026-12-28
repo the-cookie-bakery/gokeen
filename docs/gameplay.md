@@ -24,7 +24,9 @@ Top-level fields:
 
 All spatial data use the global 1 m grid (`levels.GridSize = 1.0`). Positions,
 trigger sizes/offsets/radii, tile positions, entity transforms, portal exits,
-elevator waypoints, and referenced imported mesh vertices must conform.
+elevator waypoints, and imported collision mesh vertices must conform.
+Explicitly visual-only geometry (`visible: true`, no collision mesh) may
+retain fractional model detail, such as the exit sign, at a grid-aligned pose.
 Rotations are Euler degrees `[pitch, yaw, roll]`; yaw follows
 `forward = (sin(yaw), 0, -cos(yaw))`.
 
@@ -52,11 +54,41 @@ cell collision; platforms keep their top-quarter slab; narrow `cover` details
 use a box around the rotated model. Without a variant the normal style
 materials and procedural shapes apply. See [the kit ledger](../keen1-plan.md).
 
-`level01` is a single-player campaign course. From the cyan portico, climb the
+The `keen1_tileset_test` material hall contains every authored variant. Take
+keycard A at spawn to enter. The `spikes`, `ice_spikes` and `icicle_hazard`
+samples are live generic lethal volumes. `ice_icicle` is static trim. The
+`hazard_grate` is a safe slab and `energy_strip` is a luminous fitting.
+
+`level01` starts a ten-course campaign. From the cyan portico, climb the
 purple steps to the red bridges or take the lower route past two checkpoints,
-freezing water and fire. Reach the violet summit gate to finish. The editable
-JSON is in `source/levels/data/level01.json`. Running `python3 tools/generate_level01.py`
-replaces it with the scripted layout.
+freezing water and fire. The violet summit gate leads to `level02`. From there,
+take the side portals to find cards, then return through the same openings.
+Some cards open other vaults. Look for the red-on-black exit sign over the
+final locks. `level08` is an unarmed infiltration; use the machine housings to
+stay out of sight. `level09` combines eight cards with timed jumps and a tower
+climb. Defeat all four waves in `level10` to open the command gate.
+
+Launch without arguments for **Campaign Mode → Keen 1: Marooned on Mars**.
+The catalog lives in `source/game/campaign/catalog.json`. Continue restores
+level-entry health, reserve ammo and score plus remaining lives. Checkpoints,
+cards and pickups are local to the running course. Losing the last life ends
+the run. Level Select, direct `-level` runs and editor playtests are separate
+from the campaign save (`GOKEEN_CAMPAIGN_PATH` overrides its location).
+
+Optional level rules:
+
+- `ammo_mode: "disabled"` suppresses magazine, reserve, firing, reloading
+  and ammo pickups. Campaign reserve survives the unarmed course.
+- `patrol_distance`: positive integer metres along each robot spawn yaw;
+  zero uses the normal free patrol.
+- `encounter`: `start` and `size` define a trigger, `gate` identifies a
+  `key_door`, and `waves` lists groups of Vorticon spawn IDs. Markers may
+  recur across waves. Finishing the last wave opens the gate and enables
+  the level exit. See `level10.json` for the four-wave example.
+
+Start any course with `go run -C source ./cmds/gokeen -level level03` (substitute
+the desired ID). `make generate-keen1-levels` replaces all ten editable JSON
+files in `source/levels/data/`. See the [route and card guide](../keen1-plan.md#campaign-routes).
 
 The three Keen 1 hazard blocks use their packed meshes for display and the
 entire 1 m cell as a non-solid trigger. Spawn protection applies. Lethal
@@ -450,6 +482,13 @@ and LAN replication.
   wheel cycle.
 
 ## Editor
+
+For `keen1`, Shift+wheel cycles into grouped model variants after the usual
+tools. The sidebar displays silhouettes and the cursor projects the snapped
+mesh. Use `R` to edit the variant name and yaw. Clear the name for the style
+default. `auto_mars` and `auto_ice` choose exposed terrain faces; `auto_column`
+joins vertically; `auto_bridge` follows the snapped horizontal axis. Manual
+variants keep their chosen geometry. Saving preserves automatic selections.
 
 - First-person noclip grid placement at camera + wheel-distance cursor.
 - Palette covers entities, solid tiles, and light variants; preview/ghost

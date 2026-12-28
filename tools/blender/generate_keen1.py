@@ -1,6 +1,7 @@
-"""Author the Keen 1 benchmark kit. Run make generate-keen1."""
+"""Author the Keen 1 modular kit. Run make generate-keen1."""
 from math import cos, pi, sin
 from pathlib import Path
+import json
 import shutil
 import sys
 
@@ -10,6 +11,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 import generate_keen as mesh
 from keen1.materials import material
+from keen1 import architecture, details
 
 
 def rounded(x, y, radius, steps=1):
@@ -55,7 +57,7 @@ class Block:
                   [(low, s, finish), (low+bevel, 1, finish),
                    (high-bevel, 1, finish), (high, s, finish)])
 
-    def save(self, name):
+    def save(self, name, category, kind):
         _, export, _ = mesh.reset_scene(name)
         bpy.context.preferences.filepaths.save_version = 0
         root = bpy.data.objects.new(name+"_root", None)
@@ -64,7 +66,7 @@ class Block:
         body.from_pydata(self.vertices, [], self.faces)
         body.update()
         assert not body.validate() and all(p.area > 1e-8 for p in body.polygons), name
-        floor = .75 if name in ("bridge_red", "platform_purple") else 0
+        floor = .75 if kind == "platform" else 0
         assert all(abs(x) <= .500001 and abs(y) <= .500001 and floor <= z <= 1
                    for x, y, z in self.vertices), name
         obj = bpy.data.objects.new(body.name, body)
@@ -83,9 +85,10 @@ class Block:
                 u, v = ((sign*y, z), (-sign*x, z), (sign*x, y))[axis]
                 uv.data[loop].uv = (u+.5, v+(.5 if axis == 2 else 0))
         mesh.add_manifest(name, dict(format_version=1, asset=name, style="keen1",
-                                     group=name, category="block", profile="block",
+                                     group=name, category=category, profile="block",
+                                     metadata={"texture_pool": "content"},
                                      materials=mesh.TEXTURES, source="tools/blender/generate_keen1.py"))
-        path = Path(mesh.REPO_ROOT)/"assets"/"keen1"/"blocks"/name
+        path = Path(mesh.REPO_ROOT)/"assets"/"keen1"/(category+"s")/name
         path.mkdir(parents=True, exist_ok=True)
         print("KIT", name, len(body.loop_triangles), "triangles", kinds, flush=True)
         bpy.ops.wm.save_as_mainfile(filepath=str(path/(name+".blend")), check_existing=False)
@@ -108,14 +111,15 @@ def terrain(block, name):
 
 def panels(block, name):
     kind = name.split("_")[-1]
-    crystal = name == "crystal_purple"
+    crystal = name.startswith("crystal_")
+    facet = "lime" if kind == "green" else "magenta"
     block.plate(0, 1, kind, .439, .439, .019)
     for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0)):
         # A low truncated pyramid leaves a glint at the peak. The ceramic
         # version instead has a broad jewel face with a second violet bevel.
         block.loft([(.432, .47), (-.432, .47), (-.432, -.47), (.432, -.47)],
                    [(.438, 1, "graphite"), (.448, .965, "graphite"),
-                    (.45, .94, kind), (.495, .73 if crystal else .075, "magenta" if crystal else kind),
+                    (.45, .94, kind), (.495, .73 if crystal else .075, facet if crystal else kind),
                     (.5, .66 if crystal else .055, kind)],
                    lambda u, v, d: (dx*d-dy*u, dy*d+dx*u, .5+v))
 
@@ -179,28 +183,43 @@ def icicles(block):
                    lambda u, v, z: (x+u+.032*sin(i)*(1-z), y+v, z))
 
 
-def main():
-    for name in ("mars_rock", "mars_rock_top", "mars_rock_edge", "ice_solid"):
-        block = Block()
-        terrain(block, name)
-        block.save(name)
-    for name in ("pyramid_cyan", "pyramid_red", "crystal_purple"):
-        block = Block()
-        panels(block, name)
-        block.save(name)
-    for name in ("metal_blue", "metal_purple"):
-        block = Block()
-        enamel(block, name)
-        block.save(name)
-    for name, build in (("column_shaft", column), ("beam_diamond", beam),
-                        ("platform_purple", platform), ("bridge_red", bridge),
-                        ("ice_icicle", icicles)):
-        block = Block()
-        build(block)
-        block.save(name)
+def build(name):
     block = Block()
-    block.plate(0, 1, "frost", bevel=.033)
-    block.save("ice_brick")
+    if name in ("mars_rock", "mars_rock_top", "mars_rock_edge", "ice_solid"):
+        terrain(block, name)
+    elif name.startswith(("pyramid_", "crystal_")):
+        panels(block, name)
+    elif name.startswith("metal_"):
+        enamel(block, name)
+    elif name == "ice_brick":
+        block.plate(0, 1, "frost", bevel=.033)
+    elif name == "column_shaft":
+        column(block)
+    elif name == "beam_diamond":
+        beam(block)
+    elif name == "ice_icicle":
+        icicles(block)
+    elif name in ("bridge_red", "bridge_green", "bridge_ice"):
+        bridge(block)
+        finish = name.split("_")[1]
+        block.finishes = [finish if f == "red" else f for f in block.finishes]
+    elif name == "platform_purple":
+        platform(block)
+    elif name in details.NAMES:
+        details.build(block, name, circle, rounded)
+    else:
+        architecture.build(block, name, circle, rounded)
+    return block
+
+
+def main():
+    style = json.loads((Path(mesh.REPO_ROOT)/"source/assets/keen1/style.json").read_text())
+    for name, spec in style["variants"].items():
+        if name.startswith("auto_"):
+            continue
+        category = spec["mesh"].split("/")[2]
+        assert spec["mesh"] == f"keen1/mesh/{category}/{name}"
+        build(name).save(name, category, spec["kind"])
 
 
 if __name__ == "__main__":
