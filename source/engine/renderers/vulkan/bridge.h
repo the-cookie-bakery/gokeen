@@ -144,6 +144,10 @@ int32_t gk_vk_create_shimmer_pipeline(VkDevice device, VkRenderPass pass,
                                       const uint32_t *vert_code, size_t vert_size,
                                       const uint32_t *frag_code, size_t frag_size,
                                       VkPipelineLayout *layout, VkPipeline *pipeline);
+int32_t gk_vk_create_shimmer_preview_pipeline(VkDevice device, VkRenderPass pass,
+                                      const uint32_t *vert_code, size_t vert_size,
+                                      const uint32_t *frag_code, size_t frag_size,
+                                      VkPipelineLayout *layout, VkPipeline *pipeline);
 
 int32_t gk_vk_create_device_headless(VkPhysicalDevice physical, uint32_t family, VkDevice *out);
 int32_t gk_vk_create_offscreen_image(VkDevice device, VkPhysicalDevice physical, uint32_t width, uint32_t height,

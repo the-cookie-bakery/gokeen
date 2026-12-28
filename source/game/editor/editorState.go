@@ -1165,7 +1165,7 @@ func (ed *editorState) applyProperties() error {
 								e.Properties, _ = json.Marshal(levels.SpawnProps{Slot: slot})
 							}
 
-						case "yorp_spawn", "garg_spawn", "vorticon_spawn", "vorticon_guard_spawn", "vorticon_grunt_spawn", "vorticon_ninja_spawn", "vorticon_woman_spawn", "robot_spawn":
+						case "yorp_spawn", "garg_spawn", "vorticon_spawn", "vorticon_guard_spawn", "vorticon_grunt_spawn", "vorticon_ninja_spawn", "vorticon_woman_spawn", "vorticon_elder_spawn", "robot_spawn":
 							e.Properties = json.RawMessage(`{}`)
 
 						case "checkpoint":

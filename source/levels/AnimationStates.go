@@ -22,7 +22,6 @@ const (
 	StateAim           = "aim"
 	StateAttack        = "attack"
 	StateHurt          = "hurt"
-	StateConk          = "conk"
 	StateDie           = "die"
 	StateDead          = "dead"
 )

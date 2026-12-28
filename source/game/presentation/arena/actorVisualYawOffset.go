@@ -9,7 +9,7 @@ import "gokeen/game/session"
 func actorVisualYawOffset(kind session.ActorKind) float32 {
 	switch kind {
 
-	case session.KindKeen, session.KindYorp, session.KindGarg, session.KindVorticonGuard, session.KindVorticonGrunt, session.KindVorticonNinja, session.KindVorticonWoman, session.KindRobot:
+	case session.KindKeen, session.KindYorp, session.KindGarg, session.KindVorticonGuard, session.KindVorticonGrunt, session.KindVorticonNinja, session.KindVorticonWoman, session.KindVorticonElder, session.KindRobot:
 		return maths.Pi
 
 	default:

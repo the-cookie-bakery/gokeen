@@ -1,0 +1,1352 @@
+{
+  "format_version": 3,
+  "id": "vorticon_elder_test",
+  "name": "Vorticon Elder Harness Test",
+  "style": "arena",
+  "mode": "campaign",
+  "metadata": {
+    "author": "gokeen",
+    "notes": "Harness and Vorticon Elder test ground: protected authored objects, jump ledges, pogo-only ledge, a four-cell bridge gap, combat cover, and conjuring room.",
+    "tags": [
+      "test",
+      "elder",
+      "harness"
+    ]
+  },
+  "environment": {
+    "ambient": [
+      0.32,
+      0.34,
+      0.4
+    ],
+    "sun": {
+      "direction": [
+        -0.4,
+        -0.7,
+        0.3
+      ],
+      "color": [
+        1,
+        0.9,
+        0.75
+      ],
+      "intensity": 0.9
+    }
+  },
+  "rules": {
+    "pogo_allowed": true,
+    "runtime": "session"
+  },
+  "spawn": {
+    "position": [
+      1,
+      1,
+      1
+    ],
+    "rotation": [
+      0,
+      0,
+      0
+    ]
+  },
+  "geometry": [],
+  "tiles": [
+    {
+      "id": "floor_0_0_-3",
+      "kind": "floor",
+      "position": [
+        0,
+        0,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_0_0_-2",
+      "kind": "floor",
+      "position": [
+        0,
+        0,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_0_0_-1",
+      "kind": "floor",
+      "position": [
+        0,
+        0,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_0_0_0",
+      "kind": "floor",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_0_0_1",
+      "kind": "floor",
+      "position": [
+        0,
+        0,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_0_0_2",
+      "kind": "floor",
+      "position": [
+        0,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_1_0_-3",
+      "kind": "floor",
+      "position": [
+        1,
+        0,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_1_0_-2",
+      "kind": "floor",
+      "position": [
+        1,
+        0,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_1_0_-1",
+      "kind": "floor",
+      "position": [
+        1,
+        0,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_1_0_0",
+      "kind": "floor",
+      "position": [
+        1,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_1_0_1",
+      "kind": "floor",
+      "position": [
+        1,
+        0,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_1_0_2",
+      "kind": "floor",
+      "position": [
+        1,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_2_0_-3",
+      "kind": "floor",
+      "position": [
+        2,
+        0,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_2_0_-2",
+      "kind": "floor",
+      "position": [
+        2,
+        0,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_2_0_-1",
+      "kind": "floor",
+      "position": [
+        2,
+        0,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_2_0_0",
+      "kind": "floor",
+      "position": [
+        2,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_2_0_1",
+      "kind": "floor",
+      "position": [
+        2,
+        0,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_2_0_2",
+      "kind": "floor",
+      "position": [
+        2,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_3_0_-3",
+      "kind": "floor",
+      "position": [
+        3,
+        0,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_3_0_-2",
+      "kind": "floor",
+      "position": [
+        3,
+        0,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_3_0_-1",
+      "kind": "floor",
+      "position": [
+        3,
+        0,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_3_0_0",
+      "kind": "floor",
+      "position": [
+        3,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_3_0_1",
+      "kind": "floor",
+      "position": [
+        3,
+        0,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_3_0_2",
+      "kind": "floor",
+      "position": [
+        3,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_4_0_-3",
+      "kind": "floor",
+      "position": [
+        4,
+        0,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_4_0_-2",
+      "kind": "floor",
+      "position": [
+        4,
+        0,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_4_0_-1",
+      "kind": "floor",
+      "position": [
+        4,
+        0,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_4_0_0",
+      "kind": "floor",
+      "position": [
+        4,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_4_0_1",
+      "kind": "floor",
+      "position": [
+        4,
+        0,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_4_0_2",
+      "kind": "floor",
+      "position": [
+        4,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_9_0_0",
+      "kind": "floor",
+      "position": [
+        9,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_9_0_1",
+      "kind": "floor",
+      "position": [
+        9,
+        0,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_9_0_2",
+      "kind": "floor",
+      "position": [
+        9,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_10_0_0",
+      "kind": "floor",
+      "position": [
+        10,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_10_0_1",
+      "kind": "floor",
+      "position": [
+        10,
+        0,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_10_0_2",
+      "kind": "floor",
+      "position": [
+        10,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_11_0_0",
+      "kind": "floor",
+      "position": [
+        11,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_11_0_1",
+      "kind": "floor",
+      "position": [
+        11,
+        0,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_11_0_2",
+      "kind": "floor",
+      "position": [
+        11,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_12_0_0",
+      "kind": "floor",
+      "position": [
+        12,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_12_0_1",
+      "kind": "floor",
+      "position": [
+        12,
+        0,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_12_0_2",
+      "kind": "floor",
+      "position": [
+        12,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_13_0_0",
+      "kind": "floor",
+      "position": [
+        13,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_13_0_1",
+      "kind": "floor",
+      "position": [
+        13,
+        0,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_13_0_2",
+      "kind": "floor",
+      "position": [
+        13,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_0_0_4",
+      "kind": "floor",
+      "position": [
+        0,
+        0,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_0_0_5",
+      "kind": "floor",
+      "position": [
+        0,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_0_0_6",
+      "kind": "floor",
+      "position": [
+        0,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_1_0_4",
+      "kind": "floor",
+      "position": [
+        1,
+        0,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_1_0_5",
+      "kind": "floor",
+      "position": [
+        1,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_1_0_6",
+      "kind": "floor",
+      "position": [
+        1,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_2_0_4",
+      "kind": "floor",
+      "position": [
+        2,
+        0,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_2_0_5",
+      "kind": "floor",
+      "position": [
+        2,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_2_0_6",
+      "kind": "floor",
+      "position": [
+        2,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_3_0_4",
+      "kind": "floor",
+      "position": [
+        3,
+        0,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_3_0_5",
+      "kind": "floor",
+      "position": [
+        3,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_3_0_6",
+      "kind": "floor",
+      "position": [
+        3,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_4_0_4",
+      "kind": "floor",
+      "position": [
+        4,
+        0,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_4_0_5",
+      "kind": "floor",
+      "position": [
+        4,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_4_0_6",
+      "kind": "floor",
+      "position": [
+        4,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_5_0_4",
+      "kind": "floor",
+      "position": [
+        5,
+        0,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_5_0_5",
+      "kind": "floor",
+      "position": [
+        5,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_5_0_6",
+      "kind": "floor",
+      "position": [
+        5,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_6_0_4",
+      "kind": "floor",
+      "position": [
+        6,
+        0,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_6_0_5",
+      "kind": "floor",
+      "position": [
+        6,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "floor_6_0_6",
+      "kind": "floor",
+      "position": [
+        6,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_2_1_5",
+      "kind": "high",
+      "position": [
+        2,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_3_1_5",
+      "kind": "high",
+      "position": [
+        3,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_4_1_5",
+      "kind": "high",
+      "position": [
+        4,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_5_1_4",
+      "kind": "high",
+      "position": [
+        5,
+        1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_5_2_4",
+      "kind": "high",
+      "position": [
+        5,
+        2,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_5_3_4",
+      "kind": "high",
+      "position": [
+        5,
+        3,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_5_1_5",
+      "kind": "high",
+      "position": [
+        5,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_5_2_5",
+      "kind": "high",
+      "position": [
+        5,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_5_3_5",
+      "kind": "high",
+      "position": [
+        5,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_6_1_4",
+      "kind": "high",
+      "position": [
+        6,
+        1,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_6_2_4",
+      "kind": "high",
+      "position": [
+        6,
+        2,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_6_3_4",
+      "kind": "high",
+      "position": [
+        6,
+        3,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_6_1_5",
+      "kind": "high",
+      "position": [
+        6,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_6_2_5",
+      "kind": "high",
+      "position": [
+        6,
+        2,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_6_3_5",
+      "kind": "high",
+      "position": [
+        6,
+        3,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "cover_2_1_-2",
+      "kind": "cover",
+      "position": [
+        2,
+        1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "cover_3_1_-2",
+      "kind": "cover",
+      "position": [
+        3,
+        1,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "high_1_1_5",
+      "kind": "high",
+      "position": [
+        1,
+        1,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "id": "player_spawn",
+      "type": "keen_spawn",
+      "transform": {
+        "position": [
+          1,
+          1,
+          1
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {
+        "slot": 1
+      }
+    },
+    {
+      "id": "elder_spawn",
+      "type": "vorticon_elder_spawn",
+      "transform": {
+        "position": [
+          2,
+          1,
+          1
+        ],
+        "rotation": [
+          0,
+          180,
+          0
+        ]
+      }
+    },
+    {
+      "id": "authored_pizza",
+      "type": "pickup",
+      "transform": {
+        "position": [
+          3,
+          1,
+          1
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {
+        "item": "pizza"
+      }
+    },
+    {
+      "id": "authored_battery",
+      "type": "pickup",
+      "transform": {
+        "position": [
+          1,
+          1,
+          2
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {
+        "item": "battery"
+      }
+    },
+    {
+      "id": "authored_door",
+      "type": "key_door",
+      "transform": {
+        "position": [
+          12,
+          2,
+          1
+        ],
+        "rotation": [
+          0,
+          180,
+          0
+        ]
+      },
+      "properties": {
+        "size": [
+          2,
+          4,
+          2
+        ],
+        "key": "a"
+      }
+    },
+    {
+      "id": "authored_showcase",
+      "type": "showcase",
+      "transform": {
+        "position": [
+          0,
+          1,
+          -2
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "properties": {
+        "kind": "yorp",
+        "state": "idle"
+      }
+    }
+  ],
+  "lights": [],
+  "triggers": []
+}

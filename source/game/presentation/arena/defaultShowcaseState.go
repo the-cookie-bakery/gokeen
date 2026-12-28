@@ -12,7 +12,7 @@ func defaultShowcaseState(kind session.ActorKind) string {
 	case session.KindYorp, session.KindGarg:
 		return "think"
 
-	case session.KindVorticonGuard, session.KindVorticonGrunt, session.KindVorticonNinja, session.KindVorticonWoman, session.KindRobot:
+	case session.KindVorticonGuard, session.KindVorticonGrunt, session.KindVorticonNinja, session.KindVorticonWoman, session.KindVorticonElder, session.KindRobot:
 		return "idle"
 
 	default:

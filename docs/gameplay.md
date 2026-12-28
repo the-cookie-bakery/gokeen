@@ -53,7 +53,8 @@ All entities are decoded through `levels.BuiltinRegistry()`.
 - `yorp_spawn`, `garg_spawn`, `robot_spawn`, `vorticon_guard_spawn`, `vorticon_grunt_spawn`,
   `vorticon_ninja_spawn`, `vorticon_woman_spawn`: bot spawn markers.
   Legacy `vorticon_spawn` markers select the guard. In authored session levels,
-  each marker adds one alien in solo/playtest.
+  each marker adds one alien in solo/playtest. `vorticon_elder_spawn` adds one
+  neutral Vorticon Elder instead and is excluded from random hostile spawns.
 - `checkpoint`: optional `size`/`radius`/`offset` and `save_state` (default
   true). Per-player respawn position/yaw and optionally health/magazine.
 - `exit` / `level_exit`: trigger volume with `target_level`. Empty target ends
@@ -210,6 +211,55 @@ Behaviour:
   exit feet position plus half the door height, keeping the exit camera at Keen
   eye height when the viewer's eye is at Keen eye height.
 
+### Vorticon Elder
+
+The Elder is a neutral character sharing Keen's non-pogo movement capsule and
+traversal constants, with dodge and pogo disabled. Ten literal Keen weapon hits
+kill him regardless of damage value; environmental damage does not consume
+hits. Each attacker gets a separate debt equal to the hits that landed. The
+latest attacker becomes his focus. He fires a telegraphed, dodgeable
+shimmering-wave projectile at that focus and settles exactly one debt per wave
+that damages the debtor. When the debt reaches zero he returns to friendly
+patrol behavior. Patrol probes ground support and body-height clearance ahead,
+turns by 45-degree steps when an edge or wall is found, and does not walk off
+tiles. While neutral he periodically conjures pizza, battery, soda, chocolate,
+or teddy pickups through the world harness when a host conjurer is installed.
+Conjured pickups persist for the level lifetime and are removed only by
+administrative reset; they do not expire. Solo/playtest scenes install the
+harness conjurer for authored Elders. In `vorticon_elder_test`, an Elder test
+brain first builds a bridge, conjures a pickup, and places a showcase, then
+continuously expands the level with mixed floor/platform bridge segments,
+decorative wall/cover/high variants, isolated landing platforms in 2x2, 3x3, and
+4x4 ground footprints across jump gaps, and three-tread staircases rising one
+metre per cell using floor, platform, and high tiles. Decorative expansion is
+weighted toward ground tiles; wall-like variants (`high`, `cover`, `wall`,
+`tunnel`) are less frequent, with `wall` and `tunnel` the rarest. The Elder is
+deliberately slow: patrol uses 20% movement input, expansion walking is slower,
+autonomous conjuring starts after roughly 7 seconds plus stagger and repeats
+every 14 seconds, scripted initial actions are spaced 1.5 seconds apart, and
+expansion actions default to 5-second intervals. Short retries after rejected
+placement use a 2-second backoff. The Elder walks to bridge ends and climbs isolated
+platforms and stair treads as a series of short upward jumps with closed-loop
+mid-air steering to the exact landing target; it does not walk through an
+expansion target. Before a tile, pickup, or showcase is committed in the arena
+runtime, its future dimensions are previewed for three seconds as animated
+portal-style shimmer boxes drawn with the same shader as portal shimmer
+surfaces, surrounded by branching lightning arcs and a cold light pulse like
+the enemy zap effect. Preview faces use alpha blending and no depth write: they
+begin fully transparent at time zero and smoothly fade to fully opaque at the
+end of the three-second window. Tile and pickup previews are 1x1x1 metres;
+showcase previews are 1x2x1 metres. The harness commit and physical appearance
+happen only when the fade completes, so no invisible collision or pickup
+exists ahead of the preview. During the preview the Elder stands still, faces
+the target, and plays the dedicated `aim` clip: both arms reach forward with
+flat open palms facing the target, while luminous cyan-white palm glows,
+short lightning arcs, and a cold point light make his hands visibly shimmer
+with kinetic power.
+Completed edits and still-live conjured pickups survive his death; pending
+conjure requests are cancelled. Shimmering waves use a pale additive FX glow
+and beam-ring impact. Networked Elder replication is not implemented; host
+sessions currently reject Elder levels.
+
 ### Other entities
 
 - `yorp`: Yorp placement with optional patrol points.
@@ -341,14 +391,17 @@ and LAN replication.
   checkpoint, and embedded script.
 - **`campaign_test`** — single-player campaign smoke level with objective,
   third-person default view, and scripted camera flow.
-- **`showcase_test`** — passive asset gallery with no scripts, triggers, or
-  objectives. Each row displays one asset kind (Keen, Yorp, Garg, Vorticons,
-  Robot) and columns run left to right through the canonical and specialized
-  animation states: `idle, walk, run, jump, land, think, alert,
-  aim, attack, hurt, conk, die, dead, special, special_jump, special_land,
-  dodge_forward, dodge_backward, dodge_left, dodge_right`. Cells without a matching
-  state for a row are intentionally left empty. Robot `walk` and `run` show
-  the same authored wheel cycle.
+- **`showcase_test`** — compact passive asset gallery with no scripts, triggers,
+  or objectives. Rows run from the spawn side outward in this order: Keen,
+  Yorp, Garg, Vorticon Guard, Vorticon Grunt, Vorticon Woman, Vorticon Ninja,
+  Vorticon Elder, Robot. Rows are 6 m apart and columns 4 m apart inside an
+  89x60 m floor with perimeter walls. A labelled sign prop stands at z=55 in
+  front of each column between the spawn and Keen row. Columns run left to right through
+  `idle, walk, run, jump, land, think, alert, aim, attack, hurt, die,
+  dead, special, special_jump, special_land, dodge_forward, dodge_backward,
+  dodge_left, dodge_right`. Cells without a matching state for a row
+  are intentionally left empty. Robot `walk` and `run` show the same authored
+  wheel cycle.
 
 ## Editor
 

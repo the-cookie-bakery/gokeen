@@ -18,6 +18,7 @@ func BuiltinRegistry() *Registry {
 	must(EntityDefinition{Type: "vorticon_grunt_spawn", DisplayName: "Vorticon Grunt", Category: "spawn", Decode: decodeAs[EmptyProps]})
 	must(EntityDefinition{Type: "vorticon_ninja_spawn", DisplayName: "Vorticon Ninja", Category: "spawn", Decode: decodeAs[EmptyProps]})
 	must(EntityDefinition{Type: "vorticon_woman_spawn", DisplayName: "Vorticon Mother", Category: "spawn", Decode: decodeAs[EmptyProps]})
+	must(EntityDefinition{Type: "vorticon_elder_spawn", DisplayName: "Vorticon Elder", Category: "spawn", Decode: decodeAs[EmptyProps]})
 	must(EntityDefinition{Type: "checkpoint", DisplayName: "Checkpoint", Category: "gameplay", Decode: decodeAs[CheckpointProps]})
 	must(EntityDefinition{Type: "exit", DisplayName: "Level Exit", Category: "door", Decode: decodeAs[ExitProps]})
 	must(EntityDefinition{Type: "level_exit", DisplayName: "Level Exit", Category: "door", Decode: decodeAs[ExitProps]})
@@ -29,6 +30,7 @@ func BuiltinRegistry() *Registry {
 	must(EntityDefinition{Type: "pickup", DisplayName: "Pickup", Category: "item", Decode: decodeAs[PickupProps]})
 	must(EntityDefinition{Type: "yorp", DisplayName: "Yorp", Category: "enemy", Decode: decodeAs[YorpProps]})
 	must(EntityDefinition{Type: "showcase", DisplayName: "Showcase", Category: "debug", Decode: decodeAs[ShowcaseProps]})
+	must(EntityDefinition{Type: "showcase_sign", DisplayName: "Showcase Sign", Category: "debug", Decode: decodeAs[ShowcaseSignProps]})
 	return r
 
 }

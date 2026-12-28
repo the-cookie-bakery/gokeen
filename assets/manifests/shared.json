@@ -200,6 +200,15 @@
 			"mesh_id": "shared/mesh/enemy/robot"
 		},
 		{
+			"id": "shared/mesh/enemy/vorticon_elder",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "enemy",
+			"group": "vorticon_elder",
+			"path": "enemies/vorticon_elder/vorticon_elder.blend",
+			"mesh_id": "shared/mesh/enemy/vorticon_elder"
+		},
+		{
 			"id": "shared/mesh/enemy/vorticon_grunt",
 			"kind": "mesh",
 			"style": "shared",
@@ -432,6 +441,177 @@
 			"group": "exit_sign",
 			"path": "props/exit_sign/exit_sign.blend",
 			"mesh_id": "shared/mesh/prop/exit_sign"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_aim",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_aim",
+			"path": "props/showcase_sign_aim/showcase_sign_aim.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_aim"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_alert",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_alert",
+			"path": "props/showcase_sign_alert/showcase_sign_alert.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_alert"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_attack",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_attack",
+			"path": "props/showcase_sign_attack/showcase_sign_attack.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_attack"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_dead",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_dead",
+			"path": "props/showcase_sign_dead/showcase_sign_dead.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_dead"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_die",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_die",
+			"path": "props/showcase_sign_die/showcase_sign_die.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_die"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_dodge_backward",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_dodge_backward",
+			"path": "props/showcase_sign_dodge_backward/showcase_sign_dodge_backward.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_dodge_backward"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_dodge_forward",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_dodge_forward",
+			"path": "props/showcase_sign_dodge_forward/showcase_sign_dodge_forward.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_dodge_forward"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_dodge_left",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_dodge_left",
+			"path": "props/showcase_sign_dodge_left/showcase_sign_dodge_left.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_dodge_left"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_dodge_right",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_dodge_right",
+			"path": "props/showcase_sign_dodge_right/showcase_sign_dodge_right.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_dodge_right"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_hurt",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_hurt",
+			"path": "props/showcase_sign_hurt/showcase_sign_hurt.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_hurt"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_idle",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_idle",
+			"path": "props/showcase_sign_idle/showcase_sign_idle.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_idle"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_jump",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_jump",
+			"path": "props/showcase_sign_jump/showcase_sign_jump.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_jump"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_land",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_land",
+			"path": "props/showcase_sign_land/showcase_sign_land.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_land"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_run",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_run",
+			"path": "props/showcase_sign_run/showcase_sign_run.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_run"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_special",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_special",
+			"path": "props/showcase_sign_special/showcase_sign_special.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_special"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_special_jump",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_special_jump",
+			"path": "props/showcase_sign_special_jump/showcase_sign_special_jump.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_special_jump"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_special_land",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_special_land",
+			"path": "props/showcase_sign_special_land/showcase_sign_special_land.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_special_land"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_think",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_think",
+			"path": "props/showcase_sign_think/showcase_sign_think.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_think"
+		},
+		{
+			"id": "shared/mesh/prop/showcase_sign_walk",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "showcase_sign_walk",
+			"path": "props/showcase_sign_walk/showcase_sign_walk.blend",
+			"mesh_id": "shared/mesh/prop/showcase_sign_walk"
 		}
 	]
 }

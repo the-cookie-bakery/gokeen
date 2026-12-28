@@ -96,6 +96,19 @@ func HandleFX(sys *fx.System, world *physics.Mesh, events []session.Event, local
 		case session.EventPlasmaImpact:
 			sys.PlasmaImpact(ev.Point, ev.Direction.Scale(-1))
 
+		case session.EventElderCast:
+			sys.ShimmerWave(ev.Point, ev.Direction.Scale(session.ElderWaveSpeed), session.ElderWaveLifetime)
+
+		case session.EventElderWaveImpact:
+			sys.ShimmerWaveImpact(ev.Point, ev.Direction.Scale(-1))
+
+		case session.EventElderWaveHit:
+			sys.ShimmerWaveImpact(ev.Point, ev.Direction.Scale(-1))
+
+		case session.EventElderConjure:
+			sys.SpawnGlow(ev.Point.Add(maths.V3(0, 0.8, 0)), [4]float32{1.0, 0.78, 0.32, 0.9}, 0.62, 0.28)
+			sys.Beam(ev.Point.Add(maths.V3(0, 1.25, 0)), ev.Point.Add(maths.V3(0, 0.18, 0)), 0.055, [4]float32{1.0, 0.82, 0.45, 0.8}, 0.24)
+
 		case session.EventHit:
 			target_kind := kind_of(ev.Target)
 			if target_kind == session.KindRobot {

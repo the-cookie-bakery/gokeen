@@ -15,6 +15,9 @@ func vorticonDisplayName(kind ActorKind) string {
 	case KindVorticonWoman:
 		return "Vorticon Mother"
 
+	case KindVorticonElder:
+		return "Vorticon Elder"
+
 	default:
 		return "Vorticon"
 

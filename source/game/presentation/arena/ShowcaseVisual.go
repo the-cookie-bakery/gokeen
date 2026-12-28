@@ -81,7 +81,7 @@ func (s *ShowcaseVisual) applyState(phase float32) {
 		inst = v.garg
 		scale, offset = s.Scales.GargScale, s.Scales.GargOffsetY
 
-	case session.KindVorticonGuard, session.KindVorticonGrunt, session.KindVorticonNinja, session.KindVorticonWoman:
+	case session.KindVorticonGuard, session.KindVorticonGrunt, session.KindVorticonNinja, session.KindVorticonWoman, session.KindVorticonElder:
 		inst = v.vorticon
 		scale, offset = s.Scales.VorticonScale, s.Scales.VorticonOffset
 

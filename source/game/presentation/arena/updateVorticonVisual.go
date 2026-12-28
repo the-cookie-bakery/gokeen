@@ -41,17 +41,23 @@ func updateVorticonVisual(v *Visual, scale, offset_y, dt float32, lookup func(se
 		v.explodePending = false
 		v.deathReady, v.splatterStarted, v.splatterFor, v.dissolve = false, false, 0, 0
 		state := v.airState(dt, v.vorticon.ClipDuration(levels.StateLand))
-		switch {
-
-		case v.attackTtl > 0 || v.fireTtl > 0:
+		if a.Kind == session.KindVorticonElder && a.ElderReleaseTimer > 0 {
 			state = levels.StateAttack
+		} else if a.Kind == session.KindVorticonElder && a.ElderAimTimer > 0 {
+			state = levels.StateAim
+		} else {
+			switch {
 
-		case state == "" && speed < .35:
-			state = levels.StateThink
-			if a.Focus != 0 {
-				state = levels.StateAim
+			case v.attackTtl > 0 || v.fireTtl > 0:
+				state = levels.StateAttack
+
+			case state == "" && speed < .35:
+				state = levels.StateThink
+				if a.Focus != 0 {
+					state = levels.StateAim
+				}
+
 			}
-
 		}
 		if state != "" {
 

@@ -7,6 +7,12 @@ func heightsForKind(kind string) float32 {
 	case "pickup":
 		return 1
 
+	case "showcase_sign":
+		return 3.17
+
+	case "vorticon_elder":
+		return 2.25
+
 	case "keen":
 		return 1.60
 

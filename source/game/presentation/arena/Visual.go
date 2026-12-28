@@ -594,7 +594,7 @@ func NewVisual(store *assets.Store, renderer *vulkan.Renderer, actor *session.Ac
 				return nil, fmt.Errorf("arena.NewVisual: Add garg visual: %w", err)
 			}
 
-		case session.KindVorticonGuard, session.KindVorticonGrunt, session.KindVorticonNinja, session.KindVorticonWoman, session.KindRobot:
+		case session.KindVorticonGuard, session.KindVorticonGrunt, session.KindVorticonNinja, session.KindVorticonWoman, session.KindVorticonElder, session.KindRobot:
 			name := actor.Kind.String()
 			mesh := assets.MeshID("shared/mesh/enemy/" + name)
 			clips := make(map[string]animations.ClipID)

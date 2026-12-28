@@ -20,6 +20,11 @@ import "math"
 
 func newLevelSession(host Host, level *levels.Level, players []session.PlayerConfig, host_net *netplay.Host, entry_spawn string) (*arenaLevelSession, error) {
 
+	if host_net != nil && unsupportedNetworkedElder(level) {
+		// Elder debts and harness overlays are not yet part of the LAN snapshot
+		// protocol. Refuse the level rather than silently desynchronizing clients.
+		return nil, fmt.Errorf("arena.NewLevelSession: vorticon_elder_spawn is not yet supported in networked sessions")
+	}
 	store := host.Store()
 	renderer := host.Renderer()
 	world, err := session.WorldFromLevel(store, level)
@@ -30,6 +35,10 @@ func newLevelSession(host Host, level *levels.Level, players []session.PlayerCon
 		sim, err := session.NewFromLevel(level, world, cfg)
 		if err == nil {
 
+			elderRuntime, elderErr := setupElderRuntime(store, host.Library().Resolver, host.Library().Registry, sim, level, host_net != nil)
+			if elderErr != nil {
+				return nil, elderErr
+			}
 			if campaign_state := host.Campaign(); campaign_state != nil && host.InPlaytest() == false && level.EffectiveMode() == levels.ModeCampaign {
 
 				campaign_state.StartLevel(string(level.ID))
@@ -62,6 +71,7 @@ func newLevelSession(host Host, level *levels.Level, players []session.PlayerCon
 
 					}
 					showcases := make([]*arenaPres.ShowcaseVisual, 0)
+					showcaseIDs := make(map[string]bool)
 					for _, entity := range level.Entities {
 
 						if entity.Type != "showcase" {
@@ -88,6 +98,7 @@ func newLevelSession(host Host, level *levels.Level, players []session.PlayerCon
 							if showcase_err == nil {
 
 								showcases = append(showcases, showcase)
+								showcaseIDs[entity.ID] = true
 
 							} else {
 								return nil, fmt.Errorf("arena.NewLevelSession: Showcase %q: %w", entity.ID, showcase_err)
@@ -97,6 +108,10 @@ func newLevelSession(host Host, level *levels.Level, players []session.PlayerCon
 							return nil, fmt.Errorf("arena.NewLevelSession: Showcase %q: %w", entity.ID, props_err)
 						}
 
+					}
+					sign_instances, sign_err := addShowcaseSigns(renderer, store, level)
+					if sign_err != nil {
+						return nil, sign_err
 					}
 					gun_inst, err := arenaPres.NewViewmodelGun(renderer, store)
 					if err == nil {
@@ -132,14 +147,15 @@ func newLevelSession(host Host, level *levels.Level, players []session.PlayerCon
 							fx_sys := fx.NewSystem(0xC0FFEE)
 							vm := viewmodel.NewState()
 							scene := &arenaLevelSession{
-								host: host, level: level, hostNet: host_net,
+								host: host, level: level, hostNet: host_net, elderRuntime: elderRuntime,
 								sim: sim, world: world, mechVisuals: mech_visuals,
-								visuals: visuals, showcases: showcases, localVisual: local_visual, gunInst: gun_inst, tracers: tracers,
+								visuals: visuals, showcases: showcases, showcaseSigns: sign_instances, showcaseIDs: showcaseIDs, elderSeen: make(map[string]bool), localVisual: local_visual, gunInst: gun_inst, tracers: tracers,
 								hud: hud_state, human: human, localID: localID, scales: scales,
 								camera: camera_rig, kindLookup: kind_lookup, actorLookup: actor_lookup,
 								fxSys: fx_sys, vm: vm, audio: audio_director,
 								keys: make(map[int]bool), mouse: make(map[int]bool),
 							}
+							scene.configureElderShimmer()
 							return scene, nil
 
 						} else {
@@ -176,10 +192,18 @@ type arenaLevelSession struct {
 	level            *levels.Level
 	hostNet          *netplay.Host
 	sim              *session.Session
+	elderRuntime     *elderRuntime
+	elderRevision    uint64
+	elderShimmers    []elderShimmer
+	elderShimmerAcc  float32
+	elderHandGlowAcc float32
 	world            *physics.Mesh
 	mechVisuals      *arenaPres.Mechanics
 	visuals          []*arenaPres.Visual
 	showcases        []*arenaPres.ShowcaseVisual
+	showcaseSigns    []*vulkan.MeshInstance
+	showcaseIDs      map[string]bool
+	elderSeen        map[string]bool
 	inspect          *InspectCamera
 	localVisual      *arenaPres.Visual
 	gunInst          *vulkan.MeshInstance
@@ -288,6 +312,22 @@ func (s *arenaLevelSession) Step(dt float32) error {
 			s.sim.SetCommand(0, session.Command{})
 		}
 		events := s.sim.Step(dt)
+		if s.elderRuntime != nil {
+			if s.elderRuntime.agent != nil {
+				s.elderRuntime.agent.Update()
+			}
+			if s.elderRuntime.conjurer != nil {
+				s.elderRuntime.conjurer.Update()
+			}
+			revision := uint64(s.elderRuntime.adapter.World().Revision())
+			if revision != s.elderRevision {
+				if err := s.reconcileElderOverlay(); err != nil {
+					return err
+				}
+			}
+			s.updateElderShimmer(dt)
+			s.updateElderHandGlow(dt)
+		}
 		for _, ev := range events {
 
 			if g.Campaign() != nil && g.InPlaytest() == false && s.level.EffectiveMode() == levels.ModeCampaign &&

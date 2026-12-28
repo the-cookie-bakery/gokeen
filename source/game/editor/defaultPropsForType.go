@@ -34,7 +34,7 @@ func defaultPropsForType(type_name string, level *levels.Level, pos maths.Vec3) 
 		}
 		props = levels.SpawnProps{Slot: slot}
 
-	case "yorp_spawn", "garg_spawn", "vorticon_spawn", "vorticon_guard_spawn", "vorticon_grunt_spawn", "vorticon_ninja_spawn", "vorticon_woman_spawn", "robot_spawn":
+	case "yorp_spawn", "garg_spawn", "vorticon_spawn", "vorticon_guard_spawn", "vorticon_grunt_spawn", "vorticon_ninja_spawn", "vorticon_woman_spawn", "vorticon_elder_spawn", "robot_spawn":
 		props = levels.EmptyProps{}
 
 	case "checkpoint":

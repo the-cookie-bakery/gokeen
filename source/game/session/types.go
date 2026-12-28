@@ -21,6 +21,7 @@ const (
 	KindVorticonNinja
 	KindVorticonWoman
 	KindRobot
+	KindVorticonElder
 )
 
 // Old maps and the arena bot count select the guard.
@@ -33,6 +34,16 @@ var profiles = map[ActorKind]Profile{
 		DodgeDistance: 4, DodgeDuration: .4, DodgeProtection: .3, DodgeCooldown: .8,
 		AirDrag: 0.18, GroundFriction: 14, MaxMomentum: 26,
 		Mass: 1, MaxHealth: 100, HeadHeight: 1.49, HeadRadius: 0.14, RespawnTime: 2.5,
+		ModelScale: 1.0, ModelOffsetY: 0, ModelOffsetZ: 0,
+	},
+	// The Elder shares Keen's capsule and non-pogo traversal constants so it can
+	// reach the same places. Dodge and pogo capabilities are intentionally zero.
+	KindVorticonElder: {
+		Kind: KindVorticonElder, Radius: 0.30, Height: 1.60, EyeHeight: 1.49,
+		MoveSpeed: 8, Acceleration: 55, AirControl: 0.35, JumpSpeed: 9.5, Gravity: 26,
+		DodgeDistance: 0, DodgeDuration: 0, DodgeProtection: 0, DodgeCooldown: 0,
+		AirDrag: 0.18, GroundFriction: 14, MaxMomentum: 26,
+		Mass: 1, MaxHealth: 10, HeadHeight: 1.49, HeadRadius: 0.14, RespawnTime: 0,
 		ModelScale: 1.0, ModelOffsetY: 0, ModelOffsetZ: 0,
 	},
 	KindYorp: {
@@ -102,35 +113,39 @@ const (
 )
 
 const (
-	EventShot          EventType = "shot"
-	EventHit           EventType = "hit"
-	EventKill          EventType = "kill"
-	EventSpawn         EventType = "spawn"
-	EventRespawn       EventType = "respawn"
-	EventReloadStart   EventType = "reload_start"
-	EventReloadDone    EventType = "reload_done"
-	EventEmpty         EventType = "empty"
-	EventChargeStart   EventType = "charge_start"
-	EventChargeDash    EventType = "charge_dash"
-	EventChargeImpact  EventType = "charge_impact"
-	EventChargeEnd     EventType = "charge_end"
-	EventYorpVoice     EventType = "yorp_voice"
-	EventGargVoice     EventType = "garg_voice"
-	EventYorpAttack    EventType = "yorp_attack"
-	EventGargBite      EventType = "garg_bite"
-	EventVorticonSlash EventType = "vorticon_slash"
-	EventPlasma        EventType = "plasma"
-	EventPlasmaImpact  EventType = "plasma_impact"
-	EventVorticonSpit  EventType = "vorticon_spit"
-	EventBurn          EventType = "burn"
-	EventMatchWon      EventType = "match_won"
-	EventCheckpoint    EventType = "checkpoint"
-	EventTeleport      EventType = "teleport"
-	EventLevelExit     EventType = "level_exit"
-	EventPickup        EventType = "pickup"
-	EventDoorOpen      EventType = "door_open"
-	EventSwitch        EventType = "switch"
-	EventHazard        EventType = "hazard"
+	EventShot            EventType = "shot"
+	EventHit             EventType = "hit"
+	EventKill            EventType = "kill"
+	EventSpawn           EventType = "spawn"
+	EventRespawn         EventType = "respawn"
+	EventReloadStart     EventType = "reload_start"
+	EventReloadDone      EventType = "reload_done"
+	EventEmpty           EventType = "empty"
+	EventChargeStart     EventType = "charge_start"
+	EventChargeDash      EventType = "charge_dash"
+	EventChargeImpact    EventType = "charge_impact"
+	EventChargeEnd       EventType = "charge_end"
+	EventYorpVoice       EventType = "yorp_voice"
+	EventGargVoice       EventType = "garg_voice"
+	EventYorpAttack      EventType = "yorp_attack"
+	EventGargBite        EventType = "garg_bite"
+	EventVorticonSlash   EventType = "vorticon_slash"
+	EventPlasma          EventType = "plasma"
+	EventPlasmaImpact    EventType = "plasma_impact"
+	EventVorticonSpit    EventType = "vorticon_spit"
+	EventElderCast       EventType = "elder_cast"
+	EventElderWaveHit    EventType = "elder_wave_hit"
+	EventElderWaveImpact EventType = "elder_wave_impact"
+	EventElderConjure    EventType = "elder_conjure"
+	EventBurn            EventType = "burn"
+	EventMatchWon        EventType = "match_won"
+	EventCheckpoint      EventType = "checkpoint"
+	EventTeleport        EventType = "teleport"
+	EventLevelExit       EventType = "level_exit"
+	EventPickup          EventType = "pickup"
+	EventDoorOpen        EventType = "door_open"
+	EventSwitch          EventType = "switch"
+	EventHazard          EventType = "hazard"
 	// EventShotBeam is a continuation beam segment after a shot crosses a
 	// portal. It carries no muzzle flash or fire-audio semantics.
 	EventShotBeam          EventType = "shot_beam"

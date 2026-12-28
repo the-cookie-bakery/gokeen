@@ -153,6 +153,25 @@ type Actor struct {
 	ChargeDir   maths.Vec3
 	ChargeHit   bool
 
+	// Neutral Vorticon Elder state. Debts are per Keen attacker and count only
+	// landed weapon hits; Focus is the currently pursued debtor while Owed > 0.
+	ElderDebts         []ElderDebt
+	ElderCastTimer     float32
+	ElderCastCooldown  float32
+	ElderConjureTimer  float32
+	ElderPatrolTimer   float32
+	ElderPatrolYaw     float32
+	ElderHome          maths.Vec3
+	ElderGoal          maths.Vec3
+	ElderHasGoal       bool
+	ElderJumpYaw       float32
+	ElderJumpTimer     float32
+	ElderJumpTarget    maths.Vec3
+	ElderHasJumpTarget bool
+	ElderAimTarget     maths.Vec3
+	ElderAimTimer      float32
+	ElderReleaseTimer  float32
+
 	// Bot navigation state.
 	path         []int
 	pathNode     int

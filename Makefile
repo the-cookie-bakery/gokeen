@@ -1,4 +1,4 @@
-.PHONY: generate generate-keen generate-gun generate-font generate-keycards generate-martians generate-vorticons test toolchain-test vet build run run-editor check ci assetcheck assetlint levelcheck packcheck lint
+.PHONY: generate generate-keen generate-gun generate-font generate-keycards generate-martians generate-vorticons generate-signs test toolchain-test vet build run run-editor check ci assetcheck assetlint levelcheck packcheck lint
 
 REPO_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 SOURCE_DIR := $(REPO_ROOT)/source
@@ -11,6 +11,9 @@ generate:
 
 generate-font:
 	python3 $(REPO_ROOT)/tools/fonts/generate_sga.py
+
+generate-signs:
+	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_showcase_signs.py
 
 .PHONY: generate-items
 generate-items:

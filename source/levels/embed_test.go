@@ -81,8 +81,8 @@ func TestShowcaseGalleryIsAnimationStateGrid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	columns := []string{"idle", "walk", "run", "jump", "land", "think", "alert", "aim", "attack", "hurt", "conk", "die", "dead", "special", "special_jump", "special_land", "dodge_forward", "dodge_backward", "dodge_left", "dodge_right"}
-	rows := []string{"keen", "yorp", "garg", "vorticon_guard", "vorticon_grunt", "vorticon_ninja", "vorticon_woman", "robot"}
+	columns := []string{"idle", "walk", "run", "jump", "land", "think", "alert", "aim", "attack", "hurt", "die", "dead", "special", "special_jump", "special_land", "dodge_forward", "dodge_backward", "dodge_left", "dodge_right"}
+	rows := []string{"keen", "yorp", "garg", "vorticon_guard", "vorticon_grunt", "vorticon_woman", "vorticon_ninja", "vorticon_elder", "robot"}
 	colIndex, rowIndex := map[string]int{}, map[string]int{}
 	for i, c := range columns {
 		colIndex[c] = i
@@ -106,8 +106,8 @@ func TestShowcaseGalleryIsAnimationStateGrid(t *testing.T) {
 			t.Fatalf("unknown showcase %s/%s", props.Kind, props.State)
 		}
 		pos := entity.Transform.Position.Vector()
-		if pos.X != float32(4+4*ci) || pos.Z != float32(4+8*rj) {
-			t.Fatalf("%s/%s at %v, want column %d row %d", props.Kind, props.State, pos, ci, rj)
+		if pos.X != float32(4+4*ci) || pos.Z != float32(52-6*rj) {
+			t.Fatalf("%s/%s at %v, want column %d row %d (z=%d)", props.Kind, props.State, pos, ci, rj, 52-6*rj)
 		}
 		if seen[props.Kind] == nil {
 			seen[props.Kind] = map[string]bool{}
@@ -126,4 +126,54 @@ func TestShowcaseGalleryIsAnimationStateGrid(t *testing.T) {
 		}
 	}
 
+}
+
+func TestShowcaseGallerySignRowLabelsEveryColumn(t *testing.T) {
+	pack, err := assets.LoadEmbedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := assets.NewStore(pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lvl, err := LoadEmbedded("showcase_test", StoreResolver{Store: store}, BuiltinRegistry())
+	if err != nil {
+		t.Fatal(err)
+	}
+	columns := []string{"idle", "walk", "run", "jump", "land", "think", "alert", "aim", "attack", "hurt", "die", "dead", "special", "special_jump", "special_land", "dodge_forward", "dodge_backward", "dodge_left", "dodge_right"}
+	seen := map[string]bool{}
+	for _, entity := range lvl.Entities {
+		if entity.Type != "showcase_sign" {
+			continue
+		}
+		props, err := DecodeEntityProps[ShowcaseSignProps](entity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		index := -1
+		for i, column := range columns {
+			if column == props.State {
+				index = i
+				break
+			}
+		}
+		if index < 0 {
+			t.Fatalf("unknown sign state %q", props.State)
+		}
+		pos := entity.Transform.Position
+		if pos[0] != float32(4+4*index) || pos[2] != 55 || pos[1] != 1 {
+			t.Fatalf("sign %q at %v, want column x=%d, z=55", props.State, pos, 4+4*index)
+		}
+		if _, err := store.Mesh(assets.MeshID("shared/mesh/prop/showcase_sign_" + props.State)); err != nil {
+			t.Fatalf("sign %q missing mesh: %v", props.State, err)
+		}
+		seen[props.State] = true
+	}
+	if len(seen) != len(columns) {
+		t.Fatalf("sign row has %d labels, want %d: %v", len(seen), len(columns), seen)
+	}
+	if lvl.Spawn.Position[2] <= 55 || 55 <= 52 {
+		t.Fatal("sign row is not between the spawn and the Keen row")
+	}
 }

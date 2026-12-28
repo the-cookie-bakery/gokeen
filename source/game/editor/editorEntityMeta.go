@@ -26,7 +26,7 @@ func editorEntityMeta(type_name string) editorEntityInfo {
 			Footprint: maths.V3(1, 1, 1), Color: ui.RGB(0.86, 0.24, 0.44), SortVolume: 1,
 		}
 
-	case "vorticon_spawn", "vorticon_guard_spawn", "vorticon_grunt_spawn", "vorticon_ninja_spawn", "vorticon_woman_spawn", "robot_spawn":
+	case "vorticon_spawn", "vorticon_guard_spawn", "vorticon_grunt_spawn", "vorticon_ninja_spawn", "vorticon_woman_spawn", "vorticon_elder_spawn", "robot_spawn":
 		return editorEntityInfo{
 			Display: strings.ToUpper(strings.ReplaceAll(type_name, "_", " ")), Shape: "POINT", SizeLabel: "1X1X1",
 			Footprint: maths.V3(1, 1, 1), Color: ui.RGB(0.28, 0.58, 0.95), SortVolume: 1,

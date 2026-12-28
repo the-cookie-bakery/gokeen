@@ -881,18 +881,6 @@ def build_yorp():
 
         return fn
 
-    def conk(t, f, n):
-        base = sin(pi * min(1.0, t * 1.5))
-        return {
-            "pelvis": {
-                "loc": (0, 0.06 * base, -0.05 * base),
-                "rot": (0.30 * base, 0, -0.2 * base),
-            },
-            "neck_01": {"rot": (0.55 * base, 0, 0.40 * base)},
-            "neck_02": {"rot": (0.45 * base, 0, 0.0)},
-            "head": {"rot": (0.35 * base, 0, 0.2 * base)},
-        }
-
     clips = {
         "walk": (30, True, yorp_pose("walk")),
         "run": (24, True, yorp_pose("run")),
@@ -904,7 +892,6 @@ def build_yorp():
         "alert": (30, True, yorp_pose("alert")),
         "attack": (24, False, yorp_pose("attack")),
         "hurt": (18, False, yorp_pose("hurt")),
-        "conk": (24, False, conk),
         "die": (15, False, yorp_pose("die")),
     }
     create_actions(asset, rig, clips)
@@ -1375,6 +1362,7 @@ def build_vorticon(role):
     ninja = role == "ninja"
     mother = role == "woman"
     guard = role == "guard"
+    elder = role == "elder"
     scene, export, source = reset_scene(asset)
     root = bpy.data.objects.new(asset + "_root", None)
     export.objects.link(root)
@@ -1383,6 +1371,7 @@ def build_vorticon(role):
         "grunt": ((244, 179, 30), (23, 102, 122), (204, 54, 35)),
         "ninja": ((35, 34, 53), (62, 62, 86), (185, 26, 47)),
         "woman": ((64, 150, 73), (44, 85, 74), (250, 169, 41)),
+        "elder": ((58, 38, 94), (24, 20, 36), (218, 168, 64)),
     }
     cloth, leather, trim = colors[role]
 
@@ -1692,6 +1681,14 @@ def build_vorticon(role):
                     0.002,
                 )
             oval(hand, skin, (-0.32, -0.278, 1.157), (0.029, 0.066, 0.028))
+        elif elder:
+            # Flat open palms: thin in Z in the resting pose so raising the arm
+            # forward turns the palm face toward the focused target.
+            oval(hand, skin, (0.435 * s, -0.225, 1.012), (0.086, 0.108, 0.03), n=18)
+            for i in range(4):
+                fx = (0.432 + 0.039 * (i - 1.5)) * s
+                oval(hand, skin, (fx, -0.357, 1.006), (0.019, 0.112, 0.017), n=12)
+            oval(hand, skin, (0.355 * s, -0.286, 0.996), (0.036, 0.072, 0.024), -0.32 * s, n=14)
         else:
             oval(hand, skin, (0.435 * s, -0.202, 0.995), (0.102, 0.079, 0.102))
             for i in range(4):
@@ -1827,7 +1824,71 @@ def build_vorticon(role):
             oval(head, accent, (0.227 * s, -0.112, 1.674), (0.024, 0.024, 0.043))
         for i in range(-2, 3):
             oval(head, dark, (0.056 * i, -0.073, 2.012), (0.061, 0.128, 0.06), 0.23 * i)
+    if elder:
+        hat = material("hat", (38, 25, 68), "uniform_navy", 256)
+        beard = teeth
+        # Swept white brows and a long three-lobed beard frame the muzzle.
+        for s in (-1, 1):
+            oval(head, beard, (0.098 * s, -0.272, 1.936), (0.112, 0.036, 0.036), -0.26 * s)
+        oval({"head": 0.7, "jaw": 0.3}, beard, (0, -0.292, 1.635), (0.166, 0.112, 0.125), n=22)
+        sweep(
+            "head",
+            beard,
+            [
+                (0, -0.30, 1.60, 0.155, 0.10),
+                (0, -0.31, 1.46, 0.128, 0.082),
+                (0, -0.33, 1.30, 0.075, 0.052),
+                (0, -0.34, 1.19, 0.012, 0.012),
+            ],
+            n=18,
+        )
+        for s in (-1, 1):
+            sweep(
+                "head",
+                beard,
+                [
+                    (0.085 * s, -0.30, 1.58, 0.072, 0.055),
+                    (0.115 * s, -0.32, 1.44, 0.055, 0.042),
+                    (0.105 * s, -0.33, 1.30, 0.012, 0.012),
+                ],
+                n=14,
+            )
+        # Broad wizard brim, tall bent crown, and a gold rune band.
+        oval(head, hat, (0, -0.005, 1.992), (0.435, 0.49, 0.052), n=28)
+        sweep(
+            head,
+            hat,
+            [
+                (0, 0.0, 2.01, 0.245, 0.235),
+                (0, 0.015, 2.17, 0.185, 0.178),
+                (0.025, 0.055, 2.34, 0.115, 0.108),
+                (0.075, 0.115, 2.47, 0.058, 0.052),
+                (0.13, 0.185, 2.53, 0.009, 0.009),
+            ],
+            n=20,
+        )
+        oval(head, accent, (0, 0.002, 2.045), (0.254, 0.244, 0.036), n=24)
+        for i in range(5):
+            angle = -0.7 + i * 0.35
+            oval(head, gear, (sin(angle) * 0.252, -cos(angle) * 0.242, 2.045), (0.022, 0.012, 0.022), n=10)
     finish("head")
+    if elder:
+        # A heavy dark cloak wraps the shoulders and falls behind the legs.
+        mantle = "spine_02"
+        oval(mantle, accent, (0, 0.035, 1.515), (0.415, 0.255, 0.115), n=24)
+        oval(mantle, gear, (0, -0.085, 1.485), (0.185, 0.045, 0.255), n=18)
+        block("spine_02", uniform, (0, 0.235, 1.18), (0.66, 0.085, 0.89), bevel=0.028)
+        for s in (-1, 1):
+            block(
+                "spine_02",
+                uniform,
+                (0.315 * s, 0.105, 1.18),
+                (0.13, 0.28, 0.86),
+                bevel=0.025,
+            )
+        oval("spine_02", accent, (0.205, -0.242, 1.395), (0.052, 0.022, 0.052), n=14)
+        oval("spine_02", accent, (-0.205, -0.242, 1.395), (0.052, 0.022, 0.052), n=14)
+        finish("cloak")
 
     def vort_pose(kind):
         def fn(t, f, n):
@@ -1875,6 +1936,19 @@ def build_vorticon(role):
                 p["upper_arm_l"] = {"rot": (-0.25, -0.16, -0.18)}
                 p["forearm_l"] = {"rot": (-0.68 + 0.08 * scan, 0, -0.36)}
                 p["upper_arm_r"] = {"rot": (0.08 * scan, 0.12, 0)}
+            elif kind == "aim" and elder:
+                # Both flat palms reach forward, facing the focused target.
+                breath = 0.035 * wave(t)
+                p["spine_01"] = {"rot": (0.025 + breath * 0.25, 0, 0)}
+                p["spine_02"] = {"rot": (0.07 + breath * 0.4, 0, 0)}
+                p["head"] = {"rot": (-0.11 - breath * 0.3, 0, 0)}
+                p["jaw"] = {"rot": (0.09 + breath * 0.4, 0, 0)}
+                for side, sign in (("l", 1), ("r", -1)):
+                    p["upper_arm_" + side] = {
+                        "rot": (-1.38 - 0.025 * wave(t, sign * 0.35), -0.09 * sign, -0.05 * sign)
+                    }
+                    p["forearm_" + side] = {"rot": (-0.06 + 0.025 * breath, 0, -0.035 * sign)}
+                    p["hand_" + side] = {"rot": (0.03 * wave(t, sign * 0.4), 0, 0.02 * sign)}
             elif kind == "aim" and not armed:
                 # Mother lines up a spit; melee roles track with claws raised.
                 breath = 0.025 * wave(t)
@@ -2249,6 +2323,10 @@ def build_robot():
 
 def main():
     os.makedirs(RAW_ROOT, exist_ok=True)
+    if "elder" in args:
+        build_vorticon("elder")
+        shutil.rmtree(TMP_TEXTURE_DIR, ignore_errors=True)
+        return
     if "garg" in args:
         build_garg()
     elif "yorp" in args:
@@ -2258,7 +2336,7 @@ def main():
         build_garg()
         build_robot()
     if not {"martians", "yorp", "garg"}.intersection(args):
-        for role in ("guard", "grunt", "ninja", "woman"):
+        for role in ("guard", "grunt", "ninja", "woman", "elder"):
             build_vorticon(role)
     shutil.rmtree(TMP_TEXTURE_DIR, ignore_errors=True)
 

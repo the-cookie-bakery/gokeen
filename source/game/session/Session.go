@@ -669,6 +669,9 @@ func (s *Session) nearestEnemy(a *Actor) *Actor {
 
 func (s *Session) botCommand(a *Actor, dt float32) Command {
 
+	if a.Kind == KindVorticonElder {
+		return s.elderCommand(a, dt)
+	}
 	if a.Kind != KindRobot {
 
 		target := s.nearestEnemy(a)
@@ -958,7 +961,7 @@ func (s *Session) botNavDirection(a *Actor, target *Actor, dt float32) maths.Vec
 func (s *Session) resolveAlienAttacks() {
 	for _, a := range s.actorList() {
 
-		if a.Alive == false || a.Owner >= 0 || a.Kind == KindKeen {
+		if a.Alive == false || a.Owner >= 0 || a.Kind == KindKeen || a.Kind == KindVorticonElder {
 			continue
 		}
 		p := profiles[a.Kind]
@@ -1166,7 +1169,10 @@ func (s *Session) traceHitscan(a *Actor, dir maths.Vec3, weapon WeaponSpec) {
 			if t.Alive == false || t == a {
 				continue
 			}
-			if t.Team.Enemy(a.Team) == false && s.friendlyFire == false {
+			// Neutral Elders are shootable by Keen weapons even without friendly
+			// fire. Applying the hit starts retaliation; other actors ignore him.
+			elder_target := t.Kind == KindVorticonElder && a.Kind == KindKeen
+			if elder_target == false && t.Team.Enemy(a.Team) == false && s.friendlyFire == false {
 				continue
 			}
 			dist, head, ok := rayActor(origin, dir, t, nearest)
@@ -1305,20 +1311,42 @@ func (s *Session) applyDamage(target, attacker *Actor, damage int, is_headshot b
 		return 0
 	} else if target == attacker {
 		return 0
+	}
+	if target.Kind == KindVorticonElder {
+		// Only direct Keen weapon hits consume a literal Elder hit. Collateral
+		// projectiles, environment effects, and non-Keen sources are ignored.
+		if attacker.Kind != KindKeen {
+			return 0
+		}
+	} else if attacker.Kind == KindVorticonElder {
+		// Retaliation is allowed outside teams, but only against a Keen that
+		// currently owes this specific Elder a landed hit.
+		if target.Kind != KindKeen || attacker.elderDebt(target.ID) <= 0 {
+			return 0
+		}
 	} else if target.Team.Enemy(attacker.Team) == false && s.friendlyFire == false {
 		return 0
-	} else if target.SpawnProtection > 0 || target.Evading() {
+	}
+	if target.SpawnProtection > 0 || target.Evading() {
 		return 0
-	} else {
+	}
+	{
 
 		actual := damage
-		if actual > target.Health {
-			actual = target.Health
+		if target.Kind == KindVorticonElder {
+			actual = target.ApplyElderDamage(attacker.ID)
+		} else {
+			if actual > target.Health {
+				actual = target.Health
+			}
+			target.Health -= actual
 		}
-		target.Health -= actual
+		if actual <= 0 {
+			return 0
+		}
 		target.HitFlash = 0.16
 		target.LastAttacker = attacker.ID
-		if target.Health > 0 {
+		if target.Health > 0 && target.Kind != KindVorticonElder {
 			s.robotReactToHit(target, attacker, direction)
 		}
 		if point.LengthSquared() == 0 {
@@ -1344,6 +1372,10 @@ func (s *Session) applyDamage(target, attacker *Actor, damage int, is_headshot b
 			target.ReloadTimer = 0
 			target.Focus = 0
 			target.path = nil
+			if target.Kind == KindVorticonElder {
+				target.clearElderDebts()
+				s.cancelElderConjures(target.ID)
+			}
 			s.score[attacker.Team]++
 			s.events = append(s.events, Event{
 				Tick: s.tick, Type: EventKill, Actor: attacker.ID, Target: target.ID,
@@ -1797,7 +1829,7 @@ func (s *Session) applyHazardTiles() {
 	}
 	for _, a := range s.actorList() {
 
-		if a.Alive == false || a.SpawnProtection > 0 {
+		if a.Alive == false || a.SpawnProtection > 0 || a.Kind == KindVorticonElder {
 			continue
 		}
 		hits := s.triggerCapsuleEntities(a)
@@ -3122,14 +3154,17 @@ func (s *Session) destroyReplicatedEntity(entity_id ecs.EntityID) {
 }
 
 type Session struct {
-	plasma          []plasmaBolt
-	LevelID         levels.LevelID
-	Rules           levels.Rules
-	Mode            levels.Mode
-	World           physics.Space
-	Config          Config
-	friendlyFire    bool
-	spawnProtection float32
+	plasma               []plasmaBolt
+	elderWaves           []elderWave
+	pendingElderConjures []elderConjureRequest
+	elderConjurer        ElderConjurer
+	LevelID              levels.LevelID
+	Rules                levels.Rules
+	Mode                 levels.Mode
+	World                physics.Space
+	Config               Config
+	friendlyFire         bool
+	spawnProtection      float32
 
 	tick     uint64
 	time     float32
@@ -3224,6 +3259,9 @@ func NewFromLevel(level *levels.Level, physical_world *physics.Mesh, cfg Config)
 				case "vorticon_woman_spawn":
 					kind = KindVorticonWoman
 
+				case "vorticon_elder_spawn":
+					kind = KindVorticonElder
+
 				default:
 					continue
 
@@ -3243,6 +3281,19 @@ func NewFromLevel(level *levels.Level, physical_world *physics.Mesh, cfg Config)
 
 				s.LevelID = level.ID
 				s.Mode = mode
+				// Authored Elder markers spawn exactly one neutral Elder each.
+				// They are never part of the random hostile Vorticon spawner.
+				for _, marker := range markers {
+					if marker.Kind != KindVorticonElder {
+						continue
+					}
+					elder := s.spawnActor(KindVorticonElder, TeamNone, -1, "Vorticon Elder", marker.Position, true)
+					elder.Yaw = marker.Yaw
+					elder.ElderHome = marker.Position
+					elder.ElderPatrolYaw = marker.Yaw
+					elder.ElderPatrolTimer = 2.4
+					elder.ElderConjureTimer = ElderConjureFirstTime + float32((uint32(elder.ID)%4))*1.25
+				}
 				if level.Rules.SharedCheckpoints != nil {
 					s.sharedCheckpoints = level.Rules.SharedCheckpointsEnabled()
 				} else {
@@ -3435,6 +3486,13 @@ func (s *Session) spawnActor(kind ActorKind, team Team, owner int, name string, 
 		a.SpawnProtection = s.spawnProtectionFor(1.0)
 		a.Yaw = float32(math.Pi)
 		a.VoiceCooldown = 2.5 + float32((uint32(a.ID)*37)%45)/10
+		if kind == KindVorticonElder {
+			a.Team = TeamNone
+			a.ElderHome = pos
+			a.ElderPatrolYaw = a.Yaw
+			a.ElderPatrolTimer = 2.4
+			a.ElderConjureTimer = ElderConjureFirstTime
+		}
 
 	}
 	s.attachActorEntity(a)
@@ -3649,6 +3707,9 @@ func (s *Session) Step(dt float32) []Event {
 				s.events = append(s.events, Event{Tick: s.tick, Type: "system_error", Point: maths.Vec3{}})
 			}
 		}
+		// Install queued conjure transactions only after all simulation systems
+		// have finished iterating this tick's actor and component collections.
+		s.flushElderConjures()
 		s.tick++
 		s.time += dt
 		return append([]Event(nil), s.events...)
@@ -3900,7 +3961,7 @@ func (s *Session) stepTimers(dt float32) error {
 		if a.Alive == false {
 
 			a.RespawnTimer -= dt
-			if a.RespawnTimer <= 0 {
+			if a.RespawnTimer <= 0 && a.Kind != KindVorticonElder {
 
 				marker := s.chooseSpawnMarker(a.Kind, a.Team, a.Owner, a)
 				if a.Kind == KindKeen {
@@ -3980,6 +4041,13 @@ func (s *Session) stepAmbient(dt float32) error {
 
 	for _, a := range s.actorList() {
 
+		if a.Kind == KindVorticonElder {
+			target := s.actorByID(elderDebtTarget(a.Focus))
+			if target == nil || target.Alive == false {
+				a.settleInvalidFocus()
+			}
+			continue
+		}
 		if a.Focus == 0 || a.Kind == KindRobot {
 			continue
 		}
@@ -4130,6 +4198,7 @@ func (s *Session) stepCombat(dt float32) error {
 
 	}
 	s.advancePlasma(dt)
+	s.stepElderWaves(dt)
 	s.resolveAlienAttacks()
 	return nil
 
@@ -4186,7 +4255,15 @@ func (s *Session) stepFinalize(dt float32) error {
 	_ = dt
 	for _, a := range s.actorList() {
 		if a.Alive && a.Position.Y < -60 {
-
+			if a.Kind == KindVorticonElder {
+				// Environmental falls never consume Elder hits; return him to his
+				// authored home instead of killing or respawning him.
+				a.Position = a.ElderHome
+				a.Velocity = maths.Vec3{}
+				a.Momentum = maths.Vec3{}
+				a.SupportVelocity = maths.Vec3{}
+				continue
+			}
 			a.Alive = false
 			a.RespawnTimer = 0.5
 

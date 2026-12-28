@@ -12,6 +12,8 @@ type portalState struct {
 	setLayout     C.VkDescriptorSetLayout
 	shimmerPipe   C.VkPipeline
 	shimmerLayout C.VkPipelineLayout
+	previewPipe   C.VkPipeline
+	previewLayout C.VkPipelineLayout
 	pool          C.VkDescriptorPool
 	targets       []portalTarget
 	surfaceSets   []C.VkDescriptorSet

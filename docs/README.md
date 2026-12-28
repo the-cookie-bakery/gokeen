@@ -34,6 +34,7 @@ go run -C source ./cmds/gokeen -level pogostick_test
 go run -C source ./cmds/gokeen -level dodge_test
 go run -C source ./cmds/gokeen -level campaign_test
 go run -C source ./cmds/gokeen -level showcase_test
+go run -C source ./cmds/gokeen -level vorticon_elder_test
 go run -C source ./cmds/gokeen-editor -level arena       # separate level editor
 ```
 
@@ -81,6 +82,7 @@ go run -C source ./cmds/gokeen-editor -level arena       # separate level editor
 | `gameplay.md` | Level schema, entity/tile mechanics, elevators, portals, shooting, LAN, editor |
 | `rendering.md` | Vulkan renderer, post/lighting/shadow pipelines, recursive portal rendering, FX, UI |
 | `assets.md` | Raw Blender layout, generalized asset manifests, pack generation, validation |
+| `harness.md` | Transactional world harness, policies, path planning, and current limitations |
 | `lessons-learned.md` | Current implementation pitfalls and conventions worth preserving |
 
 ## Verification

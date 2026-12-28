@@ -2467,10 +2467,11 @@ void gk_vk_cmd_portal_barrier(VkCommandBuffer cmd) {
                          0, 1, &barrier, 0, NULL, 0, NULL);
 }
 
-int32_t gk_vk_create_shimmer_pipeline(VkDevice device, VkRenderPass pass,
+static int32_t gk_vk_create_shimmer_pipeline_ex(VkDevice device, VkRenderPass pass,
                                       const uint32_t *vert_code, size_t vert_size,
                                       const uint32_t *frag_code, size_t frag_size,
-                                      VkPipelineLayout *layout, VkPipeline *pipeline) {
+                                      VkPipelineLayout *layout, VkPipeline *pipeline,
+                                      int preview_blend) {
     VkShaderModule vert = VK_NULL_HANDLE;
     VkShaderModule frag = VK_NULL_HANDLE;
     int32_t res = gk_create_shader(device, vert_code, vert_size, &vert);
@@ -2517,12 +2518,21 @@ int32_t gk_vk_create_shimmer_pipeline(VkDevice device, VkRenderPass pass,
     memset(&depth, 0, sizeof(depth));
     depth.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
     depth.depthTestEnable = VK_TRUE;
-    depth.depthWriteEnable = VK_TRUE;
+    depth.depthWriteEnable = preview_blend ? VK_FALSE : VK_TRUE;
     depth.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
     VkPipelineColorBlendAttachmentState blend_attachment;
     memset(&blend_attachment, 0, sizeof(blend_attachment));
     blend_attachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
                                       VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    if (preview_blend) {
+        blend_attachment.blendEnable = VK_TRUE;
+        blend_attachment.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+        blend_attachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        blend_attachment.colorBlendOp = VK_BLEND_OP_ADD;
+        blend_attachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+        blend_attachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        blend_attachment.alphaBlendOp = VK_BLEND_OP_ADD;
+    }
     VkPipelineColorBlendStateCreateInfo blend;
     memset(&blend, 0, sizeof(blend));
     blend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
@@ -2571,6 +2581,22 @@ int32_t gk_vk_create_shimmer_pipeline(VkDevice device, VkRenderPass pass,
     vkDestroyShaderModule(device, frag, NULL);
     vkDestroyShaderModule(device, vert, NULL);
     return res;
+}
+
+int32_t gk_vk_create_shimmer_pipeline(VkDevice device, VkRenderPass pass,
+                                      const uint32_t *vert_code, size_t vert_size,
+                                      const uint32_t *frag_code, size_t frag_size,
+                                      VkPipelineLayout *layout, VkPipeline *pipeline) {
+    return gk_vk_create_shimmer_pipeline_ex(device, pass, vert_code, vert_size,
+        frag_code, frag_size, layout, pipeline, 0);
+}
+
+int32_t gk_vk_create_shimmer_preview_pipeline(VkDevice device, VkRenderPass pass,
+                                      const uint32_t *vert_code, size_t vert_size,
+                                      const uint32_t *frag_code, size_t frag_size,
+                                      VkPipelineLayout *layout, VkPipeline *pipeline) {
+    return gk_vk_create_shimmer_pipeline_ex(device, pass, vert_code, vert_size,
+        frag_code, frag_size, layout, pipeline, 1);
 }
 
 void gk_vk_cmd_portal_image_barrier(VkCommandBuffer cmd, VkImage image) {

@@ -31,6 +31,9 @@ func showcaseActorKind(kind string) (session.ActorKind, bool) {
 	case "vorticon_woman":
 		return session.KindVorticonWoman, true
 
+	case "vorticon_elder":
+		return session.KindVorticonElder, true
+
 	default:
 		return 0, false
 

@@ -32,6 +32,9 @@ source/game/                game layer
   netplay/                  LAN host/client protocol and snapshots
   editor/                   level editing model/palette/overlays + runtime scene
   shell/                    game shell: menu, arena host/client, settings, audio/FX/UI
+  harness/                  owned world overlay, safety validation, queries, path planning, adapters and test driver
+
+source/harness/             model-neutral tool policy, revisions, transactions, audit
 
 source/content packages     assets/ (pack/store/styles), levels/ (JSON schema/library)
 source/levels/data/         editable level JSON

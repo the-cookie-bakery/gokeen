@@ -38,5 +38,5 @@ void main() {
     float center = smoothstep(0.85, 0.0, length(p - 0.5));
     vec3 base = mix(vec3(0.72, 0.88, 1.0), vec3(1.0, 1.0, 1.0), 0.65 + 0.35 * flow);
     float energy = (1.35 + 0.55 * flow + 0.25 * fine + 0.45 * center) * pulse + rim * 0.9;
-    outColor = vec4(base * energy * portal.tint.rgb, 1.0);
+    outColor = vec4(base * energy * portal.tint.rgb, portal.tint.a);
 }

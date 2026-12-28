@@ -579,6 +579,20 @@ func (r *Renderer) createPortalPipeline() error {
 			return fmt.Errorf("vulkan.Renderer.CreatePortalPipeline: Shimmer pipeline: %d", int(res))
 
 		}
+		var preview_layout C.VkPipelineLayout
+		var preview_pipe C.VkPipeline
+		res = C.gk_vk_create_shimmer_preview_pipeline(r.device, r.scenePass,
+			(*C.uint32_t)(svert), C.size_t(len(shadersShimmerVertex)),
+			(*C.uint32_t)(sfrag), C.size_t(len(shadersShimmerFragment)),
+			&preview_layout, &preview_pipe)
+		if res != 0 {
+			C.vkDestroyPipeline(r.device, pipeline, nil)
+			C.vkDestroyPipelineLayout(r.device, pipe_layout, nil)
+			C.vkDestroyDescriptorSetLayout(r.device, surface_layout, nil)
+			C.vkDestroyPipeline(r.device, shimmer_pipe, nil)
+			C.vkDestroyPipelineLayout(r.device, shimmer_layout, nil)
+			return fmt.Errorf("vulkan.Renderer.CreatePortalPipeline: Shimmer preview pipeline: %d", int(res))
+		}
 		var portal_cmd C.VkCommandBuffer
 		if res := C.gk_vk_allocate_command_buffers(r.device, r.commandPool, 1, &portal_cmd); res != 0 {
 
@@ -587,6 +601,8 @@ func (r *Renderer) createPortalPipeline() error {
 			C.vkDestroyDescriptorSetLayout(r.device, surface_layout, nil)
 			C.vkDestroyPipeline(r.device, shimmer_pipe, nil)
 			C.vkDestroyPipelineLayout(r.device, shimmer_layout, nil)
+			C.vkDestroyPipeline(r.device, preview_pipe, nil)
+			C.vkDestroyPipelineLayout(r.device, preview_layout, nil)
 			return fmt.Errorf("vulkan.Renderer.CreatePortalPipeline: Portal command buffer: %d", int(res))
 
 		}
@@ -594,6 +610,7 @@ func (r *Renderer) createPortalPipeline() error {
 		r.portal = &portalState{
 			pipeline: pipeline, layout: pipe_layout, setLayout: surface_layout,
 			shimmerPipe: shimmer_pipe, shimmerLayout: shimmer_layout,
+			previewPipe: preview_pipe, previewLayout: preview_layout,
 		}
 		return nil
 
@@ -714,6 +731,12 @@ func (r *Renderer) destroyPortal() {
 		}
 		if r.portal.shimmerLayout != nil {
 			C.vkDestroyPipelineLayout(r.device, r.portal.shimmerLayout, nil)
+		}
+		if r.portal.previewPipe != nil {
+			C.vkDestroyPipeline(r.device, r.portal.previewPipe, nil)
+		}
+		if r.portal.previewLayout != nil {
+			C.vkDestroyPipelineLayout(r.device, r.portal.previewLayout, nil)
 		}
 		if r.portal.setLayout != nil {
 			C.vkDestroyDescriptorSetLayout(r.device, r.portal.setLayout, nil)
@@ -1713,6 +1736,7 @@ func (r *Renderer) drawScenePass(cmd C.VkCommandBuffer) {
 
 	}
 	r.drawPortalSurfaces(cmd)
+	r.drawShimmerPreviewBoxes(cmd, r.viewProjection, r.width, r.height)
 	r.drawBlood(cmd)
 	if r.overlayPipeline != nil {
 
@@ -3910,6 +3934,7 @@ type Renderer struct {
 	sky                   *skyState
 	post                  *postState
 	portal                *portalState
+	shimmerBoxes          []ShimmerPreviewBox
 	shadow                *shadowState
 	shadowVPs             [shadowCascadeCount]mathsMat4
 	shadowSplits          [4]float32
