@@ -40,21 +40,15 @@ func updateVorticonVisual(v *Visual, scale, offset_y, dt float32, lookup func(se
 		v.deadExploded = false
 		v.explodePending = false
 		v.deathReady, v.splatterStarted, v.splatterFor, v.dissolve = false, false, 0, 0
-		if v.wasAirborne && a.Grounded {
-			v.landTTL = .32
-		}
-		v.wasAirborne = !a.Grounded
-		v.landTTL -= dt
-		state := ""
+		state := v.airState(dt, v.vorticon.ClipDuration(levels.StateLand))
 		switch {
 		case v.attackTtl > 0 || v.fireTtl > 0:
 			state = levels.StateAttack
-		case !a.Grounded:
-			state = levels.StateJump
-		case v.landTTL > 0:
-			state = levels.StateLand
-		case a.Kind == session.KindVorticonGrunt && a.Focus != 0 && speed < .35:
-			state = levels.StateAim
+		case state == "" && speed < .35:
+			state = levels.StateThink
+			if a.Focus != 0 {
+				state = levels.StateAim
+			}
 		}
 		if state != "" {
 			v.vorticon.ClearLocalPose()
@@ -88,11 +82,7 @@ func updateVorticonVisual(v *Visual, scale, offset_y, dt float32, lookup func(se
 				LookDir: look_dir, LookWeight: look_weight,
 				LookTargetLocal: look_target, HasLookTarget: look_weight > 0,
 			})
-			var base []maths.Transform
-			if speed <= 0.25 {
-				base = arenaIdleBase(v, dt)
-			}
-			local := v.rig.Evaluate(base)
+			local := v.rig.Evaluate(nil)
 			v.applyFlinch(local, "pelvis", 0.6)
 			v.applyZapConvulsion(local)
 			v.vorticon.SetLocalPose(local)

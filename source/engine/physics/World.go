@@ -510,11 +510,7 @@ func (w *World) ResolveCapsuleFiltered(capsule Capsule, layer_mask uint32) (Caps
 		}
 
 		collided = true
-		var push maths.Vec3
-		for _, contact := range contacts {
-
-			push = push.Add(contact.Normal.Scale(contact.Depth))
-		}
+		push := contactPush(contacts)
 
 		if push.LengthSquared() <= maths.Epsilon {
 

@@ -5,6 +5,11 @@ import maths "gokeen/engine/mathematics"
 import "gokeen/game/session"
 import "math"
 
+// Bind fingers point down (-Y), with the index toward +Z. The gun
+// points along -Z, with the sight toward +Y.
+var keenBindToGun = maths.QFromAxisAngle(maths.V3(0, 1, 0), math.Pi).
+	Mul(maths.QFromAxisAngle(maths.V3(1, 0, 0), -math.Pi/2))
+
 // alignKeenHoldingHand rotates the right wrist so the curled fist wraps the
 // pistol grip, whose handle is tilted slightly forward in the aim frame.
 func alignKeenHoldingHand(local []maths.Transform, sk *animations.Skeleton, actor *session.Actor, aim maths.Vec3, kick float32) {
@@ -20,11 +25,7 @@ func alignKeenHoldingHand(local []maths.Transform, sk *animations.Skeleton, acto
 	// Match both grip and trigger directions. A single-axis correction leaves
 	// the fingers free to roll through the pistol during the walking cycle.
 	gun_rot := QuatFromForward(aim).Mul(maths.QFromAxisAngle(maths.V3(1, 0, 0), -0.16*kick))
-	// Bind fingers point down (-Y), with the index toward +Z. The gun
-	// points along -Z, with the sight toward +Y.
-	bind_to_gun := maths.QFromAxisAngle(maths.V3(0, 1, 0), math.Pi).
-		Mul(maths.QFromAxisAngle(maths.V3(1, 0, 0), -math.Pi/2))
-	desired := actorVisualRotation(actor).Conjugate().Mul(gun_rot).Mul(bind_to_gun)
+	desired := actorVisualRotation(actor).Conjugate().Mul(gun_rot).Mul(keenBindToGun)
 	bind := sk.Bones[wrist].Local.Rotation
 	parent := maths.QIdentity()
 	for i := sk.Bones[wrist].Parent; i >= 0; i = sk.Bones[i].Parent {

@@ -7,7 +7,7 @@ import "gokeen/game/session"
 
 // handleArenaFX turns authoritative gameplay events into particles, tracers,
 // impacts, blood splatter, floor decals, and transient light pulses.
-func HandleFX(sys *fx.System, world *physics.Mesh, events []session.Event, localID session.ActorID, kind_of func(session.ActorID) session.ActorKind, gore int) {
+func HandleFX(sys *fx.System, world *physics.Mesh, events []session.Event, localID session.ActorID, kind_of func(session.ActorID) session.ActorKind, muzzles MuzzleResolver, gore int) {
 
 	if sys == nil {
 		return
@@ -44,6 +44,10 @@ func HandleFX(sys *fx.System, world *physics.Mesh, events []session.Event, local
 				offset = right.Scale(0.17).Add(maths.V3(0, -0.12, 0))
 			}
 			start := ev.Origin.Add(dir.Scale(0.7)).Add(offset)
+			muzzle_pos := ev.Origin.Add(dir.Scale(0.55)).Add(offset)
+			if point, ok := muzzles.Resolve(ev); ok {
+				start, muzzle_pos = point, point
+			}
 			end := ev.Point
 			if end.Sub(start).Length() > 0.08 {
 
@@ -55,7 +59,6 @@ func HandleFX(sys *fx.System, world *physics.Mesh, events []session.Event, local
 				sys.Beam(start, end, 0.026, [4]float32{1, 1, 1, 0.95}, 0.07)
 
 			}
-			muzzle_pos := ev.Origin.Add(dir.Scale(0.55)).Add(offset)
 			sys.MuzzleFlash(muzzle_pos, [4]float32{0.45, 0.88, 1.0, 0.95})
 			if ev.Target == 0 && ev.Normal.LengthSquared() > 0.01 {
 				sys.WorldImpactDirectional(ev.Point, ev.Normal, ev.Direction, [4]float32{0.45, 0.9, 1.0, 0.95}, surfaceForNormal(ev.Normal))
@@ -84,7 +87,11 @@ func HandleFX(sys *fx.System, world *physics.Mesh, events []session.Event, local
 			}
 
 		case session.EventPlasma:
-			sys.Plasma(ev.Origin, ev.Direction.Scale(session.PlasmaSpeed), float32(session.PlasmaRange)/session.PlasmaSpeed)
+			origin := ev.Origin
+			if point, ok := muzzles.Resolve(ev); ok {
+				origin = point
+			}
+			sys.Plasma(origin, ev.Direction.Scale(session.PlasmaSpeed), float32(session.PlasmaRange)/session.PlasmaSpeed)
 		case session.EventPlasmaImpact:
 			sys.PlasmaImpact(ev.Point, ev.Direction.Scale(-1))
 		case session.EventHit:

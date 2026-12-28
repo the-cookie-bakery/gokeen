@@ -102717,6 +102717,46 @@
 			}
 		},
 		{
+			"id": "keen_think",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					24,
+					1,
+					4
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "keen",
+				"state": "think"
+			}
+		},
+		{
+			"id": "keen_aim",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					32,
+					1,
+					4
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "keen",
+				"state": "aim"
+			}
+		},
+		{
 			"id": "keen_attack",
 			"type": "showcase",
 			"transform": {
@@ -102777,6 +102817,26 @@
 			}
 		},
 		{
+			"id": "keen_dead",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					52,
+					1,
+					4
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "keen",
+				"state": "dead"
+			}
+		},
+		{
 			"id": "yorp_idle",
 			"type": "showcase",
 			"transform": {
@@ -102834,6 +102894,46 @@
 			"properties": {
 				"kind": "yorp",
 				"state": "run"
+			}
+		},
+		{
+			"id": "yorp_jump",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					16,
+					1,
+					12
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "yorp",
+				"state": "jump"
+			}
+		},
+		{
+			"id": "yorp_land",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					20,
+					1,
+					12
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "yorp",
+				"state": "land"
 			}
 		},
 		{
@@ -102957,6 +103057,26 @@
 			}
 		},
 		{
+			"id": "yorp_dead",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					52,
+					1,
+					12
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "yorp",
+				"state": "dead"
+			}
+		},
+		{
 			"id": "garg_idle",
 			"type": "showcase",
 			"transform": {
@@ -103017,6 +103137,46 @@
 			}
 		},
 		{
+			"id": "garg_jump",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					16,
+					1,
+					20
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "garg",
+				"state": "jump"
+			}
+		},
+		{
+			"id": "garg_land",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					20,
+					1,
+					20
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "garg",
+				"state": "land"
+			}
+		},
+		{
 			"id": "garg_think",
 			"type": "showcase",
 			"transform": {
@@ -103054,6 +103214,26 @@
 			"properties": {
 				"kind": "garg",
 				"state": "alert"
+			}
+		},
+		{
+			"id": "garg_aim",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					32,
+					1,
+					20
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "garg",
+				"state": "aim"
 			}
 		},
 		{
@@ -103237,6 +103417,46 @@
 			}
 		},
 		{
+			"id": "vorticon_guard_think",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					24,
+					1,
+					28
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "vorticon_guard",
+				"state": "think"
+			}
+		},
+		{
+			"id": "vorticon_guard_aim",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					32,
+					1,
+					28
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "vorticon_guard",
+				"state": "aim"
+			}
+		},
+		{
 			"id": "vorticon_guard_attack",
 			"type": "showcase",
 			"transform": {
@@ -103294,6 +103514,26 @@
 			"properties": {
 				"kind": "vorticon_guard",
 				"state": "die"
+			}
+		},
+		{
+			"id": "vorticon_guard_dead",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					52,
+					1,
+					28
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "vorticon_guard",
+				"state": "dead"
 			}
 		},
 		{
@@ -103397,6 +103637,26 @@
 			}
 		},
 		{
+			"id": "vorticon_grunt_think",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					24,
+					1,
+					36
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "vorticon_grunt",
+				"state": "think"
+			}
+		},
+		{
 			"id": "vorticon_grunt_aim",
 			"type": "showcase",
 			"transform": {
@@ -103474,6 +103734,26 @@
 			"properties": {
 				"kind": "vorticon_grunt",
 				"state": "die"
+			}
+		},
+		{
+			"id": "vorticon_grunt_dead",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					52,
+					1,
+					36
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "vorticon_grunt",
+				"state": "dead"
 			}
 		},
 		{
@@ -103577,6 +103857,46 @@
 			}
 		},
 		{
+			"id": "vorticon_ninja_think",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					24,
+					1,
+					44
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "vorticon_ninja",
+				"state": "think"
+			}
+		},
+		{
+			"id": "vorticon_ninja_aim",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					32,
+					1,
+					44
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "vorticon_ninja",
+				"state": "aim"
+			}
+		},
+		{
 			"id": "vorticon_ninja_attack",
 			"type": "showcase",
 			"transform": {
@@ -103634,6 +103954,26 @@
 			"properties": {
 				"kind": "vorticon_ninja",
 				"state": "die"
+			}
+		},
+		{
+			"id": "vorticon_ninja_dead",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					52,
+					1,
+					44
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "vorticon_ninja",
+				"state": "dead"
 			}
 		},
 		{
@@ -103737,6 +104077,46 @@
 			}
 		},
 		{
+			"id": "vorticon_woman_think",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					24,
+					1,
+					52
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "vorticon_woman",
+				"state": "think"
+			}
+		},
+		{
+			"id": "vorticon_woman_aim",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					32,
+					1,
+					52
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "vorticon_woman",
+				"state": "aim"
+			}
+		},
+		{
 			"id": "vorticon_woman_attack",
 			"type": "showcase",
 			"transform": {
@@ -103794,6 +104174,26 @@
 			"properties": {
 				"kind": "vorticon_woman",
 				"state": "die"
+			}
+		},
+		{
+			"id": "vorticon_woman_dead",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					52,
+					1,
+					52
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "vorticon_woman",
+				"state": "dead"
 			}
 		},
 		{

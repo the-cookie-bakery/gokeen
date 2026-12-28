@@ -46,8 +46,8 @@ func validateEntity(e EntitySpec, props any, entity_types map[string]string) err
 		if has_link && has_target {
 			errs = append(errs, fmt.Errorf("levels.ValidateEntity: Transport door %q cannot set both link and target_position", e.ID))
 		}
-		if has_link == false && has_target == false {
-			errs = append(errs, fmt.Errorf("levels.ValidateEntity: Transport door %q needs a link or target_position", e.ID))
+		if has_link == false && has_target == false && p.ExitPosition == nil {
+			errs = append(errs, fmt.Errorf("levels.ValidateEntity: Transport door %q needs a link, target_position, or exit_position", e.ID))
 		}
 		if p.ExitPosition != nil && (p.ExitPosition.IsFinite() == false || GridVec3World(*p.ExitPosition) == false) {
 			errs = append(errs, fmt.Errorf("levels.ValidateEntity: Transport door %q exit_position %v is not on the %.2fm grid", e.ID, *p.ExitPosition, GridSize))

@@ -134,7 +134,7 @@ func UpdateMechanics(renderer *vulkan.Renderer, elevators []session.ElevatorView
 	links := make([]portalLinkDef, 0, len(doors))
 	for _, d := range doors {
 
-		if d.DestPos == nil {
+		if d.DestPos == nil && d.Transport == false {
 			continue
 		}
 		w, h := d.Volume.X, d.Volume.Y
@@ -144,11 +144,17 @@ func UpdateMechanics(renderer *vulkan.Renderer, elevators []session.ElevatorView
 		if h <= 0 {
 			h = 3
 		}
-		links = append(links, portalLinkDef{
+		link := portalLinkDef{
 			center: d.Position, srcYaw: d.Yaw,
-			exitCenter: portalExitOrigin(*d.DestPos, h), dstYaw: d.DestYaw,
 			w: w, h: h, tint: [4]float32{0.72, 0.92, 1.0, 1},
-		})
+		}
+		if d.DestPos != nil {
+			link.exitCenter = portalExitOrigin(*d.DestPos, h)
+			link.dstYaw = d.DestYaw
+		} else {
+			link.exitOnly = true
+		}
+		links = append(links, link)
 
 	}
 
@@ -164,7 +170,7 @@ func UpdateMechanics(renderer *vulkan.Renderer, elevators []session.ElevatorView
 
 			surf := portalSurfaceNode{link: link}
 			child_depth := node.depth + 1
-			if child_depth <= portalMaxDepth && next_views < portalMaxViews {
+			if portalLinkHasView(node.cam.eye, link) && child_depth <= portalMaxDepth && next_views < portalMaxViews {
 
 				next_views++
 				child := &portalViewNode{cam: derivePortalCamera(node.cam, link, aspect), depth: child_depth}

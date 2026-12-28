@@ -197,9 +197,9 @@ proportions from the legacy reference material:
 - **Yorp** (`references/artstyle/yorp.png`): bright lime-green squat pear
   body, one continuous curved eye stalk, large white eye with black pupil and
   catchlights, curved smile with tongue and ivory tooth, stubby two-toed feet.
-- **Garg** (`references/artstyle/garg.png`): deep green round body, two thick
-  uneven eye stalks with white eyes, red irises and pupils, cheek/chin rims, and
-  a broad articulated maw with gums, tongue, and rooted ivory teeth.
+- **Garg** (`references/artstyle/enemies/garg.png`): broad green diamond-shaped
+  body, independently swaying stalks with equal-sized white eyes and red irises, and a dark
+  articulated grin with a green rim and two rows of square ivory teeth.
 - **Robot** (`references/artstyle/robot.png`): dark gunmetal wheeled base with
   armored tread plates, stacked turret and neck rings, a single red optical
   sensor, and an offset cannon with glowing green plasma vents and projectiles.
@@ -246,13 +246,22 @@ names `shoot`, `fire`, `bite`, `slash`, `lunge`, `spit` (all replaced by
 
 Current clip vocabularies are:
 
-- Keen: `idle/walk/run/jump/land/attack/hurt/die`
-- Yorp: `idle/walk/run/think/alert/attack/hurt/conk/die`
-- Garg: `idle/walk/run/think/alert/attack/hurt/die/dead`
+- Keen: `idle/walk/run/jump/land/think/aim/attack/hurt/die/dead`,
+  with `sit` and `stand` as one-shot transitions around `think`. `hurt`
+  starts and ends in the armed `aim` pose, raising the pistol forearm to guard
+  the face.
+  The two book covers and turning page are skinned to `BookL`, `BookR` and
+  `Page`. Their scale tracks stow them inside the body outside the reading
+  sequence. See `references/artstyle/characters/keen-reads.gif`.
+- Yorp: `idle/walk/run/jump/land/think/alert/attack/hurt/conk/die/dead`
+- Garg: `idle/walk/run/jump/land/think/alert/aim/attack/hurt/die/dead`
 - Robot: `idle/walk/run/think/alert/aim/attack/hurt/die/dead`
   (`walk` and `run` share the authored `run` action)
-- Vorticons: `idle/walk/run/jump/land/hurt/die`, plus `attack` for guard,
-  grunt, ninja and mother, and `aim` for grunt
+- Vorticons: `idle/walk/run/jump/land/think/aim/attack/hurt/die/dead`
+
+`die` is a one-shot transition; `dead` loops the resting pose. Keen's
+`aim` loops and `attack` recoils from that same pose. The gallery plays
+the authored clips directly, without gameplay locomotion or aiming overrides.
 
 ## Deterministic Full Pack Build
 

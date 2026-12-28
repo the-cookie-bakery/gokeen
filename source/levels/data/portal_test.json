@@ -5,7 +5,7 @@
   "style": "arena",
   "metadata": {
     "author": "gokeen",
-    "notes": "Two sealed rooms with tall 4m portal doorways and 5m walls. The front pair connects the rooms. The back pair sits in the spawn room: the door behind spawn exits through the 90-degree right-wall door so firing into it shows Keen and the laser beam.",
+    "notes": "Two sealed rooms with tall 4m portal doorways and 5m walls. The front portal sends room 1 into room 2 and its exit gateway is one-way. The back pair sits in the spawn room: the door behind spawn exits through the 90-degree right-wall door so firing into it shows Keen and the laser beam.",
     "tags": [
       "test",
       "portal"
@@ -152,7 +152,6 @@
           4,
           2
         ],
-        "link": "door_a",
         "exit_position": [
           3,
           0,

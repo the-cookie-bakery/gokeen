@@ -16,8 +16,8 @@ func gargRigSpec(scale float32) animations.RigSpec {
 		EyePivots: []string{"eye_l_01", "eye_r_01"},
 		GazeBones: []string{"eye_l_03", "eye_r_03"},
 		GazeOrigins: []maths.Vec3{
-			maths.V3(-0.28, 1.79, 0.22),
-			maths.V3(0.32, 1.67, 0.20),
+			maths.V3(-0.36, 1.75, 0.2219),
+			maths.V3(0.36, 1.75, 0.2219),
 		},
 		// Metric-sized (~1.97 units tall) equivalent of the legacy 38.9-unit
 		// rig spatial values, preserving the old world-space step and bob.

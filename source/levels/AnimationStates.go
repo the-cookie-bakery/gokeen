@@ -9,6 +9,8 @@ const (
 	StateJump   = "jump"
 	StateLand   = "land"
 	StateThink  = "think"
+	StateSit    = "sit"
+	StateStand  = "stand"
 	StateAlert  = "alert"
 	StateAim    = "aim"
 	StateAttack = "attack"
@@ -25,23 +27,19 @@ func AssetAnimationStates(kind string) []string {
 	switch kind {
 
 	case "keen":
-		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateAttack, StateHurt, StateDie}
+		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateThink, StateAim, StateAttack, StateHurt, StateDie, StateDead}
 
 	case "yorp":
-		return []string{StateIdle, StateWalk, StateRun, StateThink, StateAlert, StateAttack, StateHurt, StateConk, StateDie}
+		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateThink, StateAlert, StateAttack, StateHurt, StateConk, StateDie, StateDead}
 
 	case "robot":
 		return []string{StateIdle, StateWalk, StateRun, StateThink, StateAlert, StateAim, StateAttack, StateHurt, StateDie, StateDead}
 
 	case "garg":
-		return []string{StateIdle, StateWalk, StateRun, StateThink, StateAlert, StateAttack, StateHurt, StateDie, StateDead}
+		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateThink, StateAlert, StateAim, StateAttack, StateHurt, StateDie, StateDead}
 
-	case "vorticon_guard", "vorticon_ninja":
-		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateAttack, StateHurt, StateDie}
-	case "vorticon", "vorticon_grunt":
-		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateAim, StateAttack, StateHurt, StateDie}
-	case "vorticon_woman":
-		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateAttack, StateHurt, StateDie}
+	case "vorticon", "vorticon_guard", "vorticon_grunt", "vorticon_ninja", "vorticon_woman":
+		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateThink, StateAim, StateAttack, StateHurt, StateDie, StateDead}
 
 	default:
 		return nil

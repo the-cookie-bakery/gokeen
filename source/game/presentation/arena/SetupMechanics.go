@@ -30,7 +30,7 @@ func SetupMechanics(renderer *vulkan.Renderer, store *assets.Store, elevators []
 	frame_glow := [3]float32{0.025, 0.10, 0.18}
 	for _, d := range doors {
 
-		if d.Link == "" && d.DestPos == nil {
+		if d.Transport == false && d.Link == "" && d.DestPos == nil {
 			continue // level exits/sublevel doors have their own markers
 		}
 		w, h := d.Volume.X, d.Volume.Y

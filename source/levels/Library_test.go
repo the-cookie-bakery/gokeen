@@ -110,6 +110,13 @@ func TestTransportDoorValidation(t *testing.T) {
 	if err := valid.Validate(resolver, BuiltinRegistry()); err != nil {
 		t.Fatalf("valid linked doors rejected: %v", err)
 	}
+	one_way := base([]EntitySpec{
+		door("a", `{"link":"b"}`),
+		door("b", `{"exit_position":[0,0,-2]}`),
+	})
+	if err := one_way.Validate(resolver, BuiltinRegistry()); err != nil {
+		t.Fatalf("valid one-way exit gateway rejected: %v", err)
+	}
 
 }
 

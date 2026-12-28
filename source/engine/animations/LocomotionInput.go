@@ -5,9 +5,12 @@ import maths "gokeen/engine/mathematics"
 // LocomotionInput is the actor motion that drives the rig, expressed in the
 // actor's ground-plane frame. ForwardSpeed is signed along model forward (-Z).
 type LocomotionInput struct {
-	Speed            float32
-	ForwardSpeed     float32
-	Airborne         bool
+	Speed        float32
+	ForwardSpeed float32
+	Airborne     bool
+	// AuthoredAirPose supplies torso and arm motion for jump/landing.
+	// The rig still places the feet and solves the weapon grip.
+	AuthoredAirPose  bool
 	VerticalVelocity float32
 	Holding          bool
 	AimPitch         float32

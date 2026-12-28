@@ -96,7 +96,7 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 
 										visuals[id] = created
 										v = created
-										if local_portal && a.Kind == session.KindKeen {
+										if a.Kind == session.KindKeen && a.Owner == local_index {
 											local_visual = v
 										}
 										order = append(order, id)
@@ -260,9 +260,15 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 									host.Renderer().SetFX(fx_sys.Additive, fx_sys.Alpha)
 									host.Renderer().SetBlood(fx_sys.Blood)
 									arenaPres.UpdateMechanics(host.Renderer(), latest_elevators, mech_doors, mech_key_doors, mech_pickups, eye, aim, cam_up, w, h, mech_visuals, fx_sys, dt)
-									if human != nil && human.Alive && cam_controller.Mode() != engcamera.ModeThirdPerson {
-										gun_inst.SetTransform(vm.Transform(eye, aim, right, cam_up))
-									} else {
+									show_gun := local_visual != nil && human != nil && human.Alive && cam_controller.Mode() != engcamera.ModeThirdPerson
+									if show_gun {
+										if model, ok := local_visual.KeenGunModel(); ok {
+											gun_inst.SetTransform(model)
+										} else {
+											show_gun = false
+										}
+									}
+									if !show_gun {
 										gun_inst.SetTransform(maths.M4Scale(maths.Vec3{}))
 									}
 
@@ -466,7 +472,12 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 									vm.Update(dt, arenaPres.ViewmodelInput(human, &hud))
 									arenaPres.HandleEvents(events, &hud, tracers, human)
 									audio_director.HandleEvents(events, humanID, local_index, kind_lookup)
-									arenaPres.HandleFX(fx_sys, world, events, humanID, kind_lookup, host.Settings().Gore)
+									muzzles := arenaPres.MuzzleResolver{
+										VisualOf: func(id session.ActorID) *arenaPres.Visual {
+											return visuals[id]
+										},
+									}
+									arenaPres.HandleFX(fx_sys, world, events, humanID, kind_lookup, muzzles, host.Settings().Gore)
 									arenaPres.DrawTracers(tracers)
 									return nil
 
@@ -679,6 +690,7 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 										cmd.Strafe = 1
 									}
 									reconcile()
+									local_visual.NoteKeenInput(cmd)
 									if predictor != nil && predictor.Actor.Alive {
 
 										seq := client.SendInput(cmd)

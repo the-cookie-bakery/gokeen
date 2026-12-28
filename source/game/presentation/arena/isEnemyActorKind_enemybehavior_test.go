@@ -145,3 +145,46 @@ func TestBlendAssetsLoadNewEnemyContent(t *testing.T) {
 	}
 
 }
+
+func TestEnemyThinkAndAimAreDistinctLoops(t *testing.T) {
+	store := loadRigStore(t)
+	for _, kind := range []string{"garg", "vorticon_guard", "vorticon_grunt", "vorticon_ninja", "vorticon_woman"} {
+		t.Run(kind, func(t *testing.T) {
+			sk, err := store.Skeleton(animations.SkeletonID("shared/skeleton/enemy/" + kind))
+			if err != nil {
+				t.Fatal(err)
+			}
+			poses := make([]animations.Pose, 0, 2)
+			for _, state := range []string{levels.StateThink, levels.StateAim} {
+				clip, err := store.Clip(animations.ClipID("shared/clip/enemy/" + kind + "_" + state))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !clip.Loop || clip.Duration <= 0 {
+					t.Fatalf("%s must loop", state)
+				}
+				pose := animations.BuildPose(&sk, animations.Sample(&sk, &clip, clip.Duration/4))
+				if !finitePose(pose) {
+					t.Fatalf("invalid %s pose", state)
+				}
+				poses = append(poses, pose)
+			}
+			bone := "head"
+			if kind == "garg" {
+				bone = "eye_l_03"
+				// The two stalks have different rest axes. Neither should
+				// tilt the pupil away from the charge direction.
+				for _, eye := range gargRigSpec(1).GazeBones {
+					idx := animations.BoneIndex(&sk, eye)
+					if idx < 0 || poses[1].Skin[idx].TransformVector(maths.V3(0, 0, 1)).Normalize().Z < .999 {
+						t.Fatalf("%s does not face forward when aiming", eye)
+					}
+				}
+			}
+			i := animations.BoneIndex(&sk, bone)
+			if i < 0 || poses[0].World[i] == poses[1].World[i] {
+				t.Fatalf("%s should change orientation between think and aim", bone)
+			}
+		})
+	}
+}

@@ -11,7 +11,8 @@ func rayPortalAperture(origin, dir maths.Vec3, d *components.Door) (float32, boo
 
 		forward := maths.V3(float32(math.Sin(float64(d.Yaw))), 0, -float32(math.Cos(float64(d.Yaw))))
 		denom := dir.Dot(forward)
-		if math.Abs(float64(denom)) >= 1e-5 {
+		origin_along := origin.Sub(d.Position).Dot(forward)
+		if origin_along > 0 && denom < -1e-5 {
 
 			t := d.Position.Sub(origin).Dot(forward) / denom
 			if t > 0.02 {

@@ -73,6 +73,19 @@ func (s *SkinnedInstance) beginFade(fade float32) {
 
 }
 
+// SampleClip supplies a base pose for procedural layers without changing playback.
+func (s *SkinnedInstance) SampleClip(name string, seconds float32) []mathsTransform {
+	clip, ok := s.clips[name]
+	if !ok {
+		return nil
+	}
+	return animationsSample(&s.skeleton, &clip, seconds)
+}
+
+func (s *SkinnedInstance) ClipDuration(name string) float32 {
+	return s.clips[name].Duration
+}
+
 func (s *SkinnedInstance) SetClip(name string) {
 
 	if s == nil {
@@ -261,6 +274,20 @@ func (s *SkinnedInstance) ClearLocalPose() {
 		s.useLocal = false
 
 	}
+}
+
+// SkinTransform follows a bind-space attachment through the final blended pose.
+func (s *SkinnedInstance) SkinTransform(name string) (mathsMat4, bool) {
+	index, ok := s.boneIndex[name]
+	if !ok || index >= len(s.pose.Skin) {
+		return mathsMat4{}, false
+	}
+	return s.pose.Skin[index], true
+}
+
+func (s *SkinnedInstance) SkinnedPoint(name string, bind mathsVec3) (mathsVec3, bool) {
+	skin, ok := s.SkinTransform(name)
+	return skin.TransformPoint(bind), ok
 }
 
 func (s *SkinnedInstance) BoneModelPosition(name string) (mathsVec3, bool) {

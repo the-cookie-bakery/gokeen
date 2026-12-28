@@ -30,6 +30,9 @@ func (v *Visual) handleEvent(ev session.Event, localID session.ActorID) {
 			}
 			v.hitDir = dir
 			v.hitTtl = 0.24
+			if v.keen != nil {
+				v.hitTtl = v.keen.ClipDuration(levels.StateHurt)
+			}
 			if isEnemyActorKind(v.actor.Kind) == true {
 
 				v.zapTTL = 0.24
@@ -48,7 +51,7 @@ func (v *Visual) handleEvent(ev session.Event, localID session.ActorID) {
 			v.fireTtl = .16
 		}
 	case session.EventShot:
-		if ev.Actor == v.actor.ID && ev.Actor != localID {
+		if ev.Actor == v.actor.ID {
 			v.fireTtl = 0.16
 			if v.actor.Kind == session.KindVorticonGrunt {
 				v.fireTtl = .59
@@ -73,7 +76,10 @@ func (v *Visual) handleEvent(ev session.Event, localID session.ActorID) {
 		if ev.Actor == v.actor.ID {
 
 			v.hitTtl, v.fireTtl, v.attackTtl = 0, 0, 0
-			v.wasAirborne, v.landTTL = false, 0
+			v.airTime, v.landTTL = 0, 0
+			v.keenState = ""
+			v.keenBase = nil
+			v.reading = keenReading{}
 			v.zapTTL, v.zapPhase, v.zapSeed, v.zapSeedSet = 0, 0, 0, false
 			v.dissolve, v.mouthOpen = 0, 0
 			v.deathReady, v.splatterStarted, v.splatterFor = false, false, 0
@@ -412,6 +418,14 @@ func (v *Visual) updateEnemyDeath(inst *vulkan.SkinnedInstance, dt float32) bool
 
 		}
 		animations.ApplyModelSpaceOffset(local, v.rigSkeleton, "root", maths.QFromAxisAngle(v.deathAxis, angle), maths.V3(0, drop, 0))
+		if t > .5 && inst.ClipDuration(levels.StateDead) > 0 {
+			// The authored corpse lies toward -Z. Turn it into the impact
+			// direction before blending, rather than applying the fall twice.
+			dead := inst.SampleClip(levels.StateDead, v.deadFor)
+			yaw := float32(math.Atan2(float64(v.deathAxis.Z), float64(-v.deathAxis.X)))
+			animations.ApplyModelSpaceOffset(dead, v.rigSkeleton, "root", maths.QFromAxisAngle(maths.V3(0, 1, 0), yaw), maths.V3(0, drop, 0))
+			local = animations.BlendLocal(local, dead, 2*t-1)
+		}
 		v.applyZapConvulsion(local)
 		inst.SetLocalPose(local)
 		inst.Update(dt)
@@ -449,9 +463,16 @@ type Visual struct {
 	vorticon       *vulkan.SkinnedInstance
 	keen           *vulkan.SkinnedInstance
 	gun            *vulkan.MeshInstance
+	gunModel       maths.Mat4
+	gunModelValid  bool
+	modelScale     float32
+	modelOffsetY   float32
 	portalOnly     bool
 	rig            *animations.LocomotionRig
 	rigSkeleton    *animations.Skeleton
+	keenState      string
+	keenBase       []maths.Transform
+	reading        keenReading
 	rigClip        *animations.Clip
 	deathClip      *animations.Clip
 	rigTime        float32
@@ -465,7 +486,7 @@ type Visual struct {
 	hitDir            maths.Vec3
 	fireTtl           float32
 	attackTtl         float32
-	wasAirborne       bool
+	airTime           float32
 	landTTL           float32
 	eyeImpulsePending bool
 	zapTTL            float32
@@ -494,7 +515,8 @@ func NewVisual(store *assets.Store, renderer *vulkan.Renderer, actor *session.Ac
 
 		case session.KindKeen:
 			keen_clips := make(map[string]animations.ClipID)
-			for _, state := range levels.AssetAnimationStates("keen") {
+			// Sit and stand are transitions into/out of the selectable think state.
+			for _, state := range append(levels.AssetAnimationStates("keen"), levels.StateSit, levels.StateStand) {
 				keen_clips[state] = animations.ClipID("shared/clip/character/keen_" + state)
 			}
 			inst, err := presentation.AddSkinnedInstance(renderer, store, "shared/mesh/character/keen_skinned", keen_clips)
@@ -504,6 +526,7 @@ func NewVisual(store *assets.Store, renderer *vulkan.Renderer, actor *session.Ac
 				inst.SetPaused(true)
 				inst.SetPortalOnly(is_local_portal)
 				v.keen = inst
+				v.modelScale, v.modelOffsetY = scales.KeenScale, scales.KeenOffsetY
 				v.portalOnly = is_local_portal
 				attachRig(store, v, "shared/mesh/character/keen_skinned", keenRigSpec(scales.KeenScale), "")
 				gun_inst, err := presentation.AddMeshInstance(renderer, store, "shared/mesh/item/gun")
@@ -569,13 +592,15 @@ func NewVisual(store *assets.Store, renderer *vulkan.Renderer, actor *session.Ac
 				inst.SetClip(levels.StateIdle)
 				if actor.Kind == session.KindRobot {
 					v.robot = inst
+					v.modelScale, v.modelOffsetY = scales.RobotScale, scales.RobotOffset
 					break
 				}
 				v.vorticon = inst
+				v.modelScale, v.modelOffsetY = scales.VorticonScale, scales.VorticonOffset
 				spec := vorticonRigSpec(scales.VorticonScale)
 				spec.Name = name
 				v.dieDuration = alienDeathDuration(store, actor.Kind)
-				attachRig(store, v, mesh, spec, clips["idle"])
+				attachRig(store, v, mesh, spec, "")
 
 			} else {
 				return nil, fmt.Errorf("arena.NewVisual: Add %s visual: %w", name, err)

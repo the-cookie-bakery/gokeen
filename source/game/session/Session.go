@@ -693,7 +693,13 @@ func (s *Session) botCommand(a *Actor, dt float32) Command {
 		if (dist_horiz <= YorpAttackRange*0.82 && absf(dy) < 1.4) == false {
 
 			desired := s.botNavDirection(a, target, dt)
-			return botMoveCommand(target_yaw, desired)
+			cmd := botMoveCommand(target_yaw, desired)
+			if a.Grounded && a.leapCooldown <= 0 && dist_horiz > 2.4 && dist_horiz < 4.2 &&
+				absf(dy) < 1 && s.hasClearShot(a.Eye(), target.Center(), dist_horiz) {
+				cmd.Jump = true
+				a.leapCooldown = 1.6
+			}
+			return cmd
 
 		} else {
 			return Command{Yaw: target_yaw}
@@ -2137,6 +2143,12 @@ func (s *Session) configureLevelEntities(level *levels.Level, entry_spawn string
 		}
 		if d.DestPos == nil {
 
+			if d.Link == "" && d.ExitPos != nil {
+				if d.Cooldown < 0 {
+					d.Cooldown = 0
+				}
+				return // exit-only gateway: arrival point for another door
+			}
 			link_err = fmt.Errorf("session.Session.ConfigureLevelEntities: Transport door %q has no destination", d.ID)
 			return
 
@@ -2206,6 +2218,7 @@ func (s *Session) Doors() []DoorView {
 				ID: d.ID, Position: d.Position, Yaw: d.Yaw,
 				Volume: d.Volume, Radius: d.Radius, Link: d.Link,
 				DestPos: dest, DestYaw: d.DestYaw,
+				Transport: d.Kind == components.DoorTransport,
 			})
 
 		})
@@ -2407,7 +2420,7 @@ func (s *Session) updateLevelTriggers(dt float32) {
 
 			inside := false
 			if d.Kind == components.DoorTransport {
-				inside = insideDoorTrigger(a.Position, d)
+				inside = insideDoorTrigger(a.Position, AimDirection(a.Yaw, 0), d)
 			} else if has_physics == true {
 				inside = point_hits[entity_id]
 			} else {

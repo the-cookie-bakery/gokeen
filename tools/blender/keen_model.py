@@ -84,6 +84,9 @@ def mat(k, c, rough=0.52, metal=0, emit=0):
 for k, c in {
     "skin": "ffbdb8",
     "shirt": "da1fc4",
+    "book_cover": "aa1022",
+    "book_trim": "ffd260",
+    "paper": "fff5dc",
     "jeans": "463592",
     "gear_dark": "443c43",
     "shoe_red": "c71623",
@@ -361,6 +364,8 @@ for s in [-1, 1]:
             box(q @ V((0, -125, 395)), (51, 26, 56), B, 11, q)
 for x in [-57, 57]:
     box((x, -120, 397), (9, 9, 23), T, 3, R(x / 4))
+pose["Holster"] = chest
+setup("gear", "Holster", slim @ rot(-9))
 box((-200, -45, 302), (35, 46, 74), B, 16, R(24, "Y"))
 tube([(-32, -144, 398), (-74, -147, 361), (-190, -104, 309), (-218, -61, 310)], [17, 18, 19, 21], B)
 setup("jeans", "PelvisC", slim)
@@ -375,7 +380,7 @@ for side, s in [("L", 1), ("R", -1)]:
 
     def leg(v, k=knee.z, sd=side):
         if v.z < 160:
-            return blend("Ankle" + sd, "Knee" + sd, (v.z - 105) / 55)
+            return blend("Ankle" + sd, "Knee" + sd, (v.z - 101) / 59)
         return (
             blend("Knee" + sd, "Pelvis" + sd, (v.z - k + 42) / 84)
             if v.z < 340
@@ -386,12 +391,12 @@ for side, s in [("L", 1), ("R", -1)]:
     rows = []
     seam = []
     for z, r in [
-        (78, 77),
-        (84, 91),
-        (96, 88),
-        (111, 82),
-        (118, 87),
-        (131, 78),
+        (91, 48),
+        (100, 54),
+        (116, 59),
+        (127, 70),
+        (135, 77),
+        (143, 74),
         (178, 71),
         (221, 69),
         (248, 73),
@@ -462,19 +467,7 @@ for side, s in [("L", 1), ("R", -1)]:
         for x in [-71, 71]:
             ell((x, y, 109 + (y + 76) * 0.18), (6, 8, 8), T, n=14)
     a, e, w, h = map(at, ["Shoulder", "Elbow", "Wrist", "Hand"])
-    forearm = (w - e).normalized()
     upper_arm = (e - a).normalized()
-    setup(
-        "body",
-        lambda v, sd=side, p=e, d=forearm: blend("Shoulder" + sd, "Elbow" + sd, ((v - p).dot(d) + 37) / 74),
-    )
-    tube(
-        [a, a.lerp(e, 0.55), a.lerp(e, 0.89), e, e.lerp(w, 0.13), e.lerp(w, 0.44), w, w.lerp(h, 0.36)],
-        [47, 44, 40, 41, 43, 38, 26, 25],
-        K,
-        28,
-        2,
-    )
     setup(
         "shirt",
         lambda v, sd=side, p=a, d=upper_arm: blend("ShoulderC", "Shoulder" + sd, ((v - p).dot(d) + 19) / 78),
@@ -486,6 +479,32 @@ for side, s in [("L", 1), ("R", -1)]:
         32,
         2,
     )
+    # Build the arm directly in bind space. Inverting the portrait's folded
+    # right elbow produces a near-singular blend at the joint.
+    a, e, w, h = [rest[n + side][0] for n in ("Shoulder", "Elbow", "Wrist", "Hand")]
+    axis = (w - a).normalized()
+    setup("arms", lambda v, sd=side, p=e, d=axis:
+          blend("Shoulder" + sd, "Elbow" + sd, ((v - p).dot(d) + 31) / 62))
+    tube([a, a.lerp(e, .55), a.lerp(e, .86), e, e.lerp(w, .14),
+          e.lerp(w, .48), w, w.lerp(h, .36)],
+         [45, 43, 39, 39, 40, 36, 26, 24], K, 28, 2)
+
+# The two covers and a turning leaf share the same hinge. All three are
+# weighted to dedicated prop bones, independent of the pistol attachment.
+for side, sign in (("L", 1), ("R", -1)):
+    setup("book", "Book" + side, tr((0, 0, 504)))
+    box((sign * 85, -10, 0), (85, 5, 111), "book_cover", 4)
+    box((sign * 85, 2, 0), (80, 8, 104), "paper", 3)
+    box((sign * 7, -13, 0), (7, 5, 111), "book_cover", 3)
+    for z in (-94, 94):
+        box((sign * 88, -16, z), (70, 1, 2), "book_trim", 0)
+    for z in range(-72, 81, 16):
+        box((sign * 86, 11, z), (57 if z != -72 else 33, 1, 1.5), B, 0)
+    if side == "R":
+        box((-85, -16, 23), (25, 1, 25), "book_trim", 1, R(45, "Y"))
+        box((-85, -18, 23), (16, 1, 16), "book_cover", 1, R(45, "Y"))
+setup("book", "Page", tr((0, 0, 504)))
+box((83, 12, 0), (79, 1, 102), "paper", 1)
 setup("watch", "ElbowL")
 tube([(246, -24, 443), (248, -26, 438), (252, -28, 400), (252, -28, 396)], [38, 41, 40, 36], B, 32)
 q = R(48)
@@ -798,15 +817,12 @@ for name, lst in parts.items():
         for v in me.vertices:
             p = sp @ v.co
             ws = j(v.co) if callable(j) else {j: 1}
-            if len(ws) == 1:
+            if name in ("arms", "book"):
+                q = p
+            elif len(ws) == 1:
                 q = pose[next(iter(ws))].inverted() @ p
             else:
                 q = sum((pose[k] * w for k, w in ws.items()), M.Identity(4) * 0).inverted() @ p
-                if "ElbowR" in ws and min(ws.values()) > 0.001:
-                    jnt = rest["ElbowR"][0]
-                    d = q - jnt
-                    if d.length > 47:
-                        q = jnt + d.normalized() * (47 + 0.2 * (d.length - 47))
             verts.append(q / U)
             weights.append(ws)
         for i, m in enumerate(me.materials):

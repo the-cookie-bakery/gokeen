@@ -25,8 +25,8 @@ func keenRigSpec(scale float32) animations.RigSpec {
 		CycleDistance: 1.10, Stance: 0.56,
 		BaseDrop: 0.070, BobAmp: 0.030, Lift: 0.140, StrideMax: 0.300,
 		SideSway: 0.015, Lean: 0.12, Twist: 0.10, Roll: 0.050,
-		LandingDrop: 0.120, LandingArm: 0.45, LandingDuration: 0.30,
-		JumpLift: 0.200, JumpBack: 0.080, JumpSpeed: 9.5, CanJump: true,
+		LandingDrop: 0.049, LandingDuration: 8.0 / 30,
+		JumpLift: 0.124, JumpBack: 0.032, JumpSpeed: 9.5, CanJump: true,
 		ForwardSign: -1, // Blender mesh faces -Y, which maps to engine +Z
 	}
 }

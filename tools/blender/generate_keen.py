@@ -12,7 +12,7 @@ import sys
 import tempfile
 import zlib
 from math import pi, sin, cos, sqrt
-from mathutils import Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 import numpy as np
 
@@ -676,22 +676,29 @@ def create_actions(asset, rig, clip_specs):
             for pb in arm.pose.bones:
                 pb.rotation_euler = (0, 0, 0)
                 pb.location = (0, 0, 0)
-                pb.scale = (1, 1, 1)
+                pb.scale = (0.01,) * 3 if pb.name in BOOK_BONES else (1, 1, 1)
             for bone_name, tr in pose.items():
                 pb = arm.pose.bones.get(bone_name)
                 if pb is None:
                     continue
-                pb.rotation_euler = tr.get("rot", (0, 0, 0))
+                # Model-space joint deltas must account for the final rig's bone roll.
+                axes = pb.bone.matrix_local.to_3x3()
+                delta = tr["matrix"] if "matrix" in tr else Euler(tr.get("rot", (0, 0, 0))).to_matrix()
+                pb.rotation_euler = (axes.transposed() @ delta @ axes).to_euler()
                 pb.location = tr.get("loc", (0, 0, 0))
+                if "scale" in tr:
+                    pb.scale = (tr["scale"],) * 3
             for pb in arm.pose.bones:
                 pb.keyframe_insert(data_path="rotation_euler", frame=f)
                 pb.keyframe_insert(data_path="location", frame=f)
+                if pb.name in BOOK_BONES:
+                    pb.keyframe_insert(data_path="scale", frame=f)
         action.use_fake_user = True
     arm.animation_data.action = None
     for pb in arm.pose.bones:
         pb.rotation_euler = (0, 0, 0)
         pb.location = (0, 0, 0)
-        pb.scale = (1, 1, 1)
+        pb.scale = (0.01,) * 3 if pb.name in BOOK_BONES else (1, 1, 1)
     bpy.ops.object.mode_set(mode="OBJECT")
     arm.select_set(False)
 
@@ -741,6 +748,7 @@ ANK_R = (-0.095, 0.0, 0.090)
 BALL_R = (-0.095, -0.055, 0.070)
 TOE_R = (-0.095, -0.165, 0.055)
 
+BOOK_BONES = ("BookL", "BookR", "Page")
 BONES = [
     ("ROOT", (0, 0, 0.0), (0, 0, 0.12), None, False),
     ("PelvisC", (0, 0, 0.89), (0, 0, 1.01), "ROOT", True),
@@ -764,6 +772,8 @@ BONES = [
     ("KneeR", KNEE_R, ANK_R, "PelvisR", True),
     ("AnkleR", ANK_R, BALL_R, "KneeR", True),
     ("FootR", BALL_R, TOE_R, "AnkleR", True),
+    ("Holster", (-.17, 0, .54), (-.17, 0, .4), "PelvisC", True),
+    *((name, (0, 0, .7), (0, 0, .8), "ROOT", True) for name in BOOK_BONES),
 ]
 BONE_BY_NAME = {name: (head, tail) for (name, head, tail, _p, _d) in BONES}
 
@@ -1382,7 +1392,7 @@ def wave(t, phase=0.0, cycles=1.0):
     return sin(2 * pi * cycles * t + phase)
 
 
-def keen_pose(kind):
+def keen_pose(kind, rig=None):
     def fn(t, f, frames):
         p = {}
         if kind in ("walk", "run"):
@@ -1413,60 +1423,87 @@ def keen_pose(kind):
             p["ShoulderR"] = {"rot": (-0.035 * s, 0, 0)}
             p["Head"] = {"rot": (0.015 * wave(t, pi / 2), 0, 0.018 * s)}
         elif kind == "land":
-            tuck = sin(pi * t)
-            p["PelvisC"] = {"loc": (0, 0, -0.045 * tuck), "rot": (0.10 * tuck, 0, 0)}
-            p["PelvisL"] = {"rot": (-0.30 * tuck, 0, 0)}
-            p["PelvisR"] = {"rot": (0.26 * tuck, 0, 0)}
-            p["KneeL"] = {"rot": (0.50 * tuck, 0, 0)}
-            p["KneeR"] = {"rot": (0.42 * tuck, 0, 0)}
+            # Absorb impact in the first two frames, then unfold on planted feet.
+            phase = min(t / .25, (1 - t) / .75)
+            tuck = phase * phase * (3 - 2 * phase)
+            p["PelvisC"] = {"loc": (0, -0.049 * tuck * tuck, 0), "rot": (0.10 * tuck, 0, 0)}
+            for side in ("L", "R"):
+                p["Pelvis" + side] = {"rot": (-0.50 * tuck, 0, 0)}
+                p["Knee" + side] = {"rot": (0.80 * tuck, 0, 0)}
+                p["Ankle" + side] = {"rot": (-0.40 * tuck, 0, 0)}
             p["Spine"] = {"rot": (0.08 * tuck, 0, 0)}
-            p["ShoulderL"] = {"rot": (0.35 * tuck, 0, 0.18 * tuck)}
+            p["ShoulderL"] = {"rot": (-0.38 * tuck, 0, 0)}
+            p["ElbowL"] = {"rot": (-0.25 * tuck, 0, 0)}
             p["ShoulderR"] = {"rot": (-0.28 * tuck, 0, -0.14 * tuck)}
             p["Head"] = {"rot": (-0.06 * tuck, 0, 0)}
-        elif kind == "hurt":
-            flinch = sin(pi * min(1.0, t * 1.5))
-            p["PelvisC"] = {
-                "loc": (0, 0.02 * flinch, -0.01 * flinch),
-                "rot": (0.10 * flinch, 0, 0.06 * flinch),
-            }
-            p["Spine"] = {"rot": (-0.16 * flinch, 0, 0.10 * flinch)}
-            p["Head"] = {"rot": (-0.10 * flinch, 0, 0.14 * flinch)}
-            p["ShoulderL"] = {"rot": (-0.20 * flinch, 0, 0.18 * flinch)}
-            p["ShoulderR"] = {"rot": (0.16 * flinch, 0, -0.12 * flinch)}
-            p["ElbowL"] = {"rot": (-0.18 * flinch, 0, 0)}
-        elif kind == "attack":
-            kick = sin(pi * min(1.0, t * 2.0)) * max(0.0, 1.0 - t * 1.6)
-            p["Spine"] = {"rot": (-0.04 * kick, 0, 0)}
-            p["ShoulderR"] = {"rot": (-0.08 * kick, 0, 0)}
-            p["ElbowR"] = {"rot": (-0.28 * kick, 0, 0)}
-            p["HandR"] = {"rot": (0.30 * kick, 0, 0)}
-            p["Head"] = {"rot": (0.05 * kick, 0, 0)}
+        elif kind in ("aim", "attack", "hurt"):
+            kick = sin(pi * min(1.0, t * 2.0)) if kind == "attack" else 0
+            breath = 0.012 * wave(t) if kind == "aim" else 0
+            p["Spine"] = {"rot": (0.06 + breath - 0.06 * kick, 0, 0)}
+            p["ShoulderR"] = {"rot": (-1.25 - 0.12 * kick, 0, 0)}
+            p["ElbowR"] = {"rot": (-0.39 - 0.14 * kick, 0, 0)}
+            p["HandR"] = {"rot": (0.14 * kick, 0, 0)}
+            p["Head"] = {"rot": (-0.06 - breath + 0.05 * kick, 0, 0)}
+            if kind == "hurt":
+                # Snap into guard, hold through impact, then return to aim.
+                ramp = min(1, t / .29, (1 - t) / .5)
+                guard = ramp * ramp * (3 - 2 * ramp)
+                spine = .06 - .33 * guard
+                twist = .48 * guard
+                p["Spine"] = {"rot": (spine, 0, 0)}
+                p["ShoulderC"] = {"rot": (0, 0, twist)}
+                p["Head"] = {"rot": (-.06 + .39 * guard, 0, -.60 * guard)}
+                p["ShoulderL"] = {"rot": (-.34 * guard, 0, .20 * guard)}
+                p["ElbowL"] = {"rot": (-.38 * guard, 0, 0)}
+                # Solve the raised guard from the wrist target so the
+                # forearm holds about 80 degrees above horizontal.
+                if rig is not None:
+                    bones = rig.data.bones
+                    chest = Euler((.06 - .33, 0, 0)).to_matrix() @ Matrix.Rotation(.48, 3, "Z")
+                    pivot = bones["Spine"].head_local
+                    shoulder = pivot + chest @ (bones["ShoulderR"].head_local - pivot)
+                    target = Vector((-.07, -.20, 1.06))
+                    ray = target - shoulder
+                    a, b = bones["ShoulderR"], bones["ElbowR"]
+                    distance = max(abs(a.length - b.length) + .0001, min(ray.length, a.length + b.length - .0001))
+                    axis = ray.normalized()
+                    along = (a.length ** 2 - b.length ** 2 + distance ** 2) / (2 * distance)
+                    pole = Vector((.4, -1, 0))
+                    normal = (pole - axis * pole.dot(axis)).normalized()
+                    joint = axis * along + normal * sqrt(max(0, a.length ** 2 - along ** 2))
+                    q1 = (a.tail_local - a.head_local).rotation_difference(joint)
+                    q2 = (b.tail_local - b.head_local).rotation_difference(axis * distance - joint)
+                    upper_goal = chest.transposed() @ q1.to_matrix()
+                    lower_goal = q1.inverted() @ q2
+                    upper = Euler((-1.25, 0, 0)).to_matrix().to_quaternion().slerp(upper_goal.to_quaternion(), guard).to_matrix()
+                    lower = Euler((-.39, 0, 0)).to_matrix().to_quaternion().slerp(lower_goal, guard).to_matrix()
+                    p["ShoulderR"] = {"matrix": upper}
+                    p["ElbowR"] = {"matrix": lower}
+                # Roll the pistol outboard to clear the helmet brim.
+                p["WristR"] = {"rot": (0, 0, -1.38 * guard)}
         elif kind == "jump":
-            tuck = sin(pi * t)
-            p["PelvisC"] = {
-                "loc": (0, 0, 0.05 * tuck),
-                "rot": (0.05 + 0.10 * tuck, 0, 0),
-            }
-            p["PelvisL"] = {"rot": (-0.35 * tuck, 0, 0)}
-            p["PelvisR"] = {"rot": (0.28 * tuck, 0, 0)}
-            p["KneeL"] = {"rot": (0.55 * tuck, 0, 0)}
-            p["KneeR"] = {"rot": (0.42 * tuck, 0, 0)}
-            p["ShoulderL"] = {"rot": (0.55 * tuck, 0, 0.25 * tuck)}
-            p["ShoulderR"] = {"rot": (-0.18 * tuck, 0, -0.10 * tuck)}
+            # Physics supplies the arc. Bend in the forward plane and
+            # extend both legs before contact, with the free arm in front.
+            tuck = sin(pi * t) ** 2
+            p["PelvisC"] = {"rot": (0.08 * tuck, 0, 0)}
+            for side in ("L", "R"):
+                p["Pelvis" + side] = {"rot": (-0.69 * tuck, 0, 0)}
+                p["Knee" + side] = {"rot": (1.38 * tuck, 0, 0)}
+                p["Ankle" + side] = {"rot": (-0.77 * tuck, 0, 0)}
+            p["ShoulderL"] = {"rot": (-0.47 * tuck, 0, 0)}
+            p["ElbowL"] = {"rot": (-0.48 * tuck, 0, 0)}
+            p["ShoulderR"] = {"rot": (-0.18 * tuck, 0, 0)}
             p["Head"] = {"rot": (-0.08 * tuck, 0, 0)}
-        elif kind == "die":
-            fall = t * t
+        elif kind in ("die", "dead"):
+            fall = t * t if kind == "die" else 1.0
             p["ROOT"] = {
-                "loc": (0, 0, 0.10 * fall),
-                "rot": (-1.35 * fall, 0, 0.18 * fall),
+                "loc": (0, 0.235 * fall, 0),
+                "rot": (-pi / 2 * fall, 0, 0),
             }
-            p["Spine"] = {"rot": (0.16 * fall, 0, 0)}
-            p["ShoulderC"] = {"rot": (0.12 * fall, 0, 0)}
-            p["ShoulderL"] = {"rot": (0.75 * fall, 0, 0.35 * fall)}
-            p["ElbowL"] = {"rot": (0.45 * fall, 0, 0)}
-            p["ShoulderR"] = {"rot": (0.55 * fall, 0, -0.35 * fall)}
-            p["ElbowR"] = {"rot": (0.35 * fall, 0, 0)}
-            p["PelvisL"] = {"rot": (0.25 * fall, 0, 0)}
+            p["Spine"] = {"rot": (0.04 * fall, 0, 0)}
+            p["ShoulderL"] = {"rot": (0.25 * fall, -0.42 * fall, 0)}
+            p["ShoulderR"] = {"rot": (0.24 * fall, 0.50 * fall, 0)}
+            p["PelvisL"] = {"rot": (-0.16 * fall, 0, 0)}
             p["PelvisR"] = {"rot": (-0.22 * fall, 0, 0)}
             p["KneeL"] = {"rot": (0.38 * fall, 0, 0)}
             p["KneeR"] = {"rot": (0.22 * fall, 0, 0)}
@@ -1577,6 +1614,91 @@ def make_palette(asset):
     return mats
 
 
+def reading_pose(rig, state):
+    """Bake a reversible sit/stand and a looping seated reading pose."""
+    bones = rig.data.bones
+
+    def ease(t):
+        x = max(0, min(1, t))
+        return x * x * (3 - 2 * x)
+
+    def pose(t, frame, frames):
+        reading = state == "think"
+        u = 1 if reading else t if state == "sit" else 1 - t
+        sit = ease((u - .08) / .64)
+        draw = ease((u - .53) / .32)
+        opening = ease((u - .72) / .28)
+        breath = sin(4 * pi * t) if reading else 0
+        scan = sin(6 * pi * t) if reading else 0
+        turn = ease((t - .70) / .17) if reading and t < .95 else 0
+        p = {}
+        drop = .451 * sit
+        p["PelvisC"] = {"loc": (0, -drop, 0)}
+        p["Holster"] = {"rot": (1.51 * sit, 0, 0), "loc": (0, -.109 * sit, 0)}
+        lean = .06 + .20 * sin(pi * sit) + .008 * breath
+        p["Spine"] = {"rot": (lean, 0, 0)}
+        p["Head"] = {"rot": (.28 * sit - .06 + .02 * breath, 0, .085 * scan)}
+
+        def bend(upper, lower, start, end, pole, parent, weight=1):
+            # Two-link solve in model axes. The pole steers knees forward
+            # and elbows down, with fixed bone lengths throughout the fold.
+            a, b = bones[upper], bones[lower]
+            ray = end - start
+            distance = max(abs(a.length - b.length) + .0001, min(ray.length, a.length + b.length - .0001))
+            axis = ray.normalized()
+            along = (a.length ** 2 - b.length ** 2 + distance ** 2) / (2 * distance)
+            normal = (pole - axis * pole.dot(axis)).normalized()
+            joint = axis * along + normal * sqrt(max(0, a.length ** 2 - along ** 2))
+            q1 = (a.tail_local - a.head_local).rotation_difference(joint)
+            q2 = (b.tail_local - b.head_local).rotation_difference(axis * distance - joint)
+            p[upper] = {"matrix": Quaternion().slerp(parent.inverted() @ q1, weight).to_matrix()}
+            p[lower] = {"matrix": Quaternion().slerp(q1.inverted() @ q2, weight).to_matrix()}
+            return q2
+
+        for side, sign in (("L", 1), ("R", -1)):
+            hip = bones["Pelvis" + side].head_local - Vector((0, 0, drop))
+            foot = bones["Ankle" + side].head_local
+            # Slide both heels forward as the hips lower. Keep the soles
+            # level and the knees slightly bent above the seated hips.
+            target = Vector((.15 * sign, -.381, foot.z))
+            ankle = foot.lerp(target, sit)
+            leg = bend("Pelvis" + side, "Knee" + side, hip, ankle,
+                       Vector((sign * .12, -1, sit)), Quaternion())
+            shoe = Quaternion((0, 0, 1), sign * .10 * sit)
+            p["Ankle" + side] = {"matrix": (leg.inverted() @ shoe).to_matrix()}
+
+            chest = Quaternion((1, 0, 0), lean)
+            spine = bones["Spine"].head_local
+            shoulder = spine + chest @ (bones["Shoulder" + side].head_local - spine)
+            shoulder.z -= drop
+            reach = ease((u - .23) / .47)
+            # Sweep around the raised knees before reaching into the lap.
+            width = .116 + .11 * opening + .19 * sin(pi * reach)
+            wrist = Vector((sign * width, -.26, .431 + .006 * breath))
+            arm = bend("Shoulder" + side, "Elbow" + side, shoulder, wrist,
+                       Vector((sign * .48, .1, -1)), chest, reach)
+            hand = Quaternion((1, 0, 0), -1.79)
+            p["Wrist" + side] = {"matrix": Quaternion().slerp(arm.inverted() @ hand, reach).to_matrix()}
+
+        # A closed book emerges from the lap and opens toward the reader.
+        # The turning leaf is hidden inside the page block as the loop resets.
+        angle = 1.48 - 1.18 * opening
+        for name, yaw in (("BookL", angle), ("BookR", -angle),
+                          ("Page", angle + (pi - 2 * angle) * turn)):
+            scale = .01 + .99 * draw
+            if name == "Page":
+                fade = min(ease((t - .66) / .05), ease((.92 - t) / .05))
+                scale = .01 + (scale - .01) * fade if reading else .01
+            p[name] = {
+                "matrix": Matrix.Rotation(-.23, 3, "X") @ Matrix.Rotation(yaw, 3, "Z"),
+                "loc": (0, -.209 * draw + .006 * breath, .421 * draw),
+                "scale": scale,
+            }
+        return p
+
+    return pose
+
+
 def build_keen(asset):
     scene, export, source = reset_scene(asset)
     make_palette(asset)
@@ -1588,19 +1710,23 @@ def build_keen(asset):
 
     clips = {
         "idle": (48, True, keen_pose("idle")),
+        "sit": (36, False, reading_pose(rig, "sit")),
+        "think": (150, True, reading_pose(rig, "think")),
+        "stand": (18, False, reading_pose(rig, "stand")),
         "walk": (20, True, keen_pose("walk")),
         "run": (16, True, keen_pose("run")),
+        "aim": (36, True, keen_pose("aim")),
         "attack": (12, False, keen_pose("attack")),
-        "jump": (18, False, keen_pose("jump")),
-        "land": (10, False, keen_pose("land")),
-        "hurt": (14, False, keen_pose("hurt")),
+        "jump": (22, False, keen_pose("jump")),
+        "land": (8, False, keen_pose("land")),
+        "hurt": (14, False, keen_pose("hurt", rig)),
         "die": (30, False, keen_pose("die")),
+        "dead": (24, True, keen_pose("dead")),
     }
     clip_manifest = {
         name: {"loop": loop, "id": "shared/clip/character/keen_" + name, "name": name}
         for name, (_, loop, _) in clips.items()
     }
-    create_actions(asset, rig, clips)
     manifest = {
         "format_version": 1,
         "asset": asset,
@@ -1636,6 +1762,7 @@ def build_keen(asset):
     }
     add_manifest(asset, manifest)
     runpy.run_path(os.path.join(os.path.dirname(__file__), "keen_model.py"))
+    create_actions(asset, rig, clips)
     return save_blend(asset)
 
 

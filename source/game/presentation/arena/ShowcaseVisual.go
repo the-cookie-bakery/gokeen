@@ -5,7 +5,6 @@ import maths "gokeen/engine/mathematics"
 import "gokeen/engine/renderers/vulkan"
 import "gokeen/game/session"
 import "gokeen/levels"
-import "math"
 
 // ShowcaseVisual owns one display-only character visual.
 type ShowcaseVisual struct {
@@ -38,16 +37,8 @@ func NewShowcaseVisual(store *assets.Store, renderer *vulkan.Renderer, scales Sc
 			Visual: visual, Actor: actor, Kind: spec.Kind, State: state,
 			Scales: scales, Elapsed: spec.Phase,
 		}
-		if sc.Kind == session.KindKeen {
-
-			sc.Actor.Alive = state != "die"
-			sc.applyKeenState(0)
-
-		} else {
-
-			sc.applyEnemyState(spec.Phase)
-
-		}
+		sc.Actor.Alive = state != levels.StateDie && state != levels.StateDead
+		sc.applyState(spec.Phase)
 		return sc, nil
 
 	} else {
@@ -66,62 +57,17 @@ func (s *ShowcaseVisual) ActorRef() *session.Actor {
 
 }
 
-func (s *ShowcaseVisual) applyKeenState(dt float32) {
-
-	a := s.Actor
-	v := s.Visual
-	a.Velocity = maths.Vec3{}
-	switch s.State {
-
-	case levels.StateWalk:
-		a.Alive = true
-		a.Grounded = true
-		forward_x := float32(math.Sin(float64(a.Yaw)))
-		forward_z := -float32(math.Cos(float64(a.Yaw)))
-		a.Velocity = maths.V3(forward_x*2.4, 0, forward_z*2.4)
-
-	case levels.StateJump:
-		a.Alive = true
-		a.Grounded = false
-		a.Velocity = maths.V3(0, 3.0+2.5*float32(math.Sin(float64(s.Elapsed)*4.0)), 0)
-
-	case levels.StateAttack:
-		a.Alive = true
-		a.Grounded = true
-		phase := float32(math.Mod(float64(s.Elapsed), 0.45))
-		if phase < 0.12 {
-
-			v.fireTtl = 0.16
-
-		} else {
-
-			v.fireTtl = 0
-
-		}
-
-	case levels.StateDie:
-		a.Alive = false
-		a.Grounded = true
-
-	default:
-		a.Alive = true
-		a.Grounded = true
-		v.fireTtl = 0
-
-	}
-	if dt > 0 {
-		updateKeenVisual(v, s.Scales.KeenScale, s.Scales.KeenOffsetY, dt)
-	}
-
-}
-
-func (s *ShowcaseVisual) applyEnemyState(phase float32) {
+func (s *ShowcaseVisual) applyState(phase float32) {
 
 	v := s.Visual
 	var inst *vulkan.SkinnedInstance
 	scale := float32(1)
 	offset := float32(0)
 	switch s.Kind {
+
+	case session.KindKeen:
+		inst = v.keen
+		scale, offset = s.Scales.KeenScale, s.Scales.KeenOffsetY
 
 	case session.KindYorp:
 		inst = v.yorp
@@ -144,14 +90,16 @@ func (s *ShowcaseVisual) applyEnemyState(phase float32) {
 		inst.ClearLocalPose()
 		inst.SetPaused(false)
 		inst.SetClip(s.State)
-		if phase > 0 {
-			inst.Update(phase)
-		}
+		inst.Update(phase)
 		rot := actorVisualRotation(s.Actor)
 		model := maths.M4Translate(s.Actor.Position.Add(maths.V3(0, offset, 0))).
 			Mul(maths.M4Rotation(rot)).
 			Mul(maths.M4Scale(maths.V3(scale, scale, scale)))
 		inst.SetTransform(model)
+		if s.Kind == session.KindKeen {
+			hurt := s.State == levels.StateHurt
+			v.placeKeenGun(model, hurt || s.State == levels.StateAim || s.State == levels.StateAttack, hurt)
+		}
 
 	}
 
@@ -164,13 +112,5 @@ func (s *ShowcaseVisual) Update(dt float32) {
 		return
 	}
 	s.Elapsed += dt
-	if s.Kind == session.KindKeen {
-
-		s.applyKeenState(dt)
-		return
-
-	} else {
-
-		s.applyEnemyState(dt)
-	}
+	s.applyState(dt)
 }

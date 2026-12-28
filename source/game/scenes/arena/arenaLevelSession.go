@@ -51,7 +51,7 @@ func newLevelSession(host Host, level *levels.Level, players []session.PlayerCon
 						v, err := arenaPres.NewVisual(store, renderer, a, local_portal, scales)
 						if err == nil {
 
-							if local_portal && a.Kind == session.KindKeen {
+							if a.Kind == session.KindKeen && a.Owner == 0 {
 								local_visual = v
 							}
 							visuals = append(visuals, v)
@@ -278,6 +278,7 @@ func (s *arenaLevelSession) Step(dt float32) error {
 			s.hostNet.ApplyRemoteInputs(s.sim)
 		}
 		if s.human != nil && s.human.Alive {
+			s.localVisual.NoteKeenInput(cmd)
 			s.sim.SetCommand(0, cmd)
 		} else {
 			s.sim.SetCommand(0, session.Command{})
@@ -313,7 +314,17 @@ func (s *arenaLevelSession) Step(dt float32) error {
 		}
 		arenaPres.HandleEvents(events, &s.hud, s.tracers, s.human)
 		s.audio.HandleEvents(events, s.localID, 0, s.kindLookup)
-		arenaPres.HandleFX(s.fxSys, s.world, events, s.localID, s.kindLookup, g.Settings().Gore)
+		muzzles := arenaPres.MuzzleResolver{
+			VisualOf: func(id session.ActorID) *arenaPres.Visual {
+				for _, v := range s.visuals {
+					if v.ActorRef() != nil && v.ActorRef().ID == id {
+						return v
+					}
+				}
+				return nil
+			},
+		}
+		arenaPres.HandleFX(s.fxSys, s.world, events, s.localID, s.kindLookup, muzzles, g.Settings().Gore)
 		for _, request := range s.sim.TakeCameraRequests() {
 
 			s.camera.Controller.ApplyRequest(request)
@@ -449,9 +460,15 @@ func (s *arenaLevelSession) Render(alpha float32, dt float32) error {
 			g.Renderer().SetFX(s.fxSys.Additive, s.fxSys.Alpha)
 			g.Renderer().SetBlood(s.fxSys.Blood)
 			arenaPres.UpdateMechanics(g.Renderer(), s.sim.Elevators(), s.sim.Doors(), s.sim.KeyDoors(), s.sim.Pickups(), eye, aim, cam_up, w, h, s.mechVisuals, s.fxSys, dt)
-			if s.inspect == nil && s.human.Alive && s.camera.Controller.Mode() != engcamera.ModeThirdPerson {
-				s.gunInst.SetTransform(s.vm.Transform(eye, aim, right, cam_up))
-			} else {
+			show_gun := s.inspect == nil && s.human.Alive && s.camera.Controller.Mode() != engcamera.ModeThirdPerson && s.localVisual != nil
+			if show_gun {
+				if model, ok := s.localVisual.KeenGunModel(); ok {
+					s.gunInst.SetTransform(model)
+				} else {
+					show_gun = false
+				}
+			}
+			if !show_gun {
 				s.gunInst.SetTransform(maths.M4Scale(maths.Vec3{}))
 			}
 

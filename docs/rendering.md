@@ -90,8 +90,10 @@ and portal-aware hitscan/bullets.
     portals and incorrectly turning them into shimmer planes.
 - Candidate links are frustum-tested against the current view camera and sorted
   nearest-first.
-- A portal surface with no child view (depth/budget exhausted) uses the shimmer
-  fallback.
+- A portal surface gets a real destination view only when the view camera is on
+  the portal's front side. Back-facing surfaces and surfaces with no child view
+  (depth/budget exhausted) use the shimmer fallback. Backside portals still emit
+  their surface quad, so the shimmer covers the opening.
 - Children are flattened in postorder; each view target index is referenced by
   its parent's portal surface.
 

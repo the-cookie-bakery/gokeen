@@ -36,6 +36,56 @@ func finitePose(pose animations.Pose) bool {
 
 }
 
+func TestGargEyesKeepSwayingWhileTrackingNearbyTarget(t *testing.T) {
+	store := loadRigStore(t)
+	spec := gargRigSpec(1)
+	rig, sk, ok := buildLocomotionRig(store, "shared/mesh/enemy/garg", spec)
+	if !ok {
+		t.Fatal("missing Garg rig")
+	}
+	scan, err := store.Clip("shared/clip/enemy/garg_think")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var start [2]maths.Vec3
+	var sideways, depth [2]float32
+	const dt = 1.0 / 60
+	for frame := 0; frame < 180; frame++ {
+		target := maths.V3(.2*float32(math.Sin(float64(frame)*.05)), 1.55, 1.7)
+		rig.Update(dt, animations.LocomotionInput{
+			LookDir: target.Sub(maths.V3(0, 1.75, 0)).Normalize(), LookWeight: 1,
+			LookTargetLocal: target, HasLookTarget: true,
+		})
+		local := rig.EvaluateBody(rig.BasePose(&scan, float32(frame)*dt))
+		// Charge lean must be accounted for before solving each pupil.
+		animations.ApplyModelSpaceOffset(local, &sk, "pelvis", maths.QFromEuler(-.16, 0, 0), maths.Vec3{})
+		rig.ApplyEyes(local)
+		if frame < 60 {
+			continue
+		}
+		pose := animations.BuildPose(&sk, local)
+		for i, name := range spec.GazeBones {
+			skin := pose.Skin[animations.BoneIndex(&sk, name)]
+			origin := skin.TransformPoint(spec.GazeOrigins[i])
+			dir := skin.TransformVector(maths.V3(0, 0, 1)).Normalize()
+			if dir.Dot(target.Sub(origin).Normalize()) < .999 {
+				t.Fatalf("%s missed the moving target at frame %d", name, frame)
+			}
+			if frame == 60 {
+				start[i] = origin
+			}
+			delta := origin.Sub(start[i])
+			sideways[i] = max(sideways[i], float32(math.Abs(float64(delta.X))))
+			depth[i] = max(depth[i], float32(math.Abs(float64(delta.Z))))
+		}
+	}
+	for i, name := range spec.GazeBones {
+		if sideways[i] < .035 || depth[i] < .025 {
+			t.Errorf("%s lost sway during focus: lateral=%f depth=%f", name, sideways[i], depth[i])
+		}
+	}
+}
+
 func TestYorpEyeStemCurvesTowardFocusAndScansWhenIdle(t *testing.T) {
 
 	store := loadRigStore(t)

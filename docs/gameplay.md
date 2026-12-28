@@ -144,21 +144,30 @@ portal surface. Default trigger volume is `[2, 3, 2]`; test levels use
 
 Properties:
 
-- `link`: other transport door ID. Entering this door sends the actor to the
-  **linked door's** `exit_position`/`exit_rotation`.
+- `link`: other transport door ID. Entering this source portal sends the actor
+  to the **linked door's** `exit_position`/`exit_rotation`.
 - `target_position` (+ optional `target_rotation`): one-way direct destination.
   Mutually exclusive with `link`. Linked door targets must define
   `exit_position`.
 - `exit_position`/`exit_rotation`: this door's own arrival gateway—where actors
   emerge when arriving through it. Exit is at feet position; the gateway center
   used for rendering is `exit_position.y + door height / 2`.
+- A transport door with only `exit_position`/`exit_rotation` (no `link` or
+  `target_position`) is an exit-only gateway. It draws its frame and shimmer
+  surface but never triggers or accepts travel; this is how a one-way source →
+  destination pair is authored without a reverse route.
 - `cooldown`: optional source-door safety timer in seconds.
 
 Behaviour:
 
-- Portal doors trigger when an actor crosses the aperture plane inside the
-  doorway opening (within a narrow band around the plane), not on touching the
-  outer trigger boundary. Level exits/sublevel doors remain volume triggers.
+- Portal doors trigger only from their front face, while the actor faces into
+  the opening, and within a narrow band on the front side of the aperture
+  plane. Approaching from the backside or backing through the opening does not
+  teleport. Level exits/sublevel doors remain volume triggers.
+- Portal surfaces are one-sided views: the front face shows the destination
+  view, while the backside renders the same bright shimmer fallback used when
+  the recursive view budget is exhausted. Hitscan shots likewise only cross
+  portals from the front side.
 - Teleport clears velocity/momentum/support state, places the actor at the
   destination exit feet position, and rotates facing through the portal pair.
   Walking straight in emerges facing away from the destination door; diagonal
@@ -201,8 +210,34 @@ Core mechanics in `gameplay/session`:
 - Fixed 120 Hz ticks driven by the runtime clock accumulator.
 - Human/bot commands: forward, strafe, yaw, pitch, jump, fire, reload, climb.
 - Actor capsule collision, actor-actor separation, respawn/spawn protection.
-- Enemy bots: Yorp movement/attacks, Garg windup/dash/recover charge and bites.
+- Keen tucks his legs at the apex and extends them on descent. Ground contact
+  plants both feet and starts an eight-frame landing recovery. The first two
+  frames absorb the impact before the walking or running stride resumes.
+- Grounded Yorps leap toward visible targets 2.4–4.2 m away at similar
+  elevation, with a 1.6 s cooldown. They tuck in flight, recover on contact,
+  and deal damage only within melee range. Gargs brace in `aim` during charge
+  windup. They never initiate jumps, but use `jump` and `land` on ledge drops.
+  Garg's stalks sway sideways and in depth even while tracking. Each eye turns
+  toward the same enemy from its own moving position.
+- After 10 seconds idle on the ground, Keen holsters his pistol, sits
+  with both feet in front of him and opens a book. He reads and turns pages until interrupted.
+  WASD or mouse look closes the book and brings him back to a ready stance.
+  Shooting and jumping interrupt immediately. This is a visual idle sequence;
+  movement, hit detection and weapon timing still use normal simulation rules.
+- Laser beams, muzzle flashes and robot plasma bolts spawn from the rendered
+  world pistol or cannon muzzle, including the local player's shots seen
+  through portals. The first-person pistol overlay uses Keen's actual
+  world-space gun transform, so its position and angle match the character and
+  portal reflection. Keen and armed Vorticon hitscan aim/damage still use the
+  authoritative simulation ray.
+- Keen uses authored poses under procedural foot placement, aiming and
+  recoil. A hit interrupts reading and raises his pistol arm to guard his face
+  at roughly 80 degrees from the aim pose, then eases back to aim. His death
+  animation settles into `dead` until respawn. Yorp, Garg and
+  Vorticon falls blend into impact-oriented resting poses before dissolving.
 - The arena always spawns exactly two randomized Vorticons per session.
+  Stationary Vorticons scan in `think` without a target and switch to `aim`
+  when focused: claws raised, pistol leveled, or head drawn back to spit.
   Guards jump high to intercept targets and slash at close range. Ninjas run
   faster and leap into claw strikes. Grunts fire a zap pistol within 16 m.
   The robot patrols and scans until it has line of sight, then fires
@@ -233,9 +268,10 @@ and LAN replication.
 
 - **`arena_duel_test`** — two-team arena duel scenario with PvP rules and bot spawner.
 - **`portal_test`** — two sealed rooms separated by a dividing wall, 4 m tall
-  portal doors, 5 m walls. Front pair: `door_a` ↔ `door_b` connects room 1 and
-  room 2. Spawn-room pair: `door_c` behind spawn ↔ `door_d` on the right wall at
-  90°, so entering/firing through the back door emerges from the right-side
+  portal doors, 5 m walls. Front portal: `door_a` sends room 1 to the exit-only
+  gateway `door_b` in room 2, so the doorway cannot be used backwards.
+  Spawn-room pair: `door_c` behind spawn ↔ `door_d` on the right wall at 90°,
+  so entering/firing through the back door emerges from the right-side
   doorway. This demonstrates seeing the portal-only local Keen model and laser
   beams in portal views.
 - **`elevator_test`** — a rider-activated platform that travels horizontally

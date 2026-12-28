@@ -40,15 +40,32 @@ func updateGargVisual(v *Visual, p gargVisualParams, dt float32, lookup func(ses
 		v.deadExploded = false
 		v.explodePending = false
 		v.deathReady, v.splatterStarted, v.splatterFor, v.dissolve = false, false, 0, 0
-		if v.rig == nil {
+		var scan []maths.Transform
+		if v.rig != nil {
+			look_dir, look_target, look_weight := focusLookInput(a, lookup, p.scale, p.offsetY)
+			v.rig.Update(dt, animations.LocomotionInput{
+				Speed: speed, Airborne: !a.Grounded, LookDir: look_dir, LookWeight: look_weight,
+				LookTargetLocal: look_target, HasLookTarget: look_weight > 0,
+			})
+			scan = arenaIdleBase(v, dt)
+		}
+		if state := v.airState(dt, v.garg.ClipDuration(levels.StateLand)); state != "" {
+			// A Garg can fall off a ledge even though it never initiates a jump.
+			seconds := v.airTime
+			if state == levels.StateLand {
+				seconds = v.garg.ClipDuration(state) - v.landTTL
+			}
+			local := v.garg.SampleClip(state, seconds)
+			v.applyGargPose(local, scan, lookup, dt)
+		} else if v.rig == nil {
 
 			v.garg.ClearLocalPose()
 			clip := levels.StateThink
 			switch {
 
 			case a.Charge == session.ChargeWindup:
-				clip = levels.StateThink
-				v.garg.SetSpeed(2.4)
+				clip = levels.StateAim
+				v.garg.SetSpeed(1)
 
 			case a.Charge == session.ChargeDashing:
 				clip = levels.StateRun
@@ -68,19 +85,13 @@ func updateGargVisual(v *Visual, p gargVisualParams, dt float32, lookup func(ses
 
 		} else {
 
-			look_dir, look_target, look_weight := focusLookInput(a, lookup, p.scale, p.offsetY)
-			v.rig.Update(dt, animations.LocomotionInput{
-				Speed: speed, LookDir: look_dir, LookWeight: look_weight,
-				LookTargetLocal: look_target, HasLookTarget: look_weight > 0,
-			})
-			// Idle keeps the authored think pose as a base; walking lets the
-			// procedural body/legs take over completely.
 			var base []maths.Transform
-			if speed <= 0.25 {
-				base = arenaIdleBase(v, dt)
+			if a.Charge == session.ChargeWindup {
+				base = v.garg.SampleClip(levels.StateAim, session.GargChargeWindup-a.ChargeTimer)
+			} else if speed <= 0.25 {
+				base = scan
 			}
-			local := v.rig.Evaluate(base)
-			v.applyFlinch(local, "pelvis", 1.2)
+			local := v.rig.EvaluateBody(base)
 			front_sign := actorForwardSign(a.Kind)
 			switch a.Charge {
 
@@ -101,10 +112,7 @@ func updateGargVisual(v *Visual, p gargVisualParams, dt float32, lookup func(ses
 				applyBodyPoseOffset(local, v.rigSkeleton, "pelvis", -0.18*amt*front_sign, 0, 0, v.rigModelUnits(0.003*amt))
 
 			}
-			v.applyGargMouth(local, a, lookup, dt)
-			v.applyZapConvulsion(local)
-			v.garg.SetLocalPose(local)
-			v.garg.Update(dt)
+			v.applyGargPose(local, scan, lookup, dt)
 
 		}
 
@@ -122,4 +130,22 @@ func updateGargVisual(v *Visual, p gargVisualParams, dt float32, lookup func(ses
 
 	}
 
+}
+
+func (v *Visual) applyGargPose(local, scan []maths.Transform, lookup func(session.ActorID) *session.Actor, dt float32) {
+	// Keep the two authored sway tracks on one uninterrupted clock across
+	// gait changes, windup and ledge drops. Each pupil aims independently.
+	if len(scan) > 0 && len(scan) == len(local) {
+		for _, name := range []string{"eye_l_02", "eye_r_02"} {
+			if i := animations.BoneIndex(v.rigSkeleton, name); i >= 0 {
+				local[i].Rotation = scan[i].Rotation
+			}
+		}
+	}
+	v.applyFlinch(local, "pelvis", 1.2)
+	v.applyGargMouth(local, v.actor, lookup, dt)
+	v.applyZapConvulsion(local)
+	v.rig.ApplyEyes(local)
+	v.garg.SetLocalPose(local)
+	v.garg.Update(dt)
 }
