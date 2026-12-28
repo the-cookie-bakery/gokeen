@@ -23,6 +23,37 @@ func BuildTileMeshes(level *Level, pack *assets.Pack) (visual assets.Mesh, colli
 
 			min := tile.Position.Vector()
 			max := min.Add(maths.V3(GridSize, GridSize, GridSize))
+			if tile.Variant != "" {
+
+				id, err := TileVariantMesh(level.Style, tile)
+				mesh, found := pack.Meshes[assets.MeshID(id)]
+				if err == nil && found {
+
+					addPackedTileMesh(vis_by_mat, mesh, tile)
+					switch tile.Kind {
+
+					case TilePlatform:
+						min.Y = max.Y - GridSize*0.25
+
+					case TileCover:
+						// Narrow architectural details use their rotated bounds.
+						center := min.Add(maths.V3(.5, 0, .5))
+						q := tile.Rotation.Quaternion()
+						a := center.Add(q.Rotate(mesh.Bounds.Min))
+						b := center.Add(q.Rotate(mesh.Bounds.Max))
+						min, max = a.Min(b), a.Max(b)
+
+					}
+					addTileBox(col_geo, "", min, max)
+					continue
+
+				} else if err != nil {
+					return assets.Mesh{}, assets.Mesh{}, false, err
+				} else {
+					return assets.Mesh{}, assets.Mesh{}, false, fmt.Errorf("levels.BuildTileMeshes: Missing variant mesh %q", id)
+				}
+
+			}
 			if tile.Kind == TileLight {
 
 				if tile.Light == nil || tile.Light.Visible == false {
@@ -55,7 +86,7 @@ func BuildTileMeshes(level *Level, pack *assets.Pack) (visual assets.Mesh, colli
 					if found == false {
 						return assets.Mesh{}, assets.Mesh{}, false, fmt.Errorf("levels.BuildTileMeshes: Missing hazard block %s/%s", level.Style, tile.Kind)
 					}
-					addHazardMesh(vis_by_mat, mesh, tile)
+					addPackedTileMesh(vis_by_mat, mesh, tile)
 					continue
 
 				}

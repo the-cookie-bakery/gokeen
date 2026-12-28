@@ -307,6 +307,16 @@ func (l *Level) Validate(resolver AssetResolver, registry *Registry) error {
 		if ValidTileKind(tile.Kind) == false {
 			errs = append(errs, fmt.Errorf("levels.Level.Validate: Tile %q has unknown kind %q", tile.ID, tile.Kind))
 		}
+		if tile.Variant != "" {
+
+			id, err := TileVariantMesh(l.Style, tile)
+			if err != nil {
+				errs = append(errs, err)
+			} else if resolver != nil && resolver.HasMesh(id) == false {
+				errs = append(errs, fmt.Errorf("levels.Level.Validate: Tile %q references missing mesh %q", tile.ID, id))
+			}
+
+		}
 		if tile.Position.IsFinite() == false || GridVec3World(tile.Position) == false {
 			errs = append(errs, fmt.Errorf("levels.Level.Validate: Tile %q position %v is not on the %.2fm grid", tile.ID, tile.Position, GridSize))
 		}

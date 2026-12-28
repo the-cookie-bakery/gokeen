@@ -3,10 +3,10 @@ package levels
 import "gokeen/assets"
 import maths "gokeen/engine/mathematics"
 
-// Keep each packed material and rotate around the centre of the trigger cell.
-// These meshes have no lightmap: UV1 holds the mesh.vert animation tag and
+// Keep each packed material and rotate around the centre of the grid cell.
+// Hazard meshes have no lightmap: UV1 holds the mesh.vert animation tag and
 // local height (or signed distance from the hinge for the two shell valves).
-func addHazardMesh(groups map[assets.MaterialID]*tileGeo, mesh assets.Mesh, tile TileSpec) {
+func addPackedTileMesh(groups map[assets.MaterialID]*tileGeo, mesh assets.Mesh, tile TileSpec) {
 
 	center := tile.Position.Vector().Add(maths.V3(.5, 0, .5))
 	rotation := (Euler{0, tile.Rotation[1], 0}).Quaternion()

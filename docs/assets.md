@@ -354,6 +354,11 @@ go run -C ../toolchain ./assetimport build --blender blender --out /tmp/assets.g
 
 ## Adding or Changing an Asset
 
+`make generate-keen1` rebuilds the 15 modular environment blocks used in
+`level01`. See [keen1-plan.md](../keen1-plan.md) for the Blender source
+inventory, placement contract, previews and remaining work. Run `make generate`
+after rebuilding the blends to update the embedded pack.
+
 `make generate-hazards` runs `tools/blender/generate_hazards.py` to author
 `assets/keen1/blocks/{fire,water,pat_pat}`. Each block has a floor-centred
 pivot and 1 m extents. Its `keen1/mesh/block/<kind>` ID and the tile material

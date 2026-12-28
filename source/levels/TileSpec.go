@@ -6,6 +6,7 @@ package levels
 type TileSpec struct {
 	ID       string           `json:"id"`
 	Kind     string           `json:"kind"`
+	Variant  string           `json:"variant,omitempty"`
 	Position Vec3             `json:"position"`
 	Rotation Euler            `json:"rotation"`
 	Light    *TileLightConfig `json:"light,omitempty"`

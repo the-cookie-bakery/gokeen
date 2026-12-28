@@ -61,6 +61,42 @@ func TestKeenTileKindsBuildVisualCollisionAndVolumes(t *testing.T) {
 
 }
 
+func TestKeen1VariantPlacementAndCollision(t *testing.T) {
+
+	pack, err := assets.LoadEmbedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		kind, variant string
+		min, max      maths.Vec3
+	}{
+		{TileWall, "pyramid_cyan", maths.V3(-3, 1, 2), maths.V3(-2, 2, 3)},
+		{TilePlatform, "bridge_red", maths.V3(-3, 1.75, 2), maths.V3(-2, 2, 3)},
+		{TileCover, "beam_diamond", maths.V3(-2.77, 1, 2), maths.V3(-2.23, 1.5, 3)},
+	} {
+
+		level := &Level{Style: "keen1", Tiles: []TileSpec{{
+			Kind: tc.kind, Variant: tc.variant, Position: Vec3{-3, 1, 2}, Rotation: Euler{0, 90, 0},
+		}}}
+		visual, solid, ok, err := BuildTileMeshes(level, pack)
+		if err != nil || ok == false || len(visual.Submeshes) < 2 || len(solid.Indices) != 36 {
+			t.Fatalf("%s: expected authored materials and one collision box: %v", tc.variant, err)
+		}
+		for _, m := range []assets.Mesh{visual, solid} {
+			if m.Bounds.Min.Distance(tc.min) > .0001 || m.Bounds.Max.Distance(tc.max) > .0001 {
+				t.Fatalf("%s: unexpected rotated bounds %v", tc.variant, m.Bounds)
+			}
+		}
+		level.Tiles[0].Kind = TileFire
+		if _, _, _, err := BuildTileMeshes(level, pack); err == nil {
+			t.Fatalf("accepted %s as a fire trigger", tc.variant)
+		}
+
+	}
+
+}
+
 func TestPackedHazardBlocks(t *testing.T) {
 
 	pack, err := assets.LoadEmbedded()

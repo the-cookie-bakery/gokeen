@@ -45,6 +45,19 @@ Rotations are Euler degrees `[pitch, yaw, roll]`; yaw follows
 Tiles are compiled at runtime by `levels.BuildTileMeshes` into separate visual
 and collision meshes. Light tiles feed `TileLightSources` into the renderer.
 
+Keen 1 tiles may supply an optional `variant`, e.g.
+`{"id":"span","kind":"platform","variant":"bridge_red","position":[4,8,-2]}`.
+`levels.TileVariantMesh` validates the style, kind and yaw. Solid variants use
+cell collision; platforms keep their top-quarter slab; narrow `cover` details
+use a box around the rotated model. Without a variant the normal style
+materials and procedural shapes apply. See [the kit ledger](../keen1-plan.md).
+
+`level01` is a single-player campaign course. From the cyan portico, climb the
+purple steps to the red bridges or take the lower route past two checkpoints,
+freezing water and fire. Reach the violet summit gate to finish. The editable
+JSON is in `source/levels/data/level01.json`. Running `python3 tools/generate_level01.py`
+replaces it with the scripted layout.
+
 The three Keen 1 hazard blocks use their packed meshes for display and the
 entire 1 m cell as a non-solid trigger. Spawn protection applies. Lethal
 contact takes priority when an actor touches both water and a lethal tile.

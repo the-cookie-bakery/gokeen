@@ -3,6 +3,15 @@
 	"style": "keen1",
 	"assets": [
 		{
+			"id": "keen1/mesh/block/beam_diamond",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "beam_diamond",
+			"path": "keen1/blocks/beam_diamond/beam_diamond.blend",
+			"mesh_id": "keen1/mesh/block/beam_diamond"
+		},
+		{
 			"id": "keen1/mesh/block/blue_column_2x2",
 			"kind": "mesh",
 			"style": "keen1",
@@ -21,6 +30,33 @@
 			"mesh_id": "keen1/mesh/block/blue_platform"
 		},
 		{
+			"id": "keen1/mesh/block/bridge_red",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "bridge_red",
+			"path": "keen1/blocks/bridge_red/bridge_red.blend",
+			"mesh_id": "keen1/mesh/block/bridge_red"
+		},
+		{
+			"id": "keen1/mesh/block/column_shaft",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "column_shaft",
+			"path": "keen1/blocks/column_shaft/column_shaft.blend",
+			"mesh_id": "keen1/mesh/block/column_shaft"
+		},
+		{
+			"id": "keen1/mesh/block/crystal_purple",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "crystal_purple",
+			"path": "keen1/blocks/crystal_purple/crystal_purple.blend",
+			"mesh_id": "keen1/mesh/block/crystal_purple"
+		},
+		{
 			"id": "keen1/mesh/block/fire",
 			"kind": "mesh",
 			"style": "keen1",
@@ -28,6 +64,33 @@
 			"group": "fire",
 			"path": "keen1/blocks/fire/fire.blend",
 			"mesh_id": "keen1/mesh/block/fire"
+		},
+		{
+			"id": "keen1/mesh/block/ice_brick",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "ice_brick",
+			"path": "keen1/blocks/ice_brick/ice_brick.blend",
+			"mesh_id": "keen1/mesh/block/ice_brick"
+		},
+		{
+			"id": "keen1/mesh/block/ice_icicle",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "ice_icicle",
+			"path": "keen1/blocks/ice_icicle/ice_icicle.blend",
+			"mesh_id": "keen1/mesh/block/ice_icicle"
+		},
+		{
+			"id": "keen1/mesh/block/ice_solid",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "ice_solid",
+			"path": "keen1/blocks/ice_solid/ice_solid.blend",
+			"mesh_id": "keen1/mesh/block/ice_solid"
 		},
 		{
 			"id": "keen1/mesh/block/level0",
@@ -228,6 +291,51 @@
 			"mesh_id": "keen1/mesh/block/level3_platform_2"
 		},
 		{
+			"id": "keen1/mesh/block/mars_rock",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "mars_rock",
+			"path": "keen1/blocks/mars_rock/mars_rock.blend",
+			"mesh_id": "keen1/mesh/block/mars_rock"
+		},
+		{
+			"id": "keen1/mesh/block/mars_rock_edge",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "mars_rock_edge",
+			"path": "keen1/blocks/mars_rock_edge/mars_rock_edge.blend",
+			"mesh_id": "keen1/mesh/block/mars_rock_edge"
+		},
+		{
+			"id": "keen1/mesh/block/mars_rock_top",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "mars_rock_top",
+			"path": "keen1/blocks/mars_rock_top/mars_rock_top.blend",
+			"mesh_id": "keen1/mesh/block/mars_rock_top"
+		},
+		{
+			"id": "keen1/mesh/block/metal_blue",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "metal_blue",
+			"path": "keen1/blocks/metal_blue/metal_blue.blend",
+			"mesh_id": "keen1/mesh/block/metal_blue"
+		},
+		{
+			"id": "keen1/mesh/block/metal_purple",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "metal_purple",
+			"path": "keen1/blocks/metal_purple/metal_purple.blend",
+			"mesh_id": "keen1/mesh/block/metal_purple"
+		},
+		{
 			"id": "keen1/mesh/block/octpurple_platform_3x3",
 			"kind": "mesh",
 			"style": "keen1",
@@ -246,6 +354,15 @@
 			"mesh_id": "keen1/mesh/block/pat_pat"
 		},
 		{
+			"id": "keen1/mesh/block/platform_purple",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "platform_purple",
+			"path": "keen1/blocks/platform_purple/platform_purple.blend",
+			"mesh_id": "keen1/mesh/block/platform_purple"
+		},
+		{
 			"id": "keen1/mesh/block/purple_platform",
 			"kind": "mesh",
 			"style": "keen1",
@@ -253,6 +370,24 @@
 			"group": "purple_platform",
 			"path": "keen1/blocks/purple_platform/purple_platform.blend",
 			"mesh_id": "keen1/mesh/block/purple_platform"
+		},
+		{
+			"id": "keen1/mesh/block/pyramid_cyan",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "pyramid_cyan",
+			"path": "keen1/blocks/pyramid_cyan/pyramid_cyan.blend",
+			"mesh_id": "keen1/mesh/block/pyramid_cyan"
+		},
+		{
+			"id": "keen1/mesh/block/pyramid_red",
+			"kind": "mesh",
+			"style": "keen1",
+			"category": "block",
+			"group": "pyramid_red",
+			"path": "keen1/blocks/pyramid_red/pyramid_red.blend",
+			"mesh_id": "keen1/mesh/block/pyramid_red"
 		},
 		{
 			"id": "keen1/mesh/block/round_block_1a",
