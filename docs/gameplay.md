@@ -316,11 +316,19 @@ Core mechanics in `gameplay/session`:
   at roughly 80 degrees from the aim pose, then eases back to aim. His death
   animation settles into `dead` until respawn. Yorp, Garg and
   Vorticon falls blend into impact-oriented resting poses before dissolving.
+- New detection triggers a 0.6 s `alert` reaction with a jagged white bubble and
+  red exclamation mark. Keen reacts to hostile detection without losing input.
+  Yorp and Garg detect in all directions within 18 m with clear sight, and
+  continue navigating around cover. Vorticons use the robot's 45° cone and
+  18 m range. Noticing Keen does not make the Elder hostile or interrupt a spell.
 - The arena always spawns exactly two randomized Vorticons per session.
   Stationary Vorticons scan in `think` without a target and switch to `aim`
   when focused: claws raised, pistol leveled, or head drawn back to spit.
   Guards jump high to intercept targets and slash at close range. Ninjas run
-  faster and leap into claw strikes. Grunts fire a zap pistol within 16 m.
+  faster and leap into claw strikes. Hostile Vorticons project a red search
+  cone. Aiming Grunts replace it with a red laser from the zap pistol muzzle
+  to the target, clipped to nearby geometry. They have a 0.4 s aiming delay
+  after alert or pursuit and a 16 m weapon range.
   The robot has a 45 degree horizontal field of view (±22.5 degrees from its
   head axis) and 18 m sight range, both clipped by world geometry. Sight and
   plasma aim use the robot's eye and the target's focus point (Keen's eye), so
@@ -339,7 +347,7 @@ Core mechanics in `gameplay/session`:
   focused target preserves current aim progress. Mothers spit fire within 8 m; a hit ignites the target for four
   damage ticks over 1.8 s. Burns refresh rather than stack. All four have
   jump and landing animations, but only guards and ninjas initiate jumps.
-  LAN protocol 13 carries special and dodge input, equipment and bounce
+  LAN protocol 14 carries alert timing, special and dodge input, equipment and bounce
   timing, jump button state, reserve ammunition, dodge direction, button
   latch and timers for movement prediction.
 - Pickups/keys/key doors, switches, elevators, hazards, poles, checkpoints.

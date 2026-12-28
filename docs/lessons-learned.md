@@ -131,8 +131,8 @@ changing the engine without reintroducing known failures.
   with 18 m range and a world raycast for line of sight. Only enemies visible
   inside that cone may lock, extend, or resume a focus. Sight and plasma aim
   rays run from the robot eye to the target's `FocusPoint()` (Keen's eye, not
-  body centre), so half-height cover does not block an exposed head; use the
-  same test in presentation `robotVisualTargetVisible`.
+  body centre), so half-height cover does not block an exposed head; simulation and
+  presentation share `Actor.CanSee`.
 - Focus lock flow: patrol → 1 s aim delay (`RobotAimDelay`) → plasma bursts.
   Visibility loss stops firing and yaw tracking immediately while retaining
   `Focus` and counting `RobotLostTimer`; at `RobotLostSightTime` (5 s) clear
@@ -142,7 +142,7 @@ changing the engine without reintroducing known failures.
   toward the reversed shot direction (or attacker position when direction is
   zero). A hit from the already focused target keeps aim progress; any other
   hit clears the old target so normal FOV acquisition runs from the new facing.
-- `Focus` uses the robot's `target.ID + 1` sentinel (player IDs start at zero).
+- All bots use `target.ID + 1` for `Focus` (player IDs start at zero).
   Presentation derives searchlight/laser state from replicated `Focus` and
   `Yaw`; no snapshot protocol field is required for robot vision.
 - The red searchlight is a world-space additive FX overlay clipped by the

@@ -100,6 +100,7 @@ const (
 	GargChargeRecover = 0.85
 	GargChargeDamage  = 55
 
+	VorticonAimDelay     = .4
 	VorticonAttackRange  = 16
 	VorticonSlashRange   = 1.65
 	VorticonSpitRange    = 8

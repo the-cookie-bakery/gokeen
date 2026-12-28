@@ -20,7 +20,7 @@ var robotVisionPitches = [robotVisionRows]float32{
 }
 
 // UpdateRobotVision builds the persistent searchlight wedges and laser
-// pointers for all visible robots. Geometry is world-space and clipped by the
+// pointers for robots and hostile Vorticons. Geometry is world-space and clipped by the
 // level collision space so portal views receive the same overlay.
 func UpdateRobotVision(sys *fx.System, space physics.Space, visuals []*Visual, lookup func(session.ActorID) *session.Actor) {
 
@@ -32,11 +32,31 @@ func UpdateRobotVision(sys *fx.System, space physics.Space, visuals []*Visual, l
 	var beams []fx.OverlayBeam
 	for _, v := range visuals {
 
-		if v == nil || v.robot == nil || v.actor == nil {
+		if v == nil || v.actor == nil {
 			continue
 		}
 		a := v.actor
-		if a.Kind != session.KindRobot || a.Alive == false {
+		if a.Alive == false {
+			continue
+		}
+		if a.Kind.IsVorticon() == true {
+
+			if v.gruntAiming == false {
+				appendRobotSearchLight(v, space, flat_uv, &verts)
+			} else if lookup != nil && a.Focus != 0 && space != nil {
+
+				target := lookup(a.Focus - 1)
+				if a.CanSee(target, space) == true {
+					if muzzle, ok := v.MuzzlePosition(); ok == true {
+						appendTargetLaser(muzzle, target.Center(), 1, space, flat_uv, &beams, &verts)
+					}
+				}
+
+			}
+			continue
+
+		}
+		if a.Kind != session.KindRobot || v.robot == nil {
 			continue
 		}
 		appendRobotSearchLight(v, space, flat_uv, &verts)

@@ -262,6 +262,7 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 										}
 									}
 									arenaPres.UpdateRobotVision(fx_sys, mech_sim.World, vision_visuals, actor_lookup)
+									arenaPres.UpdateAlerts(fx_sys, vision_visuals, nil)
 									fx_sys.Build(eye, right, cam_up)
 									fx_sys.BuildBlood(eye, right, cam_up)
 									host.Renderer().SetFX(fx_sys.Additive, fx_sys.Alpha)

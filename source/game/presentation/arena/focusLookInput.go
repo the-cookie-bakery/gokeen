@@ -10,7 +10,7 @@ func focusLookInput(a *session.Actor, lookup func(session.ActorID) *session.Acto
 
 	if (a == nil || a.Focus == 0 || lookup == nil) == false {
 
-		target := lookup(a.Focus)
+		target := lookup(a.Focus - 1)
 		if (target == nil || target.Alive == false) == false {
 
 			origin := a.Eye()

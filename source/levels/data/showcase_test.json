@@ -91873,6 +91873,26 @@
       }
     },
     {
+      "id": "keen_alert",
+      "type": "showcase",
+      "transform": {
+        "position": [
+          28,
+          1,
+          52
+        ],
+        "rotation": [
+          0,
+          180,
+          0
+        ]
+      },
+      "properties": {
+        "kind": "keen",
+        "state": "alert"
+      }
+    },
+    {
       "id": "keen_aim",
       "type": "showcase",
       "transform": {
@@ -92693,6 +92713,26 @@
       }
     },
     {
+      "id": "vorticon_guard_alert",
+      "type": "showcase",
+      "transform": {
+        "position": [
+          28,
+          1,
+          34
+        ],
+        "rotation": [
+          0,
+          180,
+          0
+        ]
+      },
+      "properties": {
+        "kind": "vorticon_guard",
+        "state": "alert"
+      }
+    },
+    {
       "id": "vorticon_guard_aim",
       "type": "showcase",
       "transform": {
@@ -92910,6 +92950,26 @@
       "properties": {
         "kind": "vorticon_grunt",
         "state": "think"
+      }
+    },
+    {
+      "id": "vorticon_grunt_alert",
+      "type": "showcase",
+      "transform": {
+        "position": [
+          28,
+          1,
+          28
+        ],
+        "rotation": [
+          0,
+          180,
+          0
+        ]
+      },
+      "properties": {
+        "kind": "vorticon_grunt",
+        "state": "alert"
       }
     },
     {
@@ -93133,6 +93193,26 @@
       }
     },
     {
+      "id": "vorticon_ninja_alert",
+      "type": "showcase",
+      "transform": {
+        "position": [
+          28,
+          1,
+          16
+        ],
+        "rotation": [
+          0,
+          180,
+          0
+        ]
+      },
+      "properties": {
+        "kind": "vorticon_ninja",
+        "state": "alert"
+      }
+    },
+    {
       "id": "vorticon_ninja_aim",
       "type": "showcase",
       "transform": {
@@ -93350,6 +93430,26 @@
       "properties": {
         "kind": "vorticon_woman",
         "state": "think"
+      }
+    },
+    {
+      "id": "vorticon_woman_alert",
+      "type": "showcase",
+      "transform": {
+        "position": [
+          28,
+          1,
+          22
+        ],
+        "rotation": [
+          0,
+          180,
+          0
+        ]
+      },
+      "properties": {
+        "kind": "vorticon_woman",
+        "state": "alert"
       }
     },
     {
@@ -93770,6 +93870,26 @@
       "properties": {
         "kind": "vorticon_elder",
         "state": "think"
+      }
+    },
+    {
+      "id": "vorticon_elder_alert",
+      "type": "showcase",
+      "transform": {
+        "position": [
+          28,
+          1,
+          10
+        ],
+        "rotation": [
+          0,
+          180,
+          0
+        ]
+      },
+      "properties": {
+        "kind": "vorticon_elder",
+        "state": "alert"
       }
     },
     {

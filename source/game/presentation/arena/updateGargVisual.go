@@ -51,7 +51,9 @@ func updateGargVisual(v *Visual, p gargVisualParams, dt float32, lookup func(ses
 			scan = arenaIdleBase(v, dt)
 
 		}
-		if state := v.airState(dt, v.garg.ClipDuration(levels.StateLand)); state != "" {
+		if state := v.airState(dt, v.garg.ClipDuration(levels.StateLand)); a.AlertTimer > 0 && a.Grounded && a.Charge == session.ChargeNone {
+			v.applyGargPose(v.garg.SampleClip(levels.StateAlert, session.AlertDuration-a.AlertTimer), scan, lookup, dt)
+		} else if state != "" {
 			// A Garg can fall off a ledge even though it never initiates a jump.
 			seconds := v.airTime
 			if state == levels.StateLand {

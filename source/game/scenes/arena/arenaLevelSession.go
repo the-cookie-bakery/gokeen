@@ -502,6 +502,7 @@ func (s *arenaLevelSession) Render(alpha float32, dt float32) error {
 				cam_up = maths.V3(0, 1, 0)
 			}
 			arenaPres.UpdateRobotVision(s.fxSys, s.sim.World, s.visuals, s.actorLookup)
+			arenaPres.UpdateAlerts(s.fxSys, s.visuals, s.showcases)
 			s.fxSys.Build(eye, right, cam_up)
 			s.fxSys.BuildBlood(eye, right, cam_up)
 			g.Renderer().SetFX(s.fxSys.Additive, s.fxSys.Alpha)

@@ -670,25 +670,49 @@ func (s *Session) nearestEnemy(a *Actor) *Actor {
 func (s *Session) botCommand(a *Actor, dt float32) Command {
 
 	if a.Kind == KindVorticonElder {
+
+		if a.Focus == 0 && a.ElderAimTimer <= 0 && a.ElderReleaseTimer <= 0 {
+			a.notice(s.visibleTarget(a))
+		}
 		return s.elderCommand(a, dt)
+
 	}
 	if a.Kind != KindRobot {
 
-		target := s.nearestEnemy(a)
+		target := s.visibleTarget(a)
+		a.notice(target)
 		if target == nil {
 
 			a.Focus = 0
-			// Still wind down a charge if the last target died.
-			return s.idleBotCommand(a, dt)
+			// Martians keep navigating around cover, even before they see Keen.
+			if (a.Kind == KindYorp || a.Kind == KindGarg) && a.Charge == ChargeNone {
+				if goal := s.nearestEnemy(a); goal != nil {
+					return botMoveCommand(YawFromDirection(goal.Position.Sub(a.Position)), s.botNavDirection(a, goal, dt))
+				}
+			}
+			if a.Kind.IsVorticon() == true {
+				return Command{Yaw: a.Yaw + .48*dt}
+			} else {
+				// Still wind down a charge if the last target died.
+				return s.idleBotCommand(a, dt)
+			}
 
 		}
-		a.Focus = target.ID
+		a.Focus = target.ID + 1
 		to_target := target.Position.Sub(a.Position)
 		dx, dz := to_target.X, to_target.Z
 		dist_horiz := float32(math.Sqrt(float64(dx*dx + dz*dz)))
 		dy := target.Position.Y - a.Position.Y
 		target_yaw := float32(math.Atan2(float64(dx), float64(-dz)))
 
+		if a.AlertTimer > 0 && a.Charge == ChargeNone {
+
+			if a.Kind == KindVorticonGrunt {
+				a.AttackCooldown = max(a.AttackCooldown, VorticonAimDelay)
+			}
+			return Command{Yaw: target_yaw}
+
+		}
 		switch a.Kind {
 
 		case KindGarg:
@@ -1002,14 +1026,13 @@ func (s *Session) resolveAlienAttacks() {
 		if a.Kind == KindGarg && a.Charge != ChargeNone {
 			continue
 		}
-		if a.AttackCooldown > 0 {
+		if a.AttackCooldown > 0 || a.Focus == 0 || a.AlertTimer > 0 {
 			continue
 		}
-		target := s.nearestEnemy(a)
-		if target == nil || (verticalOverlap(a, target) == false && a.Kind != KindVorticonGrunt && a.Kind != KindVorticonWoman) {
+		target := s.Actor(a.Focus - 1)
+		if a.CanSee(target, s.World) == false || (verticalOverlap(a, target) == false && a.Kind != KindVorticonGrunt && a.Kind != KindVorticonWoman) {
 			continue
 		}
-		a.Focus = target.ID
 		dx, dz := target.Position.X-a.Position.X, target.Position.Z-a.Position.Z
 		dist := float32(math.Sqrt(float64(dx*dx + dz*dz)))
 		switch a.Kind {
@@ -1334,12 +1357,17 @@ func (s *Session) applyDamage(target, attacker *Actor, damage int, is_headshot b
 
 		actual := damage
 		if target.Kind == KindVorticonElder {
+
 			actual = target.ApplyElderDamage(attacker.ID)
+			target.notice(attacker)
+
 		} else {
+
 			if actual > target.Health {
 				actual = target.Health
 			}
 			target.Health -= actual
+
 		}
 		if actual <= 0 {
 			return 0
@@ -1347,7 +1375,11 @@ func (s *Session) applyDamage(target, attacker *Actor, damage int, is_headshot b
 		target.HitFlash = 0.16
 		target.LastAttacker = attacker.ID
 		if target.Health > 0 && target.Kind != KindVorticonElder {
-			s.robotReactToHit(target, attacker, direction)
+			if target.Kind.IsVorticon() == true {
+				target.Yaw = YawFromDirection(attacker.Position.Sub(target.Position))
+			} else {
+				s.robotReactToHit(target, attacker, direction)
+			}
 		}
 		if point.LengthSquared() == 0 {
 			point = target.Center()
@@ -3927,6 +3959,7 @@ func (s *Session) stepTimers(dt float32) error {
 
 	for _, a := range s.actorList() {
 
+		a.AlertTimer = max(0, a.AlertTimer-dt)
 		if a.FireCooldown > 0 {
 			a.FireCooldown -= dt
 		}
@@ -4006,6 +4039,7 @@ func (s *Session) stepTimers(dt float32) error {
 				a.ChargeTimer = 0
 				a.ChargeHit = false
 				a.Focus = 0
+				a.AlertTimer, a.noticed = 0, 0
 				a.RobotState = RobotPatrol
 				a.RobotAimTimer = 0
 				a.RobotLostTimer = 0
@@ -4053,7 +4087,7 @@ func (s *Session) stepAmbient(dt float32) error {
 		}
 		var target *Actor
 		for _, t := range s.actorList() {
-			if t.ID == a.Focus {
+			if t.ID+1 == a.Focus {
 
 				target = t
 				break
@@ -4361,6 +4395,9 @@ func (s *Session) vorticonCommand(a, target *Actor, yaw, distance, dy, dt float3
 		return Command{Yaw: yaw}
 	} else {
 
+		if a.Kind == KindVorticonGrunt {
+			a.AttackCooldown = max(a.AttackCooldown, VorticonAimDelay)
+		}
 		cmd := botMoveCommand(yaw, s.botNavDirection(a, target, dt))
 		if a.Grounded == true && a.leapCooldown <= 0 {
 
@@ -4464,7 +4501,7 @@ func (s *Session) robotCommand(a *Actor, dt float32) Command {
 			return s.robotPatrolCommand(a)
 
 		}
-		visible := s.robotTargetVisible(a, target)
+		visible := a.CanSee(target, s.World)
 		if visible == true {
 
 			a.RobotLostTimer = 0
@@ -4496,11 +4533,12 @@ func (s *Session) robotCommand(a *Actor, dt float32) Command {
 		}
 
 	}
-	target := s.robotFindTarget(a)
+	target := s.visibleTarget(a)
 	if target != nil {
 
 		// Zero is the unattached sentinel, while player IDs start at zero.
 		a.Focus = target.ID + 1
+		a.notice(target)
 		a.RobotState = RobotAim
 		a.RobotAimTimer = RobotAimDelay
 		a.RobotLostTimer = 0
@@ -4564,6 +4602,7 @@ func (s *Session) robotReactToHit(target, attacker *Actor, direction maths.Vec3)
 
 func (s *Session) resetRobotTarget(a *Actor) {
 
+	a.notice(nil)
 	a.Focus = 0
 	a.burstLeft = 0
 	a.AttackCooldown = 0
@@ -4574,17 +4613,22 @@ func (s *Session) resetRobotTarget(a *Actor) {
 
 }
 
-func (s *Session) robotFindTarget(a *Actor) *Actor {
+func (s *Session) visibleTarget(a *Actor) *Actor {
 
 	var best *Actor
+	if a.noticed != 0 {
+		if target := s.Actor(a.noticed - 1); a.CanSee(target, s.World) == true {
+			return target
+		}
+	}
 	nearest := float32(RobotVisionRange)
 	for _, other := range s.actorList() {
 
-		if other.Alive == false || other.Team.Enemy(a.Team) == false {
+		if other.Alive == false {
 			continue
 		}
 		dist := a.Eye().Distance(other.FocusPoint())
-		if dist < nearest && s.robotTargetVisible(a, other) == true {
+		if dist <= nearest && a.CanSee(other, s.World) == true {
 
 			best = other
 			nearest = dist
@@ -4593,39 +4637,6 @@ func (s *Session) robotFindTarget(a *Actor) *Actor {
 
 	}
 	return best
-
-}
-
-func (s *Session) robotTargetVisible(a *Actor, target *Actor) bool {
-
-	if a != nil && target != nil && target.Alive == true && target.Team.Enemy(a.Team) == true {
-
-		eye := a.Eye()
-		point := target.FocusPoint()
-		delta := point.Sub(eye)
-		dist := delta.Length()
-		if dist <= float32(RobotVisionRange) {
-
-			flat := maths.V3(delta.X, 0, delta.Z)
-			flat_len := flat.Length()
-			if flat_len > 1e-4 {
-
-				forward := a.Direction()
-				cos_angle := flat.Dot(forward) / flat_len
-				if cos_angle < float32(math.Cos(float64(RobotFovHalfAngle))) {
-					return false
-				}
-
-			}
-			return s.hasClearShot(eye, point, dist)
-
-		} else {
-			return false
-		}
-
-	} else {
-		return false
-	}
 
 }
 
@@ -4638,7 +4649,7 @@ func (s *Session) robotAttack(a *Actor) {
 	if target == nil || target.Alive == false {
 		return
 	}
-	if s.robotTargetVisible(a, target) == false {
+	if a.CanSee(target, s.World) == false {
 		return
 	}
 	// Match the offset bore on the right of the turret.

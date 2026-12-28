@@ -190,6 +190,7 @@ func (s *Session) elderCommand(a *Actor, dt float32) Command {
 		} else if a.ElderCastTimer <= 0 {
 			a.ElderCastTimer = 0
 			s.spawnElderWave(a, target)
+			a.ElderReleaseTimer = .4
 			a.ElderCastCooldown = ElderCastCooldown
 		}
 		return Command{Yaw: a.Yaw}

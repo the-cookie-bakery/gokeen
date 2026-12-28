@@ -40,7 +40,9 @@ func updateYorpVisual(v *Visual, scale, offset_y, dt float32, lookup func(sessio
 		v.deadExploded = false
 		v.explodePending = false
 		v.deathReady, v.splatterStarted, v.splatterFor, v.dissolve = false, false, 0, 0
-		if state := v.airState(dt, v.yorp.ClipDuration(levels.StateLand)); state != "" {
+		if state := v.airState(dt, v.yorp.ClipDuration(levels.StateLand)); a.AlertTimer > 0 && a.Grounded {
+			v.applyYorpPose(v.yorp.SampleClip(levels.StateAlert, session.AlertDuration-a.AlertTimer), dt)
+		} else if state != "" {
 
 			seconds := v.yorp.ClipDuration(state) - v.landTTL
 			if state == levels.StateJump {

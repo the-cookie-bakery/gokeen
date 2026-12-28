@@ -11,10 +11,6 @@ func updateRobotVisual(v *Visual, scales Scales, dt float32) {
 	state := levels.StateThink
 	speed := float32(1)
 	locked := a.Alive && a.Focus != 0
-	if locked && v.robotLocked == false {
-		v.attackTtl = .36
-	}
-	v.robotLocked = locked
 	if a.Alive == false {
 		v.robotBeam = 0
 	} else if locked == true {
@@ -42,10 +38,10 @@ func updateRobotVisual(v *Visual, scales Scales, dt float32) {
 	case v.fireTtl > 0:
 		state = levels.StateAttack
 
-	case v.robotLocked && v.attackTtl > 0:
+	case a.AlertTimer > 0:
 		state = levels.StateAlert
 
-	case v.robotLocked:
+	case locked:
 		state = levels.StateAim
 
 	case a.Velocity.LengthSquared() > .04:

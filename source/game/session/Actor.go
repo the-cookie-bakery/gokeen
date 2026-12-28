@@ -1,6 +1,8 @@
 package session
 
 import maths "gokeen/engine/mathematics"
+import "gokeen/engine/physics"
+import "math"
 
 // PogoContactTime is the spring compression window before automatic takeoff.
 const PogoContactTime = .075
@@ -137,7 +139,9 @@ type Actor struct {
 	RespawnTimer    float32
 	LastAttacker    ActorID
 	VoiceCooldown   float32
-	// Focus is the actor this bot is currently targeting/attacking. Zero means
+	AlertTimer      float32
+	noticed         ActorID
+	// Focus stores target.ID + 1 (player IDs start at zero). Zero means
 	// no focus. Replicated so clients can aim alien gaze consistently.
 	Focus ActorID
 
@@ -221,4 +225,65 @@ func (a *Actor) FocusPoint() maths.Vec3 {
 
 func (a *Actor) Direction() maths.Vec3 {
 	return AimDirection(a.Yaw, 0)
+}
+
+const AlertDuration = .6
+
+// notice is edge-triggered. A neutral Elder can notice Keen without acquiring
+// combat focus or creating a debt.
+func (a *Actor) notice(target *Actor) {
+
+	if target == nil {
+
+		a.noticed = 0
+		return
+
+	} else if a.noticed == target.ID+1 {
+		return
+	}
+	a.noticed = target.ID + 1
+	a.AlertTimer = AlertDuration
+	if a.Kind != KindVorticonElder && target.Kind == KindKeen && target.AlertTimer <= 0 {
+		target.AlertTimer = AlertDuration
+	}
+
+}
+
+// CanSee uses the same eye ray for acquisition, firing and the rendered laser.
+// Martians detect in all directions. The neutral Elder notices Keen without
+// having to put the two on opposing teams.
+func (a *Actor) CanSee(target *Actor, space physics.Space) bool {
+
+	if target == nil || target.Alive == false {
+		return false
+	} else if a.Kind == KindVorticonElder {
+		if target.Kind != KindKeen {
+			return false
+		}
+	} else if target.Team.Enemy(a.Team) == false {
+		return false
+	}
+	eye := a.Eye()
+	delta := target.FocusPoint().Sub(eye)
+	distance := delta.Length()
+	if distance > RobotVisionRange {
+		return false
+	} else if a.Kind != KindGarg && a.Kind != KindYorp {
+
+		flat := maths.V3(delta.X, 0, delta.Z)
+		length := flat.Length()
+		if length > 1e-4 && flat.Dot(a.Direction()) < length*float32(math.Cos(float64(RobotFovHalfAngle))) {
+			return false
+		}
+
+	}
+	if space == nil || distance <= .2 {
+		return true
+	} else {
+
+		_, blocked := space.Raycast(maths.NewRay(eye, delta.Scale(1/distance)), distance-.2)
+		return blocked == false
+
+	}
+
 }

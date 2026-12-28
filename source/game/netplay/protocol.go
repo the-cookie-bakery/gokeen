@@ -5,7 +5,7 @@ package netplay
 import "gokeen/game/session"
 
 const (
-	ProtocolVersion = 13
+	ProtocolVersion = 14
 	DiscoveryPort   = 27114
 	DefaultPort     = 27115
 	MaxPlayersLimit = 8
@@ -13,7 +13,7 @@ const (
 
 var (
 	inputMagic    = [4]byte{'G', 'K', 'I', '1'}
-	snapshotMagic = [4]byte{'G', 'K', 'S', '1'}
+	snapshotMagic = [4]byte{'G', 'K', 'S', '2'}
 )
 
 var eventTypeCodes = map[session.EventType]uint8{

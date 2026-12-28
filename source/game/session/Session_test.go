@@ -357,8 +357,8 @@ func TestAlienFocusTracksTargetAndClears(t *testing.T) {
 		if a.Kind == KindKeen {
 			continue
 		}
-		if a.Focus != keen.ID {
-			t.Fatalf("%s focus=%d want keen %d", a.Kind, a.Focus, keen.ID)
+		if a.Focus != keen.ID+1 {
+			t.Fatalf("%s focus=%d want keen %d", a.Kind, a.Focus, keen.ID+1)
 		}
 
 	}

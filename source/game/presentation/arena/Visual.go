@@ -92,7 +92,6 @@ func (v *Visual) handleEvent(ev session.Event, localID session.ActorID) {
 			v.deathReady, v.splatterStarted, v.splatterFor = false, false, 0
 			v.deadFor, v.deadExploded, v.explodePending = 0, false, false
 			v.eyeImpulsePending = false
-			v.robotLocked = false
 			v.robotBeam = 0
 			v.robotLastSeen = maths.Vec3{}
 			v.robotLastSeenValid = false
@@ -265,7 +264,7 @@ func (v *Visual) gargMouthTarget(a *session.Actor, lookup func(session.ActorID) 
 
 		case session.ChargeWindup:
 			dist := float32(0)
-			if t := lookup(a.Focus); t != nil && t.Alive {
+			if t := lookup(a.Focus - 1); t != nil && t.Alive {
 
 				d := t.Position.Sub(a.Position)
 				dist = float32(math.Sqrt(float64(d.X*d.X + d.Z*d.Z)))
@@ -283,7 +282,7 @@ func (v *Visual) gargMouthTarget(a *session.Actor, lookup func(session.ActorID) 
 		}
 		if a.Focus != 0 {
 
-			target := lookup(a.Focus)
+			target := lookup(a.Focus - 1)
 			if (target == nil || target.Alive == false) == false {
 
 				to := target.Position.Sub(a.Position)
@@ -471,7 +470,7 @@ type Visual struct {
 	yorp               *vulkan.SkinnedInstance
 	garg               *vulkan.SkinnedInstance
 	robot              *vulkan.SkinnedInstance
-	robotLocked        bool
+	gruntAiming        bool
 	robotBeam          float32
 	robotLastSeen      maths.Vec3
 	robotLastSeenValid bool
@@ -807,7 +806,7 @@ func (v *Visual) blendReading(local []maths.Transform, speed, dt float32) []math
 		is_active := speed > .1 || a.Reloading || a.FireCooldown > 0 || r.yaw != a.Yaw || r.pitch != a.Pitch
 		r.yaw, r.pitch = a.Yaw, a.Pitch
 		// A shot, hit or jump needs its active pose immediately.
-		if a.Grounded == true && v.fireTtl <= 0 && v.hitTtl <= 0 {
+		if a.Grounded == true && v.fireTtl <= 0 && v.hitTtl <= 0 && a.AlertTimer <= 0 {
 
 			r.advance(dt, is_active, sit, stand)
 			if r.state != "" {

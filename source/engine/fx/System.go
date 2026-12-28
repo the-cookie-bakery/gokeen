@@ -724,20 +724,21 @@ func (s *System) LightningArc(start, end maths.Vec3, seed uint64, width, life fl
 }
 
 type System struct {
-	particles    []particle
-	decals       []decal
-	beams        []beam
-	lights       []lightPulse
-	blobs        []blobShadow
-	bloodDrops   []bloodDrop
-	blood        []bloodStain
-	Additive     []Vertex
-	Alpha        []Vertex
-	Blood        []BloodVertex
-	overlay      []Vertex
-	overlayBeams []OverlayBeam
-	rng          uint64
-	time         float32
+	particles      []particle
+	decals         []decal
+	beams          []beam
+	lights         []lightPulse
+	blobs          []blobShadow
+	bloodDrops     []bloodDrop
+	blood          []bloodStain
+	Additive       []Vertex
+	Alpha          []Vertex
+	Blood          []BloodVertex
+	overlay        []Vertex
+	overlayBeams   []OverlayBeam
+	overlaySprites []OverlaySprite
+	rng            uint64
+	time           float32
 	// GoreScale scales blood particle/mist/decal counts: 1 full, 0.5 reduced,
 	// 0 disabled (callers skip spawning gore entirely at zero).
 	GoreScale float32
@@ -1298,6 +1299,10 @@ func (s *System) SetOverlayBeams(beams []OverlayBeam) {
 
 }
 
+func (s *System) SetOverlaySprites(sprites []OverlaySprite) {
+	s.overlaySprites = append(s.overlaySprites[:0], sprites...)
+}
+
 func (s *System) Build(camera_pos, camera_right, camera_up maths.Vec3) {
 
 	if s == nil {
@@ -1418,6 +1423,14 @@ func (s *System) Build(camera_pos, camera_right, camera_up maths.Vec3) {
 
 	}
 
+	for _, sprite := range s.overlaySprites {
+
+		center := sprite.Center
+		rx, uy := camera_right.Scale(sprite.Radius), camera_up.Scale(sprite.Radius)
+		u0, v0, u1, v1 := cellUV(sprite.Cell)
+		add_alpha(center, center.Sub(rx).Sub(uy), center.Add(rx).Sub(uy), center.Add(rx).Add(uy), center.Sub(rx).Add(uy), u0, v0, u1, v1, [4]float32{1, 1, 1, 1}, [2]float32{0, .02})
+
+	}
 	if len(alpha_quads) > 1 {
 		sort.SliceStable(alpha_quads, func(i, j int) bool {
 

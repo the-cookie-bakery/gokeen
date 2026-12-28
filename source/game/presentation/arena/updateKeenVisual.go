@@ -100,6 +100,9 @@ func updateKeenVisual(v *Visual, scale, offset_y, dt float32) {
 		case v.rig == nil && v.hitTtl > 0:
 			state = levels.StateHurt
 
+		case state == "" && a.AlertTimer > 0 && speed <= .35:
+			state = levels.StateAlert
+
 		case state == "" && speed > 5.2:
 			state = levels.StateRun
 
@@ -136,6 +139,9 @@ func updateKeenVisual(v *Visual, scale, offset_y, dt float32) {
 			seconds := v.rigTime
 			switch state {
 
+			case levels.StateAlert:
+				seconds = session.AlertDuration - a.AlertTimer
+
 			case levels.StateAttack:
 				seconds = (1 - v.fireTtl/.16) * v.keen.ClipDuration(state)
 
@@ -156,6 +162,17 @@ func updateKeenVisual(v *Visual, scale, offset_y, dt float32) {
 			}
 			v.keenBase = base
 			local := v.rig.Evaluate(base)
+			if a.AlertTimer > 0 && (state == levels.StateWalk || state == levels.StateRun) {
+
+				// Keep the stride and pistol arm independent of the reaction.
+				reaction := v.keen.SampleClip(levels.StateAlert, session.AlertDuration-a.AlertTimer)
+				for i, bone := range v.rigSkeleton.Bones {
+					if bone.Name == "Head" || bone.Name == "ShoulderL" || bone.Name == "ElbowL" {
+						local[i].Rotation = reaction[i].Rotation
+					}
+				}
+
+			}
 			aim := session.AimDirection(a.Yaw, a.Pitch)
 			kick := clampValue(v.fireTtl/0.16, 0, 1)
 			alignKeenHoldingHand(local, v.rigSkeleton, a, aim, kick)

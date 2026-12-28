@@ -22,7 +22,7 @@ func TestVorticonCombatRoles(t *testing.T) {
 			tc.config.Players = []PlayerConfig{{Name: "Keen"}}
 			s, err := New(tc.config, flatWorld(), levels.Rules{}, spawn, []SpawnMarker{
 				{Kind: KindKeen, Position: spawn},
-				{Kind: tc.kind, Position: mathsV3(0, .05, -4.7)},
+				{Kind: tc.kind, Position: mathsV3(0, .05, -4.7), Yaw: maths.Pi},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -39,7 +39,7 @@ func TestVorticonCombatRoles(t *testing.T) {
 				t.Fatal("missing jump-capable Vorticon")
 			}
 			attacked, jumped, burns := false, false, 0
-			for i := 0; i < 240; i++ {
+			for i := 0; i < 312; i++ {
 
 				for _, ev := range s.Step(1.0 / 120) {
 					if ev.Actor == bot.ID && ev.Target == player.ID {
@@ -73,7 +73,7 @@ func TestVorticonSpawnsAndShootsKeen(t *testing.T) {
 	spawn := mathsV3(0, 0.05, 0)
 	markers := []SpawnMarker{
 		{Kind: KindKeen, Position: spawn},
-		{Kind: KindVorticonGrunt, Position: mathsV3(0, 0.05, -9)},
+		{Kind: KindVorticonGrunt, Position: mathsV3(0, 0.05, -9), Yaw: maths.Pi},
 	}
 	s, err := New(Config{
 		Players:            []PlayerConfig{{Name: "Bait"}},
@@ -150,6 +150,49 @@ func TestRobotFiresPlasmaBurstAndDamagesKeen(t *testing.T) {
 	}
 	if fired < 3 || fired > 6 || hits < 2 || player.Health >= player.MaxHealth {
 		t.Fatalf("fired=%d hits=%d health=%d/%d", fired, hits, player.Health, player.MaxHealth)
+	}
+
+}
+
+func TestGruntAlertsOnceBeforeAimingAndLosesSight(t *testing.T) {
+
+	const dt = 1.0 / 120
+	spawn := mathsV3(0, .05, 8)
+	s, err := New(Config{Players: []PlayerConfig{{Name: "Keen"}}, VorticonGruntCount: 1}, flatWorld(), levels.Rules{}, spawn, []SpawnMarker{
+		{Kind: KindKeen, Position: spawn},
+		{Kind: KindVorticonGrunt, Position: mathsV3(0, .05, 0)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keen, grunt := s.ActorByOwner(0), s.Actor(1)
+	keen.SpawnProtection = 0
+	s.Step(dt)
+	if grunt.Focus != 0 || grunt.AlertTimer != 0 || keen.Health != keen.MaxHealth {
+		t.Fatal("grunt engaged a player behind it")
+	}
+	keen.Position.Z = -8
+	s.Step(dt)
+	if grunt.Focus != keen.ID+1 || grunt.AlertTimer <= 0 || keen.AlertTimer <= 0 {
+		t.Fatal("acquisition did not alert both actors")
+	}
+	for i := 0; i < 96; i++ {
+		s.Step(dt)
+	}
+	if grunt.AlertTimer != 0 || keen.AlertTimer != 0 || keen.Health != keen.MaxHealth || grunt.AttackCooldown <= 0 {
+		t.Fatal("expected laser aim between the one-shot alert and first shot")
+	}
+	keen.Position.Z = 8
+	for i := 0; i < 60; i++ {
+		s.Step(dt)
+	}
+	if grunt.Focus != 0 || keen.Health != keen.MaxHealth {
+		t.Fatal("grunt fired after losing sight")
+	}
+	keen.Position.Z = -8
+	s.Step(dt)
+	if grunt.AlertTimer <= 0 {
+		t.Fatal("reacquisition did not restart alert")
 	}
 
 }

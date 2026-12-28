@@ -54,7 +54,7 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 															if err := read(&loadout); err == nil {
 																if err := read(&max_health); err == nil {
 
-																	var vals [15]float32
+																	var vals [16]float32
 																	for j := range vals {
 																		if err := read(&vals[j]); err != nil {
 																			return 0, 0, snap, err
@@ -97,6 +97,7 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 																					a.SpawnProtection = vals[11]
 																					a.HitFlash = vals[12]
 																					a.BounceTime, a.BoostBuffer = vals[13], vals[14]
+																					a.AlertTimer = vals[15]
 																					a.Charge = session.ChargeState(charge)
 																					a.Magazine = int(magazine)
 																					a.Keys = keys

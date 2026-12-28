@@ -11,6 +11,7 @@ func updateVorticonVisual(v *Visual, scale, offset_y, dt float32, lookup func(se
 	v.tickImpulses(dt)
 	a := v.actor
 	speed := float32(math.Sqrt(float64(a.Velocity.X*a.Velocity.X + a.Velocity.Z*a.Velocity.Z)))
+	v.gruntAiming = false
 	if a.Alive == false {
 
 		if v.deadFor == 0 {
@@ -43,27 +44,45 @@ func updateVorticonVisual(v *Visual, scale, offset_y, dt float32, lookup func(se
 		state := v.airState(dt, v.vorticon.ClipDuration(levels.StateLand))
 		if a.Kind == session.KindVorticonElder && a.ElderReleaseTimer > 0 {
 			state = levels.StateAttack
-		} else if a.Kind == session.KindVorticonElder && a.ElderAimTimer > 0 {
+		} else if a.Kind == session.KindVorticonElder && (a.ElderAimTimer > 0 || a.ElderCastTimer > 0) {
 			state = levels.StateAim
 		} else {
 			switch {
+
+			case a.AlertTimer > 0 && a.Grounded:
+				state = levels.StateAlert
 
 			case v.attackTtl > 0 || v.fireTtl > 0:
 				state = levels.StateAttack
 
 			case state == "" && speed < .35:
 				state = levels.StateThink
-				if a.Focus != 0 {
+				if a.Focus != 0 && a.Kind != session.KindVorticonElder {
 					state = levels.StateAim
 				}
 
 			}
 		}
+		if state == "" && a.Kind == session.KindVorticonElder {
+			state = levels.StateWalk
+		}
+		v.gruntAiming = a.Kind == session.KindVorticonGrunt && state == levels.StateAim
 		if state != "" {
 
 			v.vorticon.ClearLocalPose()
 			v.vorticon.SetPaused(false)
-			v.vorticon.SetSpeed(1)
+			rate := float32(1)
+			if a.Kind == session.KindVorticonElder {
+
+				if state == levels.StateWalk {
+					rate = clampValue(speed/1.35, .55, 1.45)
+				}
+				if state == levels.StateAttack {
+					rate = v.vorticon.ClipDuration(state) / .4
+				}
+
+			}
+			v.vorticon.SetSpeed(rate)
 			v.vorticon.SetClip(state)
 			v.vorticon.Update(dt)
 

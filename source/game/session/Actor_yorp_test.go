@@ -1,5 +1,6 @@
 package session
 
+import "gokeen/engine/physics"
 import "gokeen/levels"
 import "testing"
 
@@ -39,6 +40,27 @@ func TestYorpLeapsLandsAndAttacks(t *testing.T) {
 	}
 	if landed == false || attacked == false || player.Health >= player.MaxHealth {
 		t.Fatalf("jumped=%v landed=%v attacked=%v health=%d", jumped, landed, attacked, player.Health)
+	}
+
+}
+
+func TestMartianAlertRequiresRangeAndClearSight(t *testing.T) {
+
+	wall := boxTriangles(mathsV3(-2, 0, 3), mathsV3(2, 4, 4))
+	space := physics.NewMesh(wall)
+	keen := &Actor{Kind: KindKeen, Team: TeamKeen, Alive: true}
+	for _, kind := range []ActorKind{KindYorp, KindGarg} {
+
+		bot := &Actor{Kind: kind, Team: TeamAlien, Alive: true}
+		keen.Position = mathsV3(0, 0, 7)
+		if bot.CanSee(keen, nil) == false || bot.CanSee(keen, space) == true {
+			t.Fatalf("%s should notice Keen behind it only without the wall", kind)
+		}
+		keen.Position.Z = 25
+		if bot.CanSee(keen, nil) == true {
+			t.Fatalf("%s noticed distant Keen", kind)
+		}
+
 	}
 
 }

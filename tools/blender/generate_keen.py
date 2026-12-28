@@ -679,6 +679,9 @@ def ground_dodge(arm, asset, frames):
 
 
 def create_actions(asset, rig, clip_specs):
+    sys.path.insert(0, os.path.dirname(__file__))
+    import alert
+    alert.preview(asset, rig)
     arm = rig
     bpy.context.view_layer.objects.active = arm
     arm.select_set(True)
@@ -694,6 +697,7 @@ def create_actions(asset, rig, clip_specs):
             pb.scale = (1, 1, 1)
         action = bpy.data.actions.new(asset + "_" + clip_name)
         arm.animation_data.action = action
+        alert.key(arm, clip_name, frames)
         previous = None
         for f in range(frames + 1):
             t = f / float(frames)
@@ -1427,7 +1431,13 @@ def wave(t, phase=0.0, cycles=1.0):
 def keen_pose(kind, rig=None):
     def fn(t, f, frames):
         p = {}
-        if kind in ("walk", "run"):
+        if kind == "alert":
+            pop = sin(pi * t) ** .5
+            p["Head"] = {"rot": (-.19 * pop, 0, .13 * wave(t))}
+            p["Spine"] = {"rot": (-.09 * pop, 0, 0)}
+            p["ShoulderL"] = {"rot": (-.35 * pop, -.42 * pop, 0)}
+            p["ElbowL"] = {"rot": (-.65 * pop, 0, 0)}
+        elif kind in ("walk", "run"):
             cycles = 2 if kind == "run" else 1
             stride = 1.22 if kind == "run" else 1.0
             s = wave(t, 0, cycles)
@@ -1792,6 +1802,7 @@ def build_keen(asset):
     clips = {
         "idle": (48, True, keen_pose("idle")),
         "sit": (36, False, prop_pose(rig, "sit")),
+        "alert": (18, False, keen_pose("alert")),
         "think": (150, True, prop_pose(rig, "think")),
         "stand": (18, False, prop_pose(rig, "stand")),
         "special": (22, True, prop_pose(rig, "special")),

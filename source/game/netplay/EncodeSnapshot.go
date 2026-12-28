@@ -72,7 +72,7 @@ func EncodeSnapshot(token, ack_seq uint32, snap session.Snapshot) ([]byte, error
 														a.Velocity.X, a.Velocity.Y, a.Velocity.Z,
 														a.Yaw, a.Pitch, a.ChargeTimer,
 														a.ReloadTimer, a.RespawnTimer, a.SpawnProtection, a.HitFlash,
-														a.BounceTime, a.BoostBuffer,
+														a.BounceTime, a.BoostBuffer, a.AlertTimer,
 													} {
 														if err := write(v); err != nil {
 															return nil, err

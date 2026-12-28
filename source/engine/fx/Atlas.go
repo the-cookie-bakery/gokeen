@@ -28,7 +28,9 @@ func Atlas() []byte {
 				}
 				i := ((cy+py)*AtlasSize + cx + px) * 4
 				r, g, b := 1.0, 1.0, 1.0
-				if cell == CellLaserFloorA || cell == CellLaserFloorB || cell == CellLaserMetalA || cell == CellLaserMetalB {
+				if cell == CellAlert {
+					alpha, r, g, b = alertSample(u, v)
+				} else if cell == CellLaserFloorA || cell == CellLaserFloorB || cell == CellLaserMetalA || cell == CellLaserMetalB {
 					_, r, g, b = laserBurnSample(cell, u, v)
 				}
 				pix[i] = byte(math.Round(clamp01f64(r) * 255))
@@ -82,4 +84,5 @@ const (
 	CellLaserMetalA
 	CellLaserMetalB
 	CellFlat
+	CellAlert
 )

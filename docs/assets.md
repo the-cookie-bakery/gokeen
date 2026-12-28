@@ -232,9 +232,11 @@ Run `make generate-martians` from the repository root to regenerate Yorp, Garg, 
 or `make generate-vorticons` to regenerate the four hostile Vorticons and the
 neutral Vorticon Elder with `tools/blender/generate_enemies.py`. Each has its
 own rig, packed albedo/surface maps and actions. The Elder adds a pointed
-wizard hat with a gold rune band, a cloak, white brows, a long white beard,
-flat open-palm hands, and the `attack` cast pose. Its dedicated `aim` clip
-raises both arms toward the target with the flat palms facing forward. `make generate` imports them and
+wizard hat with a gold rune band, light-blue skin, white brows and a layered
+silver beard. The robe, beard, staff and gripping fingers have dedicated bones.
+The generator bakes the walking stick position from the hand pose and plants it
+beside the Elder for `aim` (open palms) and `attack` (wave release).
+`make generate` imports them and
 writes the matching attack sounds under `source/assets/common/enemies/<asset>/`.
 Use `make build` before capturing `vorticon_guard_jump`, `vorticon_grunt_attack`,
 `vorticon_ninja_attack`, `vorticon_woman_attack`, `vorticon_guard_land`,
@@ -267,7 +269,7 @@ names `shoot`, `fire`, `bite`, `slash`, `lunge`, `spit` (all replaced by
 
 Current clip vocabularies are:
 
-- Keen: `idle/walk/run/jump/land/think/aim/attack/hurt/die/dead`,
+- Keen: `idle/walk/run/jump/land/think/alert/aim/attack/hurt/die/dead`,
   with `sit` and `stand` as one-shot transitions around `think`. `hurt`
   starts and ends in the armed `aim` pose, raising the pistol forearm to guard
   the face.
@@ -285,7 +287,12 @@ Current clip vocabularies are:
 - Garg: `idle/walk/run/jump/land/think/alert/aim/attack/hurt/die/dead`
 - Robot: `idle/walk/run/think/alert/aim/attack/hurt/die/dead`
   (`walk` and `run` share the authored `run` action)
-- Vorticons: `idle/walk/run/jump/land/think/aim/attack/hurt/die/dead`
+- Vorticons: `idle/walk/run/jump/land/think/alert/aim/attack/hurt/die/dead`
+
+All nine rigs have an 18-frame `alert` action. `tools/blender/alert.py` adds
+an editable `attention` burst in each source collection, driven by the action.
+In game, `CellAlert` draws the burst as a camera-facing alpha sprite per view,
+so it stays readable from behind and does not change model bounds or shadows.
 
 `die` is a one-shot transition; `dead` loops the resting pose. Keen's
 `aim` loops and `attack` recoils from that same pose. The gallery plays

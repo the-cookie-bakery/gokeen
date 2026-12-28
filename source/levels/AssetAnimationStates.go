@@ -7,7 +7,7 @@ func AssetAnimationStates(kind string) []string {
 	switch kind {
 
 	case "keen":
-		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateThink, StateAim, StateAttack, StateHurt, StateDie, StateDead, StateSpecial, StateSpecialJump, StateSpecialLand,
+		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateThink, StateAlert, StateAim, StateAttack, StateHurt, StateDie, StateDead, StateSpecial, StateSpecialJump, StateSpecialLand,
 			StateDodgeForward, StateDodgeBackward, StateDodgeLeft, StateDodgeRight}
 
 	case "yorp":
@@ -20,10 +20,10 @@ func AssetAnimationStates(kind string) []string {
 		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateThink, StateAlert, StateAim, StateAttack, StateHurt, StateDie, StateDead}
 
 	case "vorticon", "vorticon_guard", "vorticon_grunt", "vorticon_ninja", "vorticon_woman":
-		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateThink, StateAim, StateAttack, StateHurt, StateDie, StateDead}
+		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateThink, StateAlert, StateAim, StateAttack, StateHurt, StateDie, StateDead}
 
 	case "vorticon_elder":
-		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateThink, StateAim, StateAttack, StateHurt, StateDie, StateDead}
+		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateThink, StateAlert, StateAim, StateAttack, StateHurt, StateDie, StateDead}
 
 	default:
 		return nil

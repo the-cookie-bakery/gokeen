@@ -11,7 +11,7 @@ import "testing"
 
 func TestGargMouthOpensForFocusedChargeAndClosesInRecovery(t *testing.T) {
 
-	a := &session.Actor{ID: 1, Kind: session.KindGarg, Position: maths.V3(0, 0, 0), Velocity: maths.V3(0, 0, -5), Focus: 2, Charge: session.ChargeNone}
+	a := &session.Actor{ID: 1, Kind: session.KindGarg, Position: maths.V3(0, 0, 0), Velocity: maths.V3(0, 0, -5), Focus: 3, Charge: session.ChargeNone}
 	target := &session.Actor{ID: 2, Kind: session.KindKeen, Alive: true, Position: maths.V3(0, 0, -5)}
 	lookup := func(id session.ActorID) *session.Actor {
 

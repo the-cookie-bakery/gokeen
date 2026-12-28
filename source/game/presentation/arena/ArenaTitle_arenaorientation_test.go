@@ -48,7 +48,7 @@ func TestAlienFacingAndEyeGazeTowardsFocus(t *testing.T) {
 					t.Fatal("degenerate target")
 				}
 				actor.Yaw = session.YawFromDirection(maths.V3(to.X, 0, to.Z))
-				actor.Focus = target.ID
+				actor.Focus = target.ID + 1
 				lookup := func(id session.ActorID) *session.Actor {
 
 					if id == target.ID {
