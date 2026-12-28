@@ -16,6 +16,9 @@ func EncodeInput(token, seq uint32, cmd session.Command) []byte {
 	binary.LittleEndian.PutUint32(buf[20:24], math.Float32bits(cmd.Yaw))
 	binary.LittleEndian.PutUint32(buf[24:28], math.Float32bits(cmd.Pitch))
 	var flags uint32
+	if cmd.Special == true {
+		flags |= 64
+	}
 	if cmd.Jump == true {
 		flags |= 1
 	}

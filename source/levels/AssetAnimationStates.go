@@ -7,7 +7,7 @@ func AssetAnimationStates(kind string) []string {
 	switch kind {
 
 	case "keen":
-		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateThink, StateAim, StateAttack, StateHurt, StateDie, StateDead}
+		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateThink, StateAim, StateAttack, StateHurt, StateDie, StateDead, StateSpecial, StateSpecialJump, StateSpecialLand}
 
 	case "yorp":
 		return []string{StateIdle, StateWalk, StateRun, StateJump, StateLand, StateThink, StateAlert, StateAttack, StateHurt, StateConk, StateDie, StateDead}

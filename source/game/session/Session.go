@@ -624,7 +624,7 @@ func (s *Session) ApplyPlayerLoadout(slot, health, ammo int, is_pogo bool, keys 
 
 		actor.Ammo = ammo
 	}
-	actor.PogoEnabled = is_pogo
+	actor.PogoEnabled = is_pogo && s.Rules.PogoAllowed
 	actor.Keys = keys
 	if _, ok := s.ActorEntity(actor.ID); ok == true {
 		s.syncActorEntity(actor)
@@ -1047,7 +1047,7 @@ func (s *Session) resolveAlienAttacks() {
 
 func (s *Session) updateHumanWeapon(a *Actor, cmd Command) {
 
-	is_fire, is_reload := cmd.Fire, cmd.Reload
+	is_fire, is_reload := cmd.Fire && a.SpecialActive == false, cmd.Reload
 
 	if a.Weapon.Magazine <= 0 {
 		return
@@ -1484,7 +1484,7 @@ func (s *Session) configureKeenMechanics(level *levels.Level) error {
 					Amount:   props.Amount,
 					Score:    props.Score,
 					Position: e.Transform.Position.Vector(),
-					Radius:   1.5,
+					Radius:   .5,
 				}
 				if old, found := s.ecs.Get[components.Pickup](entity_id); found == true {
 					pickup.Collected = old.Collected
@@ -1865,12 +1865,7 @@ func (s *Session) updatePickups() {
 
 			} else {
 
-				dx := a.Position.X - p.Position.X
-				dz := a.Position.Z - p.Position.Z
-				if dx*dx+dz*dz > p.Radius*p.Radius {
-					continue
-				}
-				if math.Abs(float64(a.Position.Y-p.Position.Y)) > 2.5 {
+				if actorOverlapsVolume(a, p.Position.Add(maths.V3(0, .5, 0)), maths.V3(1, 1, 1), 0) == false {
 					continue
 				}
 
@@ -1912,7 +1907,7 @@ func (s *Session) applyPickup(a *Actor, p *components.Pickup) bool {
 	} else {
 		switch item {
 
-		case "pogo":
+		case "pogo", "pogostick":
 			if s.Rules.PogoAllowed == true {
 
 				a.PogoEnabled = true
@@ -1945,6 +1940,11 @@ func (s *Session) applyPickup(a *Actor, p *components.Pickup) bool {
 				a.Health = a.MaxHealth
 			}
 
+		case "battery":
+			if a.Ammo >= 0 {
+				a.Ammo += 10
+			}
+
 		case "soda":
 			amount := p.Amount
 			if amount <= 0 {
@@ -1954,7 +1954,7 @@ func (s *Session) applyPickup(a *Actor, p *components.Pickup) bool {
 				a.Ammo += amount
 			}
 
-		case "lollipop", "book", "bear":
+		case "lollipop", "book", "bear", "teddy", "chocolate", "burger", "cake", "key":
 			score = default_score(50)
 
 		default:
@@ -2607,6 +2607,11 @@ func (s *Session) PatchLevel(store *assets.Store, resolver levels.AssetResolver,
 			result, err = s.levelWorld.ApplyPatch(plan)
 			if err == nil {
 
+				if s.LevelID != next.ID || next.PogoAllowed() == false {
+					for _, actor := range s.actorList() {
+						actor.PogoEnabled, actor.SpecialActive = false, false
+					}
+				}
 				s.LevelID = next.ID
 				s.Mode = next.EffectiveMode()
 				if next.Rules != nil {
@@ -3239,6 +3244,21 @@ func NewFromLevel(level *levels.Level, physical_world *physics.Mesh, cfg Config)
 					if err := s.configureLevelEntities(level, cfg.EntrySpawn); err == nil {
 						if err := s.configureKeenMechanics(level); err == nil {
 
+							// Levels with batteries use a finite reserve instead of
+							// the unlimited practice supply. Campaign loadouts override it.
+							for _, pickup := range s.Pickups() {
+								if strings.EqualFold(strings.TrimSpace(pickup.Item), "battery") == true {
+
+									for _, actor := range s.actorList() {
+										if actor.Kind == KindKeen {
+											actor.Ammo = 0
+										}
+									}
+									break
+
+								}
+							}
+
 							for _, objective := range level.Objectives {
 								s.DefineObjective(objective.ID, objective.Description, objective.Shared)
 							}
@@ -3649,9 +3669,33 @@ func (s *Session) moveActor(a *Actor, cmd Command, dt float32, is_pole_active bo
 		wish = wish.Normalize()
 	}
 	charging := a.Kind == KindGarg && a.Charge == ChargeDashing
+	a.updateSpecial(cmd, dt)
+	was_airborne := a.Grounded == false
+	down_speed := -a.Velocity.Y - a.Momentum.Y
 	prev_y := a.Position.Y
 	blocked := stepActorMovementMode(s.World, a, wish, cmd.Jump, charging, dt, cmd.Climb, is_pole_active)
 	s.applyElevatorSupport(a, prev_y)
+	if a.Kind == KindKeen && was_airborne && a.Grounded && a.SpecialActive == false && a.SpawnProtection <= 0 {
+
+		// Relative to the landing surface. A normal jump lands at 9.5 m/s.
+		impact := down_speed + a.SupportVelocity.Y
+		if impact > 14 {
+
+			damage := min(a.Health, int((impact-14)*5)+1)
+			a.Health -= damage
+			a.HitFlash = .16
+			s.events = append(s.events, Event{Type: EventHit, Tick: s.tick, Target: a.ID, Amount: damage, Point: a.Position})
+			if a.Health <= 0 {
+
+				a.Alive = false
+				a.RespawnTimer = a.Profile().RespawnTime
+				s.events = append(s.events, Event{Type: EventKill, Tick: s.tick, Target: a.ID, Point: a.Position})
+
+			}
+
+		}
+
+	}
 	return blocked
 
 }
@@ -3880,6 +3924,8 @@ func (s *Session) stepTimers(dt float32) error {
 				a.SupportVelocity = maths.Vec3{}
 				a.Yaw = yaw
 				a.Alive = true
+				a.SpecialActive, a.Boosted = false, false
+				a.BounceTime, a.BoostBuffer = 0, 0
 				a.Health = health
 				a.Grounded = false
 				a.Reloading = false

@@ -167,7 +167,8 @@ Mode-specific runtime behavior:
 - Co-op mode enables shared checkpoints (`SharedCheckpoints`) and shared
   objective components (`components.Objective`) with HUD objective tracking.
 - Campaign mode enforces a single `keen_spawn`, tracks objectives/cutscenes,
-  and persists carry-over health/ammo/score/lives/pogo/keys/objectives through
+  and persists carry-over health/ammo/score/lives/keys/objectives and
+  level-local pogo ownership through
   `game/campaign.State` (`GOKEEN_CAMPAIGN_PATH` overrides the save path). The
   legacy third-person controller and `RuntimeLegacy` path have been retired.
 - `levels.Level` supports optional `objectives` definitions (id, description,

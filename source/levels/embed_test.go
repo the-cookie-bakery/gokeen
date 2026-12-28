@@ -81,7 +81,7 @@ func TestShowcaseGalleryIsAnimationStateGrid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	columns := []string{"idle", "walk", "run", "jump", "land", "think", "alert", "aim", "attack", "hurt", "conk", "die", "dead"}
+	columns := []string{"idle", "walk", "run", "jump", "land", "think", "alert", "aim", "attack", "hurt", "conk", "die", "dead", "special", "special_jump", "special_land"}
 	rows := []string{"keen", "yorp", "garg", "vorticon_guard", "vorticon_grunt", "vorticon_ninja", "vorticon_woman", "robot"}
 	colIndex, rowIndex := map[string]int{}, map[string]int{}
 	for i, c := range columns {

@@ -23,7 +23,7 @@ func TestCampaignState_SaveLoadAndProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	loaded := LoadState()
-	if loaded.Progress.Health != 60 || loaded.Progress.Lives != 1 || loaded.Progress.PogoEnabled == false || loaded.Progress.Score != 250 {
+	if loaded.Progress.Health != 60 || loaded.Progress.Lives != 1 || loaded.Progress.PogoEnabled || loaded.Progress.Score != 250 {
 		t.Fatalf("loaded progress = %+v", loaded.Progress)
 	}
 	loaded.CompleteLevel("level_b", "")
@@ -38,7 +38,7 @@ func TestCampaignState_ApplyCaptureSession(t *testing.T) {
 	state := &State{Progress: Progress{
 		Health: 55, Ammo: 17, Score: 90, Lives: 2, PogoEnabled: true, Keys: session.KeyBlue,
 	}}
-	sim, err := session.New(session.Config{Players: []session.PlayerConfig{{Name: "Keen", Team: session.TeamKeen}}}, physics.NewMesh(nil), levels.Rules{}, maths.V3(0, 0, 0), nil)
+	sim, err := session.New(session.Config{Players: []session.PlayerConfig{{Name: "Keen", Team: session.TeamKeen}}}, physics.NewMesh(nil), levels.Rules{PogoAllowed: true}, maths.V3(0, 0, 0), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

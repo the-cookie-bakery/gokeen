@@ -59,8 +59,8 @@ func triggerFromProperties(position maths.Vec3, properties any) (components.Trig
 
 	case levels.PickupProps:
 		return components.TriggerVolume{
-			Center: position,
-			Radius: 1.5,
+			Center: position.Add(maths.V3(0, .5, 0)),
+			Size:   maths.V3(1, 1, 1),
 		}, true
 
 	default:

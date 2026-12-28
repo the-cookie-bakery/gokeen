@@ -12,6 +12,10 @@ generate:
 generate-font:
 	python3 $(REPO_ROOT)/tools/fonts/generate_sga.py
 
+.PHONY: generate-items
+generate-items:
+	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_items.py -- $(REPO_ROOT)
+
 generate-keen:
 	blender -b --python $(REPO_ROOT)/tools/blender/generate_keen.py -- $(REPO_ROOT)
 

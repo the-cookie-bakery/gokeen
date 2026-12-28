@@ -16,7 +16,7 @@ import "strings"
 func main() {
 
 	level_id := flag.String("level", "showcase_test", "showcase level id")
-	ids := flag.String("ids", "keen_idle,keen_walk,keen_run,keen_attack,keen_die", "comma separated showcase entity ids")
+	ids := flag.String("ids", "keen_idle,keen_walk,keen_run,keen_attack,keen_die", "comma separated showcase or pickup entity ids")
 	out_dir := flag.String("out", filepath.Join("source", "build", "showcase_shots"), "output directory")
 	width := flag.Int("width", 720, "render width")
 	height := flag.Int("height", 900, "render height")

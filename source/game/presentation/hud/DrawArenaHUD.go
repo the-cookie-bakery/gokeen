@@ -86,12 +86,23 @@ func DrawArenaHUD(b *ui.Batch, w, h float32, keen_score, alien_score int, winner
 	if human != nil {
 
 		ammo_text = fmt.Sprintf("%d / INF", human.Magazine)
+		if human.Ammo >= 0 {
+			ammo_text = fmt.Sprintf("%d / %d", human.Magazine, human.Ammo)
+		}
 		reloading = human.Reloading
 
 	}
 	ammo_x := w - 286
 	panel(b, ammo_x, panel_y, 258, 74)
-	b.Text(ammo_x+18, panel_y+12, 2, "PULSE RIFLE", ui.ColorDim)
+	label := "PULSE RIFLE"
+	if human != nil && human.PogoEnabled {
+		if human.SpecialActive == true {
+			label = "POGO  CTRL: GUN"
+		} else {
+			label = "GUN  CTRL: POGO"
+		}
+	}
+	b.Text(ammo_x+18, panel_y+12, 2, label, ui.ColorDim)
 	b.TextRight(w-46, panel_y+34, 3, ammo_text, ui.ColorWhite)
 	if reloading && human != nil {
 

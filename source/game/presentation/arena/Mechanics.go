@@ -15,6 +15,7 @@ type keyDoorVisual struct {
 type pickupVisual struct {
 	id        string
 	inst      *vulkan.MeshInstance
+	fit       maths.Mat4
 	position  maths.Vec3
 	phase     float32
 	collected bool

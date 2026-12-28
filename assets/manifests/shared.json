@@ -245,6 +245,51 @@
 			"mesh_id": "shared/mesh/enemy/yorp"
 		},
 		{
+			"id": "shared/mesh/item/battery",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "battery",
+			"path": "items/battery/battery.blend",
+			"mesh_id": "shared/mesh/item/battery"
+		},
+		{
+			"id": "shared/mesh/item/book",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "book",
+			"path": "items/book/book.blend",
+			"mesh_id": "shared/mesh/item/book"
+		},
+		{
+			"id": "shared/mesh/item/burger",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "burger",
+			"path": "items/burger/burger.blend",
+			"mesh_id": "shared/mesh/item/burger"
+		},
+		{
+			"id": "shared/mesh/item/cake",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "cake",
+			"path": "items/cake/cake.blend",
+			"mesh_id": "shared/mesh/item/cake"
+		},
+		{
+			"id": "shared/mesh/item/chocolate",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "chocolate",
+			"path": "items/chocolate/chocolate.blend",
+			"mesh_id": "shared/mesh/item/chocolate"
+		},
+		{
 			"id": "shared/mesh/item/gun",
 			"kind": "mesh",
 			"style": "shared",
@@ -335,6 +380,15 @@
 			"mesh_id": "shared/mesh/item/keycard_h"
 		},
 		{
+			"id": "shared/mesh/item/lollipop",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "lollipop",
+			"path": "items/lollipop/lollipop.blend",
+			"mesh_id": "shared/mesh/item/lollipop"
+		},
+		{
 			"id": "shared/mesh/item/pizza",
 			"kind": "mesh",
 			"style": "shared",
@@ -344,13 +398,13 @@
 			"mesh_id": "shared/mesh/item/pizza"
 		},
 		{
-			"id": "shared/mesh/item/pogo",
+			"id": "shared/mesh/item/pogostick",
 			"kind": "mesh",
 			"style": "shared",
 			"category": "item",
-			"group": "pogo",
-			"path": "items/pogo/pogo.blend",
-			"mesh_id": "shared/mesh/item/pogo"
+			"group": "pogostick",
+			"path": "items/pogostick/pogostick.blend",
+			"mesh_id": "shared/mesh/item/pogostick"
 		},
 		{
 			"id": "shared/mesh/item/soda",
@@ -360,6 +414,15 @@
 			"group": "soda",
 			"path": "items/soda/soda.blend",
 			"mesh_id": "shared/mesh/item/soda"
+		},
+		{
+			"id": "shared/mesh/item/teddy",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "item",
+			"group": "teddy",
+			"path": "items/teddy/teddy.blend",
+			"mesh_id": "shared/mesh/item/teddy"
 		},
 		{
 			"id": "shared/mesh/prop/exit_sign",

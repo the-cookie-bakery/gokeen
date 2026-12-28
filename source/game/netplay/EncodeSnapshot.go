@@ -57,8 +57,14 @@ func EncodeSnapshot(token, ack_seq uint32, snap session.Snapshot) ([]byte, error
 											if a.HasGun == true {
 												flags |= 32
 											}
+											if a.SpecialActive == true {
+												flags |= 64
+											}
+											if a.SpecialHeld == true {
+												flags |= 128
+											}
 											buf.WriteByte(flags)
-											if err := write(int16(a.Health)); err == nil {
+											if err := write(actorLoadout{a.Boosted, a.JumpHeld, int32(a.Ammo), int16(a.Health)}); err == nil {
 												if err := write(int16(a.MaxHealth)); err == nil {
 
 													for _, v := range []float32{
@@ -66,6 +72,7 @@ func EncodeSnapshot(token, ack_seq uint32, snap session.Snapshot) ([]byte, error
 														a.Velocity.X, a.Velocity.Y, a.Velocity.Z,
 														a.Yaw, a.Pitch, a.ChargeTimer,
 														a.ReloadTimer, a.RespawnTimer, a.SpawnProtection, a.HitFlash,
+														a.BounceTime, a.BoostBuffer,
 													} {
 														if err := write(v); err != nil {
 															return nil, err

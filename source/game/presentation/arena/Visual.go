@@ -781,7 +781,11 @@ func (v *Visual) KeenGunWeight() float32 {
 	if v == nil {
 		return 1
 	}
-	return 1 - animations.SmoothStep(v.reading.fold/.22)
+	if v.actor != nil && v.actor.SpecialActive {
+		return 0
+	} else {
+		return 1 - animations.SmoothStep(v.reading.fold/.22)
+	}
 
 }
 

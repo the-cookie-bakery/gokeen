@@ -68,9 +68,25 @@ All entities are decoded through `levels.BuiltinRegistry()`.
   and a separate 2m x 4m leaf that swings open around its hinge.
 - `pickup`: `item`, optional `amount`/`score`. Supported effects include
   keycards (`keycard_a`…`keycard_h` and legacy `blue_key`/`yellow_key`/etc.),
-  pogo (when level rule allows), gun/ammo, pizza health, soda ammo, and
-  treasure-style items (lollipop/book/bear). Keycard pickups render as 3D
-  card models and are collected on touch.
+  `pogostick` (alias `pogo`, when level rules allow), `gun`, `pizza` (+25 health),
+  `soda` (+10 ammo), `battery` (+10 reserve rounds), and score items
+  (`lollipop`, `book`, `teddy`/`bear`, `burger`, `cake`, `chocolate`, `key`).
+  A pickup's position is the bottom center of its 1×1×1 m trigger and
+  rotating model. Levels containing batteries start with a full magazine and
+  zero reserve instead of unlimited practice ammo, subject to campaign loadout.
+
+### Keen's special: pogo stick
+
+Collect the stick, then tap either Ctrl key to equip or stow it. Ownership
+survives respawns within the level. With the pogo equipped, Keen automatically
+bounces and cannot fire. Tap Space up to 90 ms before touchdown or during
+the 75 ms contact window to reach three times ordinary jump height. Each
+boost requires a fresh press. Switching equipment in mid-air preserves velocity.
+
+To shoot during a jump, stow the pogo, fire, then re-equip before landing.
+An equipped pogo absorbs the impact. Otherwise, landings above 14 m/s
+relative to the supporting surface damage Keen outside spawn protection.
+Hazards and falls out of the world retain their usual effects.
 
 ### Switches
 
@@ -208,7 +224,7 @@ The session pulse rifle is hitscan with magazine/reload/cooldown:
 Core mechanics in `gameplay/session`:
 
 - Fixed 120 Hz ticks driven by the runtime clock accumulator.
-- Human/bot commands: forward, strafe, yaw, pitch, jump, fire, reload, climb.
+- Human/bot commands: forward, strafe, yaw, pitch, jump, special, fire, reload, climb.
 - Actor capsule collision, actor-actor separation, respawn/spawn protection.
 - Keen tucks his legs at the apex and extends them on descent. Ground contact
   plants both feet and starts an eight-frame landing recovery. The first two
@@ -244,7 +260,8 @@ Core mechanics in `gameplay/session`:
   three-round green plasma bursts (8 damage, 17 m/s). Mothers spit fire within 8 m; a hit ignites the target for four
   damage ticks over 1.8 s. Burns refresh rather than stack. All four have
   jump and landing animations, but only guards and ninjas initiate jumps.
-  LAN protocol 11 carries the distinct actor kinds, plasma, attack and burn events.
+  LAN protocol 12 also carries special input, equipment and bounce timing,
+  jump button state and reserve ammunition.
 - Pickups/keys/key doors, switches, elevators, hazards, poles, checkpoints.
 - Level/sublevel exits produce `Transition` values; solo/playtest follow them.
 - LAN hosts currently ignore live level transitions (clients receive only the
@@ -280,6 +297,10 @@ and LAN replication.
 - **`keycard_test`** — a large central hub surrounded by eight staged locked
   rooms (A–H). Keycard A sits in the hub, and each unlocked room holds the next
   card; all doors are 2m wide x 4m tall and swing open on hinges.
+- **`pogostick_test`** — third-person playground. Walk forward for the stick,
+  turn around for the pickup lineup, or head left for keycards and 1 m and
+  3 m jumps. The central 5 m and 9 m ledges test boost timing and mid-air
+  shooting. The right side has a moving lift and a respawn hazard.
 - **`arena`** — symmetric first-party arena with generated geometry, spawn
   markers, lights, and cover/tunnels for solo/LAN combat.
 - **`coop_test`** — two-player co-op smoke level with shared objectives,
@@ -290,7 +311,7 @@ and LAN replication.
   objectives. Each row displays one asset kind (Keen, Yorp, Garg, Vorticons,
   Robot) and columns run left to right through the canonical and specialized
   animation states: `idle, walk, run, jump, land, think, alert,
-  aim, attack, hurt, conk, die, dead`. Cells without a matching
+  aim, attack, hurt, conk, die, dead, special, special_jump, special_land`. Cells without a matching
   state for a row are intentionally left empty. Robot `walk` and `run` show
   the same authored wheel cycle.
 

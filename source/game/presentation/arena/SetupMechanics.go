@@ -6,6 +6,7 @@ import "gokeen/engine/renderers/vulkan"
 import "gokeen/game/presentation"
 import "gokeen/game/session"
 import "fmt"
+import "strings"
 
 func SetupMechanics(renderer *vulkan.Renderer, store *assets.Store, elevators []session.ElevatorView, doors []session.DoorView, key_doors []session.KeyDoorView, pickups []session.PickupView) (*Mechanics, error) {
 
@@ -98,20 +99,30 @@ func SetupMechanics(renderer *vulkan.Renderer, store *assets.Store, elevators []
 		}
 		for i, p := range pickups {
 
-			if p.Card == "" {
+			item := strings.ToLower(strings.TrimSpace(p.Item))
+			if p.Card != "" {
+				item = "keycard_" + p.Card
+			} else if item == "pogo" {
+				item = "pogostick"
+			} else if item == "bear" {
+				item = "teddy"
+			}
+			mesh_id := assets.MeshID("shared/mesh/item/" + item)
+			mesh, mesh_err := store.Mesh(mesh_id)
+			if mesh_err != nil {
+				// Script-defined score pickups may not have a model.
 				continue
 			}
-			mesh_id := assets.MeshID("shared/mesh/item/keycard_" + p.Card)
 			inst, err := presentation.AddMeshInstance(renderer, store, mesh_id)
 			if err == nil {
 
 				inst.SetTransform(maths.M4Scale(maths.Vec3{}))
 				mv.pickups = append(mv.pickups, pickupVisual{
-					id: p.ID, inst: inst, position: p.Position, phase: float32(i) * 0.73, collected: p.Collected,
+					id: p.ID, inst: inst, fit: pickupFit(mesh), position: p.Position, phase: float32(i) * 0.73, collected: p.Collected,
 				})
 
 			} else {
-				return nil, fmt.Errorf("arena.SetupMechanics: Keycard pickup %q: %w", p.ID, err)
+				return nil, fmt.Errorf("arena.SetupMechanics: Pickup %q: %w", p.ID, err)
 			}
 
 		}

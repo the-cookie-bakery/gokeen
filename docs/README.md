@@ -30,6 +30,7 @@ go run -C source ./cmds/gokeen -level arena -yorps 6 -gargs 2
 go run -C source ./cmds/gokeen -level portal_test -yorps 0 -gargs 0
 go run -C source ./cmds/gokeen -level elevator_test -yorps 0 -gargs 0
 go run -C source ./cmds/gokeen -level keycard_test -yorps 0 -gargs 0
+go run -C source ./cmds/gokeen -level pogostick_test
 go run -C source ./cmds/gokeen -level campaign_test
 go run -C source ./cmds/gokeen -level showcase_test
 go run -C source ./cmds/gokeen-editor -level arena       # separate level editor
@@ -43,7 +44,8 @@ go run -C source ./cmds/gokeen-editor -level arena       # separate level editor
 |---|---|
 | `W`, `A`, `S`, `D` | Move |
 | Mouse | Look |
-| `Space` | Jump (or pogo bounce when enabled) |
+| `Space` | Jump; press at pogo touchdown for 3× normal jump height |
+| `Ctrl` | Toggle the collected character special, including mid-air |
 | `F` / left mouse | Fire pulse rifle |
 | `R` | Reload |
 | `V` | Toggle first-person / third-person camera |

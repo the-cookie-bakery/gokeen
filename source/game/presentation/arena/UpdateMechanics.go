@@ -104,11 +104,10 @@ func UpdateMechanics(renderer *vulkan.Renderer, elevators []session.ElevatorView
 			continue
 
 		}
-		bob := float32(0.06) * float32(math.Sin(float64(mv.time*2.2+pv.phase)))
-		center := pv.position.Add(maths.V3(0, 0.95+bob, 0))
-		yaw := mv.time*1.8 + pv.phase
-		const card_scale = float32(1.55)
-		pv.inst.SetTransform(basisModel(center, yaw, maths.V3(card_scale, card_scale, card_scale)))
+		bob := float32(.025) * float32(math.Sin(float64(mv.time*2.2+pv.phase)))
+		center := pv.position.Add(maths.V3(0, .5+bob, 0))
+		turn := maths.QFromAxisAngle(maths.V3(0, 1, 0), mv.time*1.2+pv.phase)
+		pv.inst.SetTransform(maths.M4Translate(center).Mul(maths.M4Rotation(turn)).Mul(pv.fit))
 
 	}
 	aspect := float32(width) / float32(height)

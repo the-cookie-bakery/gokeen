@@ -125,7 +125,7 @@ func (p *LevelPrefab) Spawn(spawner scene.Spawner, placement scene.Placement) ([
 							Amount:   props.Amount,
 							Score:    props.Score,
 							Position: placement.Transform.Position,
-							Radius:   1.5,
+							Radius:   .5,
 						}); err != nil {
 
 							return nil, err

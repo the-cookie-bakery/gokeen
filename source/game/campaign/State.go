@@ -123,6 +123,9 @@ func (s *State) StartLevel(level_id string) {
 	}
 
 	s.mutex.Lock()
+	if s.Progress.LevelID != level_id {
+		s.Progress.PogoEnabled = false
+	}
 	s.Progress.LevelID = level_id
 	s.mutex.Unlock()
 
@@ -171,6 +174,7 @@ func (s *State) CompleteLevel(level_id string, next string) {
 		}
 	}
 
+	s.Progress.PogoEnabled = false
 	if next == "" {
 
 		s.Progress.CampaignComplete = true

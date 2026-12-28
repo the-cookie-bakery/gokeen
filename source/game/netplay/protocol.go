@@ -5,7 +5,7 @@ package netplay
 import "gokeen/game/session"
 
 const (
-	ProtocolVersion = 11
+	ProtocolVersion = 12
 	DiscoveryPort   = 27114
 	DefaultPort     = 27115
 	MaxPlayersLimit = 8

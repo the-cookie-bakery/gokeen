@@ -11,6 +11,7 @@ type Command struct {
 	Yaw     float32
 	Pitch   float32
 	Jump    bool
+	Special bool
 	Fire    bool
 	Reload  bool
 	// Climb is vertical pole movement (-1 down .. 1 up) while overlapping a

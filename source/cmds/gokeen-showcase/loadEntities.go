@@ -7,6 +7,9 @@ func loadEntities(level *levels.Level) map[string]shotEntity {
 	out := make(map[string]shotEntity)
 	for _, entity := range level.Entities {
 
+		if entity.Type == "pickup" {
+			out[entity.ID] = shotEntity{id: entity.ID, kind: entity.Type, position: entity.Transform.Position.Vector()}
+		}
 		if entity.Type != "showcase" {
 			continue
 		}

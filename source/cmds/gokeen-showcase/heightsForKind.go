@@ -4,6 +4,9 @@ func heightsForKind(kind string) float32 {
 
 	switch kind {
 
+	case "pickup":
+		return 1
+
 	case "keen":
 		return 1.60
 

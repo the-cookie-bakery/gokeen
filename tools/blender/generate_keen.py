@@ -676,7 +676,7 @@ def create_actions(asset, rig, clip_specs):
             for pb in arm.pose.bones:
                 pb.rotation_euler = (0, 0, 0)
                 pb.location = (0, 0, 0)
-                pb.scale = (0.01,) * 3 if pb.name in BOOK_BONES else (1, 1, 1)
+                pb.scale = (0.01,) * 3 if pb.name in PROP_BONES else (1, 1, 1)
             for bone_name, tr in pose.items():
                 pb = arm.pose.bones.get(bone_name)
                 if pb is None:
@@ -691,14 +691,14 @@ def create_actions(asset, rig, clip_specs):
             for pb in arm.pose.bones:
                 pb.keyframe_insert(data_path="rotation_euler", frame=f)
                 pb.keyframe_insert(data_path="location", frame=f)
-                if pb.name in BOOK_BONES:
+                if pb.name in PROP_BONES:
                     pb.keyframe_insert(data_path="scale", frame=f)
         action.use_fake_user = True
     arm.animation_data.action = None
     for pb in arm.pose.bones:
         pb.rotation_euler = (0, 0, 0)
         pb.location = (0, 0, 0)
-        pb.scale = (0.01,) * 3 if pb.name in BOOK_BONES else (1, 1, 1)
+        pb.scale = (0.01,) * 3 if pb.name in PROP_BONES else (1, 1, 1)
     bpy.ops.object.mode_set(mode="OBJECT")
     arm.select_set(False)
 
@@ -749,6 +749,7 @@ BALL_R = (-0.095, -0.055, 0.070)
 TOE_R = (-0.095, -0.165, 0.055)
 
 BOOK_BONES = ("BookL", "BookR", "Page")
+PROP_BONES = BOOK_BONES + ("Special",)
 BONES = [
     ("ROOT", (0, 0, 0.0), (0, 0, 0.12), None, False),
     ("PelvisC", (0, 0, 0.89), (0, 0, 1.01), "ROOT", True),
@@ -773,7 +774,7 @@ BONES = [
     ("AnkleR", ANK_R, BALL_R, "KneeR", True),
     ("FootR", BALL_R, TOE_R, "AnkleR", True),
     ("Holster", (-.17, 0, .54), (-.17, 0, .4), "PelvisC", True),
-    *((name, (0, 0, .7), (0, 0, .8), "ROOT", True) for name in BOOK_BONES),
+    *((name, (0, 0, .7), (0, 0, .8), "ROOT", True) for name in PROP_BONES),
 ]
 BONE_BY_NAME = {name: (head, tail) for (name, head, tail, _p, _d) in BONES}
 
@@ -1614,8 +1615,8 @@ def make_palette(asset):
     return mats
 
 
-def reading_pose(rig, state):
-    """Bake a reversible sit/stand and a looping seated reading pose."""
+def prop_pose(rig, state):
+    """Solve arms and legs against the reading and riding props."""
     bones = rig.data.bones
 
     def ease(t):
@@ -1654,6 +1655,30 @@ def reading_pose(rig, state):
             p[upper] = {"matrix": Quaternion().slerp(parent.inverted() @ q1, weight).to_matrix()}
             p[lower] = {"matrix": Quaternion().slerp(q1.inverted() @ q2, weight).to_matrix()}
             return q2
+
+        if state.startswith("special"):
+            # The tip remains at the origin. Compress the spring and bend
+            # the knees around the shaft without adding root motion.
+            squash = sin(pi*t) if state == "special_land" else cos(pi*t)**2
+            stretch = .105 if state == "special_jump" else .065
+            lift = .15 - stretch*squash
+            p = {"PelvisC": {"loc": (0, lift, 0)},
+                 "Special": {"loc": (0, -.21, .24), "scale": 1},
+                 "Head": {"rot": (-.11*squash, 0, 0)}}
+            for side, sign in (("L", 1), ("R", -1)):
+                offset = Vector((0, 0, lift))
+                hip = bones["Pelvis" + side].head_local + offset
+                ankle = Vector((.158*sign, -.105, bones["Ankle"+side].head_local.z+.26))
+                leg = bend("Pelvis"+side, "Knee"+side, hip, ankle,
+                           Vector((sign*.65, -1, 0)), Quaternion())
+                p["Ankle"+side] = {"matrix": leg.inverted().to_matrix()}
+                shoulder = bones["Shoulder"+side].head_local + offset
+                wrist = Vector((.184*sign, -.16, .89))
+                arm = bend("Shoulder"+side, "Elbow"+side, shoulder, wrist,
+                           Vector((sign*.65, .25, -1)), Quaternion())
+                hand = Quaternion((1, 0, 0), -pi/2)
+                p["Wrist"+side] = {"matrix": (arm.inverted() @ hand).to_matrix()}
+            return p
 
         for side, sign in (("L", 1), ("R", -1)):
             hip = bones["Pelvis" + side].head_local - Vector((0, 0, drop))
@@ -1710,9 +1735,12 @@ def build_keen(asset):
 
     clips = {
         "idle": (48, True, keen_pose("idle")),
-        "sit": (36, False, reading_pose(rig, "sit")),
-        "think": (150, True, reading_pose(rig, "think")),
-        "stand": (18, False, reading_pose(rig, "stand")),
+        "sit": (36, False, prop_pose(rig, "sit")),
+        "think": (150, True, prop_pose(rig, "think")),
+        "stand": (18, False, prop_pose(rig, "stand")),
+        "special": (22, True, prop_pose(rig, "special")),
+        "special_jump": (38, False, prop_pose(rig, "special_jump")),
+        "special_land": (8, False, prop_pose(rig, "special_land")),
         "walk": (20, True, keen_pose("walk")),
         "run": (16, True, keen_pose("run")),
         "aim": (36, True, keen_pose("aim")),
@@ -1760,6 +1788,15 @@ def build_keen(asset):
         "clips": clip_manifest,
         "materials": TEXTURES,
     }
+    # Share the pickup's geometry but bind it at riding scale, like the book.
+    sys.modules["generate_keen"] = sys.modules[__name__]
+    sys.path.insert(0, os.path.dirname(__file__))
+    import generate_items
+    model = generate_items.Model(asset + "_pogo")
+    generate_items.pogostick(model)
+    prop = join_objects(model.parts, asset + "_pogo", root, rig, export)
+    prop.data.transform(Matrix.Translation((0, 0, .7)))
+    assign_weights(prop, {"Special": 1})
     add_manifest(asset, manifest)
     runpy.run_path(os.path.join(os.path.dirname(__file__), "keen_model.py"))
     create_actions(asset, rig, clips)
@@ -1771,4 +1808,5 @@ def main():
     shutil.rmtree(TMP_TEXTURE_DIR, ignore_errors=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

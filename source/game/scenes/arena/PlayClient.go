@@ -662,6 +662,7 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 									cmd := session.Command{
 										Yaw: hud.ViewYaw, Pitch: hud.ViewPitch,
 										Jump: keys[int(' ')], Fire: keys[int('f')] || mouse[1], Reload: keys[int('r')],
+										Special: keys[1073742048] || keys[1073742052],
 									}
 									if human != nil {
 

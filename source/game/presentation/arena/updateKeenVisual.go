@@ -33,6 +33,30 @@ func updateKeenVisual(v *Visual, scale, offset_y, dt float32) {
 		}
 		v.keen.Update(dt)
 
+	} else if a.SpecialActive == true {
+
+		v.reading = keenReading{}
+		v.keenBase = nil
+		v.landTTL, v.deadFor = 0, 0
+		state := levels.StateSpecial
+		speed := a.Profile().JumpSpeed
+		if a.Boosted == true {
+
+			state = levels.StateSpecialJump
+			speed *= float32(math.Sqrt(3))
+
+		}
+		phase := clampValue(.5*(1-a.Velocity.Y/speed), 0, 1)
+		if a.Grounded == true {
+
+			state = levels.StateSpecialLand
+			phase = clampValue(a.BounceTime/session.PogoContactTime, 0, 1)
+
+		}
+		v.keen.SetHeadPitch(0)
+		v.keen.SetLocalPose(v.keen.SampleClip(state, phase*v.keen.ClipDuration(state)))
+		v.keen.Update(dt)
+
 	} else {
 
 		v.deadFor = 0

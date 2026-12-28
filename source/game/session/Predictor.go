@@ -89,6 +89,7 @@ func (p *Predictor) Step(cmd Command, dt float32) {
 	}
 	p.Actor.Yaw = cmd.Yaw
 	p.Actor.Pitch = cmd.Pitch
+	p.Actor.updateSpecial(cmd, dt)
 	forward := maths.V3(float32(math.Sin(float64(cmd.Yaw))), 0, -float32(math.Cos(float64(cmd.Yaw)))).Normalize()
 	right := forward.Cross(maths.V3(0, 1, 0)).Normalize()
 	wish := forward.Scale(cmd.Forward).Add(right.Scale(cmd.Strafe))

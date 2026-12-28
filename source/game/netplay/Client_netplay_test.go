@@ -93,7 +93,7 @@ func TestVorticonSnapshot(t *testing.T) {
 
 func TestInputAndSnapshotRoundTrip(t *testing.T) {
 
-	cmd := session.Command{Forward: 1, Strafe: -0.5, Yaw: 1.25, Pitch: -0.2, Jump: true, Fire: true, Reload: true, Climb: 1}
+	cmd := session.Command{Forward: 1, Strafe: -0.5, Yaw: 1.25, Pitch: -0.2, Jump: true, Special: true, Fire: true, Reload: true, Climb: 1}
 	data := EncodeInput(42, 7, cmd)
 	token, seq, got, err := DecodeInput(data)
 	if err != nil {
@@ -113,6 +113,7 @@ func TestInputAndSnapshotRoundTrip(t *testing.T) {
 		},
 		Actors: []session.Actor{
 			{ID: 1, Kind: session.KindKeen, Team: session.TeamKeen, Owner: 0, Alive: true, Health: 80, MaxHealth: 100,
+				SpecialActive: true, SpecialHeld: true, PogoEnabled: true, Boosted: true, BounceTime: .04, BoostBuffer: .07, Ammo: 10,
 				Position: maths.V3(1, 2, 3), Velocity: maths.V3(0.5, 0, -1), Yaw: 0.7, Pitch: -0.1, Grounded: true, Magazine: 17, Reloading: true, ReloadTimer: 0.4, Focus: 2},
 			{ID: 2, Kind: session.KindGarg, Team: session.TeamAlien, Owner: -1, Alive: false, Health: 0, MaxHealth: 150,
 				Position: maths.V3(-4, 0, 5), Charge: session.ChargeRecover, ChargeTimer: 0.5, RespawnTimer: 2.2},
@@ -145,6 +146,10 @@ func TestInputAndSnapshotRoundTrip(t *testing.T) {
 	}
 	if token != 99 || ack != 77 || decoded.Tick != snap.Tick || decoded.Score != snap.Score || decoded.Winner != snap.Winner || len(decoded.Actors) != 2 {
 		t.Fatalf("snapshot header mismatch: token=%d ack=%d %+v", token, ack, decoded)
+	}
+	player := decoded.Actors[0]
+	if player.SpecialActive == false || player.SpecialHeld == false || player.PogoEnabled == false || player.Boosted == false || player.BounceTime != .04 || player.BoostBuffer != .07 || player.Ammo != 10 {
+		t.Fatalf("special state lost: %+v", player)
 	}
 	if len(decoded.Events) != 8 {
 		t.Fatalf("events: %+v", decoded.Events)

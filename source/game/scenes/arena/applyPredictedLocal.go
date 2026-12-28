@@ -21,7 +21,10 @@ func applyPredictedLocal(dst *session.Actor, predictor *session.Predictor, offse
 			pos, vel, yaw, pitch, grounded := dst.Position, dst.Velocity, dst.Yaw, dst.Pitch, dst.Grounded
 			*dst = a
 			if predictor.Actor.Alive && a.Alive {
+
 				dst.Position, dst.Velocity, dst.Yaw, dst.Pitch, dst.Grounded = pos, vel, yaw, pitch, grounded
+				dst.SpecialActive, dst.Boosted, dst.BounceTime = predictor.Actor.SpecialActive, predictor.Actor.Boosted, predictor.Actor.BounceTime
+
 			}
 			return
 

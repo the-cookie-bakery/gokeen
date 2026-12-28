@@ -43,17 +43,18 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 										var a session.Actor
 										var id uint32
 										var owner int16
-										var health, max_health int16
+										var max_health int16
 										var kind, team, flags, charge, magazine uint8
+										var loadout actorLoadout
 										if err := read(&id); err == nil {
 											if err := read(&kind); err == nil {
 												if err := read(&team); err == nil {
 													if err := read(&owner); err == nil {
 														if err := read(&flags); err == nil {
-															if err := read(&health); err == nil {
+															if err := read(&loadout); err == nil {
 																if err := read(&max_health); err == nil {
 
-																	var vals [13]float32
+																	var vals [15]float32
 																	for j := range vals {
 																		if err := read(&vals[j]); err != nil {
 																			return 0, 0, snap, err
@@ -79,7 +80,11 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 																					a.ChargeHit = flags&8 != 0
 																					a.PogoEnabled = flags&16 != 0
 																					a.HasGun = flags&32 != 0
-																					a.Health = int(health)
+																					a.Health = int(loadout.Health)
+																					a.Ammo, a.Boosted = int(loadout.Ammo), loadout.Boosted
+																					a.JumpHeld = loadout.JumpHeld
+																					a.SpecialActive = flags&64 != 0
+																					a.SpecialHeld = flags&128 != 0
 																					a.MaxHealth = int(max_health)
 																					a.Position = maths.V3(vals[0], vals[1], vals[2])
 																					a.Velocity = maths.V3(vals[3], vals[4], vals[5])
@@ -90,6 +95,7 @@ func DecodeSnapshot(data []byte) (token, ackSeq uint32, snap session.Snapshot, e
 																					a.RespawnTimer = vals[10]
 																					a.SpawnProtection = vals[11]
 																					a.HitFlash = vals[12]
+																					a.BounceTime, a.BoostBuffer = vals[13], vals[14]
 																					a.Charge = session.ChargeState(charge)
 																					a.Magazine = int(magazine)
 																					a.Keys = keys

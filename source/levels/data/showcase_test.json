@@ -6,7 +6,7 @@
 	"mode": "arena",
 	"metadata": {
 		"author": "gokeen",
-		"notes": "Passive asset gallery for visual verification. Each row shows one asset kind, spaced 8 m apart; columns left to right are animation states: idle, walk, run, jump, land, think, alert, aim, attack, hurt, conk, die, dead. Missing states are intentionally left empty. Rows: keen, yorp, garg, vorticon_guard, vorticon_grunt, vorticon_ninja, vorticon_woman, robot. No scripts, objectives, triggers, or gameplay events.",
+		"notes": "Passive asset gallery for visual verification. Each row shows one asset kind, spaced 8 m apart; columns left to right are animation states: idle, walk, run, jump, land, think, alert, aim, attack, hurt, conk, die, dead, special, special_jump, special_land. Missing states are intentionally left empty. Rows: keen, yorp, garg, vorticon_guard, vorticon_grunt, vorticon_ninja, vorticon_woman, robot. No scripts, objectives, triggers, or gameplay events.",
 		"tags": [
 			"test",
 			"showcase",
@@ -102834,6 +102834,66 @@
 			"properties": {
 				"kind": "keen",
 				"state": "dead"
+			}
+		},
+		{
+			"id": "keen_special",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					56,
+					1,
+					4
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "keen",
+				"state": "special"
+			}
+		},
+		{
+			"id": "keen_special_jump",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					60,
+					1,
+					4
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "keen",
+				"state": "special_jump"
+			}
+		},
+		{
+			"id": "keen_special_land",
+			"type": "showcase",
+			"transform": {
+				"position": [
+					64,
+					1,
+					4
+				],
+				"rotation": [
+					0,
+					180,
+					0
+				]
+			},
+			"properties": {
+				"kind": "keen",
+				"state": "special_land"
 			}
 		},
 		{

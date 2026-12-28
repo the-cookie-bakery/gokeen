@@ -2,6 +2,9 @@ package session
 
 import maths "gokeen/engine/mathematics"
 
+// PogoContactTime is the spring compression window before automatic takeoff.
+const PogoContactTime = .075
+
 func (a *Actor) momentumClamp() {
 
 	limit := a.Profile().MaxMomentum
@@ -10,6 +13,37 @@ func (a *Actor) momentumClamp() {
 	}
 	if a.Momentum.LengthSquared() > limit*limit {
 		a.Momentum = a.Momentum.Normalize().Scale(limit)
+	}
+
+}
+
+// Update before movement and weapons, even in mid-air. Only contact with
+// a support can change jump velocity; switching equipment never does.
+func (a *Actor) updateSpecial(cmd Command, dt float32) {
+
+	if a.Kind != KindKeen || a.PogoEnabled == false {
+		a.SpecialActive = false
+	} else if cmd.Special && a.SpecialHeld == false {
+		a.SpecialActive = a.SpecialActive == false
+	}
+	a.SpecialHeld = cmd.Special
+	pressed := cmd.Jump && a.JumpHeld == false
+	a.JumpHeld = cmd.Jump
+	if a.SpecialActive == false {
+
+		a.BounceTime, a.BoostBuffer = 0, 0
+		a.Boosted = false
+		return
+
+	}
+	a.BoostBuffer = max(0, a.BoostBuffer-dt)
+	if pressed == true {
+		a.BoostBuffer = .09
+	}
+	if a.Grounded == true {
+		a.BounceTime += dt
+	} else {
+		a.BounceTime = 0
 	}
 
 }
@@ -46,10 +80,16 @@ type Actor struct {
 	FireCooldown float32
 
 	// Keen pickup / key state.
-	PogoEnabled bool
-	HasGun      bool
-	Keys        uint8
-	PickupScore int
+	PogoEnabled   bool // Ownership lasts until the level changes.
+	SpecialActive bool
+	SpecialHeld   bool
+	JumpHeld      bool
+	BounceTime    float32
+	BoostBuffer   float32
+	Boosted       bool
+	HasGun        bool
+	Keys          uint8
+	PickupScore   int
 
 	// Shared transient combat state.
 	AttackCooldown  float32

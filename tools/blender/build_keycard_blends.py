@@ -224,9 +224,13 @@ def build_card(card_id, letter):
     # Modeled navy border, cream panel, and raised Standard Galactic symbol on both faces.
     for side in (-1, 1):
         y = side * 0.0043
-        add_box(export, root, asset, "border_" + ("front" if side < 0 else "back"), (0, y, 0), (0.278, 0.0012, 0.168), mats["border"], bevel=0.004, segments=2)
-        add_box(export, root, asset, "panel_" + ("front" if side < 0 else "back"), (0, side * 0.0049, 0), (0.258, 0.0010, 0.148), mats["panel"], bevel=0.003, segments=2)
-    add_box_list(export, root, asset, "symbol_front", glyph_boxes(asset, 0.0, 0.0, 0.076, 0.056, -0.0055, 0.0018, False), mats["symbol"])
+        add_box(export, root, asset, "border_" + ("front" if side < 0 else "back"), (0, y, 0), (0.175, 0.0012, 0.162), mats["border"], bevel=0.004, segments=2)
+        add_box(export, root, asset, "panel_" + ("front" if side < 0 else "back"), (0, side * 0.0049, 0), (0.161, 0.0010, 0.148), mats["panel"], bevel=0.003, segments=2)
+    add_box_list(export, root, asset, "symbol_front", glyph_boxes(asset, 0.0, 0.0, 0.126, 0.145, -0.0055, 0.0018, False), mats["symbol"])
+    add_box_list(export, root, asset, "symbol_back", glyph_boxes(asset, 0.0, -0.015, 0.095, 0.145, 0.0055, 0.0018, True), mats["symbol"])
+    for side in (-1, 1):
+        add_box(export, root, asset, "band_" + ("front" if side < 0 else "back"),
+                (0.115, side * .004, -.015), (.025, .0016, .11), mats["border"], bevel=.0006)
     add_box(export, root, asset, "magstripe", (0, 0.0057, 0.060), (0.286, 0.0016, 0.030), mats["stripe"], bevel=0.001, segments=1)
     add_box(export, root, asset, "chip", (-0.102, -0.0057, 0.018), (0.034, 0.0018, 0.028), mats["chip"], bevel=0.003, segments=2)
     manifest = {
@@ -239,6 +243,10 @@ def build_card(card_id, letter):
     }
     text = bpy.data.texts.new("gokeen.asset.json")
     text.write(json.dumps(manifest, indent=2, sort_keys=True))
+    for obj in export.objects:
+        if obj.type == "MESH":
+            obj.scale = (3.2, 6, 3.2)
+            apply_transform(obj)
     save_blend(asset, "items")
 
 

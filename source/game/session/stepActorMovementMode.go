@@ -54,6 +54,9 @@ func stepActorMovementMode(world physics.Space, a *Actor, wish maths.Vec3, is_ju
 	} else {
 
 		a.Velocity.Y -= p.Gravity * dt
+		if a.SpecialActive == true {
+			is_jump = a.BounceTime >= PogoContactTime || a.BoostBuffer > 0
+		}
 		if a.Grounded && is_jump && p.JumpSpeed > 0 && is_charging == false {
 			// Leaving a moving platform inherits its full velocity vector.
 			if a.SupportVelocity.LengthSquared() > 0 {
@@ -64,6 +67,15 @@ func stepActorMovementMode(world physics.Space, a *Actor, wish maths.Vec3, is_ju
 
 			}
 			a.Velocity.Y = p.JumpSpeed
+			a.Boosted = a.SpecialActive && a.BoostBuffer > 0
+			if a.Boosted == true {
+
+				// Account for the first full-speed tick of semi-implicit gravity.
+				half_step := p.Gravity * dt * .5
+				a.Velocity.Y = (p.JumpSpeed+half_step)*float32(math.Sqrt(3)) - half_step
+
+			}
+			a.BounceTime, a.BoostBuffer = 0, 0
 			a.Grounded = false
 
 		}

@@ -244,9 +244,10 @@ func (s *arenaLevelSession) Step(dt float32) error {
 		s.human = s.sim.ActorByOwner(0)
 		cmd := session.Command{
 			Yaw: s.hud.ViewYaw, Pitch: s.hud.ViewPitch,
-			Jump:   s.keys[int(' ')],
-			Fire:   s.keys[int('f')] || s.mouse[1],
-			Reload: s.keys[int('r')],
+			Jump:    s.keys[int(' ')],
+			Special: s.keys[1073742048] || s.keys[1073742052],
+			Fire:    s.keys[int('f')] || s.mouse[1],
+			Reload:  s.keys[int('r')],
 		}
 		if s.human != nil {
 
