@@ -2426,6 +2426,12 @@ func (r *Renderer) UploadScene(scene renderScene) error {
 				r.skyHorizon = [4]float32{fog_col[0]*0.85 + 0.03, fog_col[1]*0.85 + 0.035, fog_col[2]*0.85 + 0.07, 1}
 				r.skyGround = [4]float32{fog_col[0] * 0.35, fog_col[1] * 0.35, fog_col[2] * 0.4, 1}
 				r.skyZenith = [4]float32{fog_col[0]*0.22 + 0.015, fog_col[1]*0.24 + 0.022, fog_col[2]*0.4 + 0.065, 1}
+				if scene.Environment.Daylight == true {
+
+					r.skyZenith = [4]float32{.045, .12, .95, 0}
+					r.skyHorizon = [4]float32{.47, .66, 1, 1}
+
+				}
 				r.levelLights = r.levelLights[:0]
 				for _, spec := range scene.Lights {
 

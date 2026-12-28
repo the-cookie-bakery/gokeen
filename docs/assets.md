@@ -16,6 +16,8 @@ assets/
   items/keycard_{a..h}/keycard_*.blend
   doors/keycard_{a..h}/keycard_*.blend
   props/exit_sign/exit_sign.blend
+  props/spaceship/spaceship.blend
+  props/mars_landing/mars_landing.blend
   arena/blocks/*/*.blend
   arena/props/{light_cool,light_alien,skyline}/*.blend
   keen1/blocks/*/*.blend
@@ -28,6 +30,11 @@ assets/
     readme.txt
   manifests/{shared,arena,keen1}.json      # generated source manifests
 ```
+
+`make generate-spaceship` regenerates both the rigged landing craft and
+the static Mars title set. `make generate-keen` rebuilds the canonical
+character including the `watch` clip. Run `make generate` after either
+command to rebuild the embedded pack.
 
 `source/assets/` contains only:
 

@@ -54,6 +54,23 @@ the procedural default font and generated Standard Galactic Alphabet glyphs
 dynamic vertex buffer once per frame after the previous frame fence and draws
 with the final sRGB UI pipeline.
 
+The menu draws on a logical canvas of at least 1000 × 750. The input driver
+maps mouse positions and clicks to that canvas. `Batch.TypeScale` snaps
+glyphs to whole framebuffer pixels, and `Batch.FitLine` bounds dynamic text.
+The UI shader fetches individual atlas texels to avoid filtering across cells.
+`game/presentation/ui` owns the shared purple, gold and ink palette, stepped
+headings, inset panels and beveled buttons used by the menu submenus, pause
+screens and editor dialogs.
+
+The menu owns a 3D title scene with a daylight sky, Mars terrain, Keen's
+`watch` animation and a `wrecked` ship. To inspect all seven screens at
+five resolutions, run this from the repository root with an existing
+output directory:
+
+```sh
+GOKEEN_MENU_CAPTURE=/absolute/output/path go test -C source ./game/scenes/menu -run TestTitleCapture -count=1
+```
+
 ## Recursive Portal Rendering
 
 Portal rendering lives in `portal.go` with shaders `shaders/portal.*` and

@@ -443,6 +443,15 @@
 			"mesh_id": "shared/mesh/prop/exit_sign"
 		},
 		{
+			"id": "shared/mesh/prop/mars_landing",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "mars_landing",
+			"path": "props/mars_landing/mars_landing.blend",
+			"mesh_id": "shared/mesh/prop/mars_landing"
+		},
+		{
 			"id": "shared/mesh/prop/showcase_sign_aim",
 			"kind": "mesh",
 			"style": "shared",
@@ -612,6 +621,15 @@
 			"group": "showcase_sign_walk",
 			"path": "props/showcase_sign_walk/showcase_sign_walk.blend",
 			"mesh_id": "shared/mesh/prop/showcase_sign_walk"
+		},
+		{
+			"id": "shared/mesh/prop/spaceship",
+			"kind": "mesh",
+			"style": "shared",
+			"category": "prop",
+			"group": "spaceship",
+			"path": "props/spaceship/spaceship.blend",
+			"mesh_id": "shared/mesh/prop/spaceship"
 		}
 	]
 }

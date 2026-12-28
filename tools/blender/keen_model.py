@@ -115,6 +115,7 @@ for k, c in {
 mat("gear_metal", "98919c", 0.32, 0.56)
 mat("glint", "ffffff", 0.2, 0, 1.3)
 mat("bolt", "ffce39", 0.35, 0, 0.32)
+mat("watch_led", "45fafd", 0.2, 0, 1)
 Y = "helmet_yellow"
 W = "helmet_white"
 G = "helmet_green"
@@ -144,6 +145,7 @@ chest = tr((-10, 0, 410)) @ rot(12, "Y") @ rot(14) @ tr((0, 0, -410))
 for n in ["PelvisC", "Spine", "ShoulderC", "Neck"]:
     pose[n] = chest
 pose["Head"] = tr((99, -10, 910)) @ rot(34) @ rot(-7, "Y") @ rot(-6, "X") @ tr((0, 0, -910))
+pose["EyeL"] = pose["EyeR"] = pose["Head"]
 for side, s in [("L", 1), ("R", -1)]:
     sh = V((s * 119, 0, 628))
     a = chest @ sh
@@ -167,6 +169,7 @@ for side, s in [("L", 1), ("R", -1)]:
         # down in bind space and rotate the complete wrist for the portrait.
         grip_frame = tr(w) @ rot(-90) @ rot(-63, "X")
         pose["WristR"] = pose["HandR"] = grip_frame @ rot(-90, "X") @ tr(-wrist)
+        bone("WatchHand", wrist, hand, pose["WristR"])
         print("HandR grip centre (Blender metres):", (wrist + R(90, "X") @ V((30, -62, 0))) / U)
     hip = V((s * 66, 0, 389))
     p = chest @ hip
@@ -511,7 +514,7 @@ q = R(48)
 for y, r, m in [(-38, (35, 14, 54), B), (-52, (25, 6, 41), T), (-59, (20, 4, 36), B)]:
     box(V((250, -24, 420)) + q @ V((0, y, 0)), r, m, 5, q)
 for z in range(401, 443, 8):
-    box(V((250, -24, z)) + q @ V((0, -64, 0)), (12, 2, 2), T, 1, q)
+    box(V((250, -24, z)) + q @ V((0, -64, 0)), (12, 2, 2), "watch_led", 1, q)
 head = pose["Head"] @ tr((0, 0, 910)) @ M.Diagonal((0.92, 1, 1, 1))
 setup("head", "Head", head)
 loft(
@@ -539,12 +542,14 @@ for s in [-1, 1]:
     q = R(14 * s)
     c = V((44 * s, -162, -50))
     ell(c, (36, 27, 42), "eye_white", q, 40)
+    setup("face", "EyeL" if s == 1 else "EyeR", head)
     for off, r, m in [
         ((5, -25, 2), (13, 6, 19), "iris"),
         ((6, -29, 5), (8, 4, 14), "pupil"),
         ((5, -32, 15), (4, 2, 5), "glint"),
     ]:
         ell(c + q @ V(off), r, m, q)
+    setup("face", "Head", head)
     tube(
         [
             c + q @ V((x, -19 * sqrt(max(0, 1 - (x / 36) ** 2)), 31 - 17 * (x / 34) ** 2))
@@ -727,6 +732,18 @@ for z, radius in [(10, 10), (-14, 9.5), (-37, 8.5)]:
         [(0, y + 24, z), (-2, y - 3, z), (4, y - 24, z), (22, y - 32, z), (42, y - 29, z), (55, y - 15, z)], radius
     )
 finger([(9, -13, 10), (28, -22, 18), (49, -34, 24), (62, -52, 28), (64, -70, 30)], 13)
+
+# The pistol grip is a closed mesh. For the watch action use an extended
+# index, three tucked fingers and a thumb resting along the upper knuckle.
+# Draw in wrist-relative coordinates with the back of the hand toward -Y.
+setup("watch_hand", "WatchHand", pose["WatchHand"] @ tr(rest["WatchHand"][0]) @ rot(90, "Y"))
+ell((5, 0, 0), (32, 27, 27), K)
+ell((42, 0, 0), (46, 26, 40), K)
+finger([(51, -5, 22), (77, -7, 27), (104, -5, 27), (124, 1, 23), (137, 9, 18)], 11)
+for i, (z, length) in enumerate([(6, 94), (-14, 88), (-31, 78)]):
+    finger([(49, -8, z), (length-20, -14, z), (length, -8, z-1),
+            (length+3, 10, z-4), (length-8, 24, z-5), (length-25, 26, z-3)], 11-i)
+finger([(20, 7, 13), (31, 5, 30), (49, 4, 43), (64, 10, 43), (73, 16, 36)], 13)
 setup("Atom pistol", "HandR", tr((-205, -88, 955)) @ rot(-15, "Y") @ M.Diagonal((1.07, 1, 1.14, 1)))
 
 
@@ -804,6 +821,7 @@ def shirtweight(v):
 fuse("shirt", "shirt", 4, shirtweight)
 for sd in "LR":
     fuse("hand_" + sd.lower(), K, 1.65, "Hand" + sd)
+fuse("watch_hand", K, 2.1, "WatchHand")
 for name, lst in parts.items():
     verts = []
     faces = []
@@ -947,6 +965,7 @@ for m in sorted({m for o in exp.objects if o.type == "MESH" for m in o.data.mate
         bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
         m.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
         doc["materials"][m.name] = dict(doc["materials"][P + "skin"], albedo=img.name)
+doc["materials"][P + "watch_led"]["emissive"] = [.12, .8, 1]
 doc["metadata"]["style_reference"] = "references/artstyle/keen.jpg"
 manifest.clear()
 manifest.write(json.dumps(doc, indent=2, sort_keys=True))

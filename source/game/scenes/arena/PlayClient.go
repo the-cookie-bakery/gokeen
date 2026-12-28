@@ -52,7 +52,7 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 	}
 	world, err := session.WorldFromLevel(host.Store(), level)
 	if err == nil {
-		if err := presentation.UploadLevelScene(host.Renderer(), host.Store(), level); err == nil {
+		if ships, err := presentation.UploadLevelScene(host.Renderer(), host.Store(), level); err == nil {
 
 			mech_sim, err := session.NewFromLevel(level, world, session.Config{})
 			if err == nil {
@@ -315,6 +315,7 @@ func PlayClient(host Host, client *netplay.Client) (next string, quit bool, err 
 							refresh_snapshot := func(dt float32) error {
 
 								fx_sys.Update(dt)
+								ships.Update(fx_sys, dt)
 								fx_sys.UpdateBlood(dt, world)
 								arenaPres.ApplyFXLights(host.Renderer(), fx_sys)
 								// Decay visual prediction correction and message timers.

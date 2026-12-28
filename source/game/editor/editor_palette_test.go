@@ -51,8 +51,8 @@ func PaletteTestPack() *assets.Pack {
 func TestEditorPaletteSortedBySizeShapeColor(t *testing.T) {
 
 	palette := editorPalette(PaletteTestPack(), "test")
-	if len(palette) != 31 {
-		t.Fatalf("palette entries = %d, want 31 (16 entities + 9 building tiles + 6 light variants)", len(palette))
+	if len(palette) != 32 {
+		t.Fatalf("palette entries = %d, want 32 (17 entities + 9 building tiles + 6 light variants)", len(palette))
 	}
 	keys := make(map[string]bool)
 	types := make(map[string]bool)

@@ -26,6 +26,22 @@ float hash31(vec3 p) {
 void main() {
     vec4 farPoint = sky.invViewProjection * vec4(vNDC, 1.0, 1.0);
     vec3 dir = normalize(farPoint.xyz / farPoint.w - sky.cameraPos.xyz);
+    if (sky.zenith.w == 0.0) {
+        vec3 blue = mix(sky.horizon.rgb, sky.zenith.rgb, smoothstep(0.0, .39, dir.y));
+        vec2 p = dir.xy * vec2(9.0, 27.0);
+        float cloud = 0.0;
+        for (int i = 0; i < 4; ++i) {
+            vec2 f = fract(p);
+            f = f*f*(3.0-2.0*f);
+            vec2 c = floor(p);
+            cloud += exp2(-float(i)) * mix(
+                mix(hash21(c), hash21(c+vec2(1,0)), f.x),
+                mix(hash21(c+vec2(0,1)), hash21(c+1.0), f.x), f.y);
+            p *= 2.08;
+        }
+        outColor = vec4(mix(blue, vec3(1.35,1.35,1.45), smoothstep(1.22,1.38,cloud)),0);
+        return;
+    }
 
     float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
     vec3 col = mix(sky.horizon.rgb, sky.zenith.rgb, smoothstep(0.48, 0.92, h));

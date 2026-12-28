@@ -11,6 +11,9 @@ func defaultPropsForType(type_name string, level *levels.Level, pos maths.Vec3) 
 	var props any
 	switch type_name {
 
+	case "spaceship":
+		props = levels.SpaceshipProps{}
+
 	case "keen_spawn":
 		slot := 1
 		used := make(map[int]bool)

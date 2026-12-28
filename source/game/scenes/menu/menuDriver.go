@@ -57,6 +57,7 @@ func (d *menuDriver) Poll() (bool, error) {
 		if st.client.Started() && st.client.SessionIndex() >= 0 {
 
 			client := st.client
+			s.title = nil
 			_, quit, err := g.PlayArenaClient(client)
 			client.Close()
 			if err == nil {
@@ -80,6 +81,13 @@ func (d *menuDriver) Poll() (bool, error) {
 	in, err := g.PollUIInput()
 	if err == nil {
 
+		s.scale = min(float32(max(in.Width, 1))/1000, float32(max(in.Height, 1))/750)
+		in.MouseX /= s.scale
+		in.MouseY /= s.scale
+		in.ClickX /= s.scale
+		in.ClickY /= s.scale
+		in.Width = int(float32(in.Width)/s.scale + .5)
+		in.Height = int(float32(in.Height)/s.scale + .5)
 		s.input = in
 		if in.Quit == false {
 

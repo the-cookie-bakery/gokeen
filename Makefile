@@ -15,6 +15,10 @@ generate-font:
 generate-signs:
 	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_showcase_signs.py
 
+.PHONY: generate-spaceship
+generate-spaceship:
+	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_spaceship.py
+
 .PHONY: generate-items
 generate-items:
 	blender -b --python-exit-code 1 --python $(REPO_ROOT)/tools/blender/generate_items.py -- $(REPO_ROOT)

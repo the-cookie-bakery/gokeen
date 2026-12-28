@@ -2,6 +2,7 @@ package editor
 
 import maths "gokeen/engine/mathematics"
 import "gokeen/engine/ui"
+import gameui "gokeen/game/presentation/ui"
 import "gokeen/game/scripting"
 import "gokeen/levels"
 import "encoding/json"
@@ -1155,6 +1156,9 @@ func (ed *editorState) applyProperties() error {
 
 						switch e.Type {
 
+						case "spaceship":
+							e.Properties, _ = json.Marshal(levels.SpaceshipProps{Wrecked: parseYesNo(vals["wrecked"])})
+
 						case "keen_spawn":
 							slot, err := strconv.Atoi(vals["slot"])
 							if err != nil || slot < 1 || slot > 4 {
@@ -1961,32 +1965,32 @@ func (ed *editorState) drawSidebar(b *ui.Batch, w, h float32, palette []editorPa
 
 func (ed *editorState) drawPauseModal(b *ui.Batch, w, h, mouse_x, mouse_y float32) {
 
-	b.Rect(0, 0, w, h, ui.RGBA(0.01, 0.02, 0.035, 0.62))
+	b.Rect(0, 0, w, h, gameui.Shade)
 	pw, ph := float32(460), float32(340)
 	px, py := w*0.5-pw*0.5, h*0.5-ph*0.5
-	drawPanel(b, px, py, pw, ph)
-	b.TextCentered(w*0.5, py+22, 4.5, "EDITOR PAUSED", ui.ColorWhite)
-	b.TextCentered(w*0.5, py+72, 1.6, "CTRL+S SAVES ANYTIME WHILE FLYING", ui.ColorDim)
+	gameui.DrawPanel(b, px, py, pw, ph)
+	gameui.DrawHeading(b, w*.5, py+22, 5, "EDITOR PAUSED")
+	b.TextCentered(w*0.5, py+72, 2, "CTRL+S SAVES ANYTIME WHILE FLYING", gameui.Hint)
 	labels := []string{"RESUME", "SAVE", "BACK TO LEVELS"}
 	for i, label := range labels {
 
 		r := editorPauseButtonRect(w, h, i)
 		hovered := i == ed.pauseSel || r.contains(mouse_x, mouse_y)
-		drawButton(b, r, label, hovered, 2.4)
+		gameui.DrawButton(b, gameui.Rect(r), label, hovered, 3)
 
 	}
 	if ed.status != "" {
-		b.TextCentered(w*0.5, py+ph-34, 1.6, ed.status, ui.ColorGold)
+		b.TextCentered(w*0.5, py+ph-34, 2, b.FitLine(ed.status, 2, pw-32, false), gameui.Gold)
 	}
 
 }
 
 func (ed *editorState) drawPropertiesModal(b *ui.Batch, w, h, mouse_x, mouse_y float32) {
 
-	b.Rect(0, 0, w, h, ui.RGBA(0.01, 0.02, 0.035, 0.68))
+	b.Rect(0, 0, w, h, gameui.Shade)
 	n := len(ed.fields)
 	panel := editorPropPanelRect(w, h, n)
-	drawPanel(b, panel.X, panel.Y, panel.W, panel.H)
+	gameui.DrawPanel(b, panel.X, panel.Y, panel.W, panel.H)
 	title := "ENTITY PROPERTIES"
 	if ed.scriptEdit == true {
 		title = fmt.Sprintf("LEVEL SCRIPTS (%d DEFINED)", len(ed.level.Scripts))
@@ -2003,53 +2007,42 @@ func (ed *editorState) drawPropertiesModal(b *ui.Batch, w, h, mouse_x, mouse_y f
 		title = fmt.Sprintf("ENTITY %s  (%s)", e.ID, e.Type)
 
 	}
-	b.TextCentered(w*0.5, panel.Y+18, 3, title, ui.ColorWhite)
+	gameui.DrawHeading(b, w*.5, panel.Y+18, 3, b.FitLine(title, 3, panel.W-40, false))
 	subtitle := "TAB/UP/DOWN FIELD   TYPE TO EDIT   ENTER APPLY   ESC CANCEL"
 	if ed.scriptEdit == true {
 
 		actions := strings.Join(scripting.ActionNames(), " ")
 		conditions := strings.Join(scripting.ConditionNames(), " ")
 		subtitle = "ACTIONS: " + actions + " | CONDITIONS: " + conditions
-		if len(subtitle) > 96 {
-			subtitle = subtitle[:96] + "..."
-		}
 
 	} else if ed.objectiveEdit == true {
 		subtitle = "OBJECTIVES ARE SHOWN IN THE HUD; SHARED OBJECTIVES COMPLETE FOR ALL CO-OP PLAYERS"
 	}
-	b.TextCentered(w*0.5, panel.Y+52, 1.5, subtitle, ui.ColorDim)
+	b.TextCentered(w*0.5, panel.Y+52, 1.5, b.FitLine(subtitle, 1.5, panel.W-32, false), gameui.Hint)
 	rects := editorPropFieldRects(w, h, n)
 	for i, f := range ed.fields {
 
 		y := panel.Y + 78 + float32(i)*34
 		label_color := ui.ColorWhite
 		if i == ed.fieldActive {
-			label_color = ui.ColorGold
+			label_color = gameui.Gold
 		}
-		b.Text(panel.X+28, y+6, 1.7, f.Label, label_color)
 		r := rects[i]
-		border := ui.RGB(0.30, 0.36, 0.44)
-		if i == ed.fieldActive {
-			border = ui.ColorLine
-		}
-		b.Rect(r.X, r.Y, r.W, r.H, ui.RGBA(0.02, 0.035, 0.055, 0.96))
-		b.Outline(r.X, r.Y, r.W, r.H, 2, border)
-		shown := strings.ReplaceAll(strings.ReplaceAll(f.Value, "\n", " "), "\t", " ")
+		b.Text(panel.X+28, y+6, 1.7, b.FitLine(f.Label, 1.7, r.X-panel.X-36, false), label_color)
+		gameui.DrawInset(b, gameui.Rect(r), i == ed.fieldActive)
+		shown := f.Value
 		if i == ed.fieldActive && f.Kind != edFieldBool {
 			shown += "_"
 		}
-		if len(shown) > 78 {
-			shown = shown[:78] + "..."
-		}
-		b.Text(r.X+10, r.Y+7, 1.7, shown, ui.ColorWhite)
+		b.Text(r.X+10, r.Y+7, 2, b.FitLine(shown, 2, r.W-20, i == ed.fieldActive), ui.ColorWhite)
 
 	}
 	if ed.propError != "" {
-		b.TextCentered(w*0.5, panel.Y+panel.H-80, 1.5, ed.propError, ui.ColorRed)
+		b.TextCentered(w*0.5, panel.Y+panel.H-80, 1.5, b.FitLine(ed.propError, 1.5, panel.W-32, false), gameui.Warning)
 	}
 	apply_r, cancel_r := editorPropButtonRects(w, h, n)
-	drawButton(b, apply_r, "APPLY", apply_r.contains(mouse_x, mouse_y), 2.2)
-	drawButton(b, cancel_r, "CANCEL", cancel_r.contains(mouse_x, mouse_y), 2.2)
+	gameui.DrawButton(b, gameui.Rect(apply_r), "APPLY", apply_r.contains(mouse_x, mouse_y), 2)
+	gameui.DrawButton(b, gameui.Rect(cancel_r), "CANCEL", cancel_r.contains(mouse_x, mouse_y), 2)
 
 }
 

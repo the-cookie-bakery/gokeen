@@ -8,6 +8,12 @@ import "strings"
 func editorEntityMeta(type_name string) editorEntityInfo {
 	switch type_name {
 
+	case "spaceship":
+		return editorEntityInfo{
+			Display: "SPACESHIP", Shape: "BOX", SizeLabel: "4X3X7",
+			Footprint: maths.V3(4, 3, 7), Color: ui.RGB(.85, .91, 1), SortVolume: 84,
+		}
+
 	case "keen_spawn":
 		return editorEntityInfo{
 			Display: "KEEN SPAWN", Shape: "CAPSULE", SizeLabel: "1X2X1",

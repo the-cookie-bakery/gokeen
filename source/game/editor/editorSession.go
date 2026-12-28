@@ -9,6 +9,7 @@ import "gokeen/game/presentation"
 // editorSession implements runtime.Scene, separating fixed editor camera
 // updates from rendering.
 type editorSession struct {
+	ships    presentation.Fleet
 	host     Host
 	runtime  *runtime.Runtime
 	ed       *editorState
@@ -66,10 +67,13 @@ func (s *editorSession) Step(dt float32) error {
 			}
 			s.ed.sceneDirty = false
 
-		} else if err := presentation.UploadLevelScene(s.host.Renderer(), s.host.Store(), s.ed.level); err != nil {
+		} else if ships, err := presentation.UploadLevelScene(s.host.Renderer(), s.host.Store(), s.ed.level); err != nil {
 			return err
 		} else {
+
+			s.ships = ships
 			s.ed.sceneDirty = false
+
 		}
 	}
 	if s.ed.modal == editorModalNone && s.playView == false {
@@ -106,6 +110,9 @@ func (s *editorSession) Render(alpha float32, frame_dt float32) error {
 		s.host.Renderer().SetClipPlanes(0.05, 400)
 		s.host.Renderer().SetScreenFX(vulkan.ScreenFX{})
 		s.host.Renderer().SetFX(nil, nil)
+		if s.playtest == nil {
+			s.ships.Update(nil, frame_dt)
+		}
 		s.host.Renderer().SetBlood(nil)
 		s.batch.Reset(float32(w), float32(h))
 		s.ed.drawOverlay(&s.batch, float32(w), float32(h), vp, s.palette)
@@ -366,6 +373,8 @@ func (s *editorSession) closePlaytest() {
 
 		_ = s.playtest.Close()
 		s.playtest = nil
+		s.ships = nil
+		s.ed.sceneDirty = true
 
 	}
 }

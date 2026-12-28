@@ -16,6 +16,20 @@ func entityPropFields(e levels.EntitySpec) ([]editorField, error) {
 	}
 	switch e.Type {
 
+	case "spaceship":
+		props, err := levels.DecodeEntityProps[levels.SpaceshipProps](e)
+		if err == nil {
+
+			value := "NO"
+			if props.Wrecked == true {
+				value = "YES"
+			}
+			fields = append(fields, editorField{Key: "wrecked", Label: "WRECKED", Value: value, Kind: edFieldBool})
+
+		} else {
+			return nil, err
+		}
+
 	case "keen_spawn":
 		props, err := levels.DecodeEntityProps[levels.SpawnProps](e)
 		if err == nil {

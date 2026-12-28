@@ -158,7 +158,10 @@ func (s *arenaLevelSession) rebuildElderPresentation() error {
 	renderer := s.host.Renderer()
 	store := s.host.Store()
 	effective := s.sim.LevelWorld().Level
-	if err := presentation.UploadLevelScene(renderer, store, effective); err != nil {
+	ships, err := presentation.UploadLevelScene(renderer, store, effective)
+	if err == nil {
+		s.ships = ships
+	} else {
 		return fmt.Errorf("arena.rebuildElderPresentation: %w", err)
 	}
 	mechanics, err := arenaPres.SetupMechanics(renderer, store, s.sim.Elevators(), s.sim.Doors(), s.sim.KeyDoors(), s.sim.Pickups())

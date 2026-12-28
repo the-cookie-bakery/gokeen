@@ -45,7 +45,7 @@ func newLevelSession(host Host, level *levels.Level, players []session.PlayerCon
 				campaign_state.ApplyToSession(sim)
 
 			}
-			if err := presentation.UploadLevelScene(renderer, store, level); err == nil {
+			if ships, err := presentation.UploadLevelScene(renderer, store, level); err == nil {
 
 				mech_visuals, err := arenaPres.SetupMechanics(renderer, store, sim.Elevators(), sim.Doors(), sim.KeyDoors(), sim.Pickups())
 				if err == nil {
@@ -149,7 +149,7 @@ func newLevelSession(host Host, level *levels.Level, players []session.PlayerCon
 							scene := &arenaLevelSession{
 								host: host, level: level, hostNet: host_net, elderRuntime: elderRuntime,
 								sim: sim, world: world, mechVisuals: mech_visuals,
-								visuals: visuals, showcases: showcases, showcaseSigns: sign_instances, showcaseIDs: showcaseIDs, elderSeen: make(map[string]bool), localVisual: local_visual, gunInst: gun_inst, tracers: tracers,
+								ships: ships, visuals: visuals, showcases: showcases, showcaseSigns: sign_instances, showcaseIDs: showcaseIDs, elderSeen: make(map[string]bool), localVisual: local_visual, gunInst: gun_inst, tracers: tracers,
 								hud: hud_state, human: human, localID: localID, scales: scales,
 								camera: camera_rig, kindLookup: kind_lookup, actorLookup: actor_lookup,
 								fxSys: fx_sys, vm: vm, audio: audio_director,
@@ -202,6 +202,7 @@ type arenaLevelSession struct {
 	visuals          []*arenaPres.Visual
 	showcases        []*arenaPres.ShowcaseVisual
 	showcaseSigns    []*vulkan.MeshInstance
+	ships            presentation.Fleet
 	showcaseIDs      map[string]bool
 	elderSeen        map[string]bool
 	inspect          *InspectCamera
@@ -417,6 +418,7 @@ func (s *arenaLevelSession) Render(alpha float32, dt float32) error {
 
 		g := s.host
 		s.fxSys.Update(dt)
+		s.ships.Update(s.fxSys, dt)
 		s.fxSys.UpdateBlood(dt, s.world)
 		arenaPres.ApplyFXLights(g.Renderer(), s.fxSys)
 		s.human = s.sim.ActorByOwner(0)

@@ -2,13 +2,14 @@ package menu
 
 import "gokeen/engine/runtime"
 import "gokeen/engine/ui"
-import gamehud "gokeen/game/presentation/hud"
 import gameui "gokeen/game/presentation/ui"
 import "gokeen/levels"
 import "strings"
 
 // menuSession implements runtime.Scene for the immediate-mode main menu.
 type menuSession struct {
+	title *titleScene
+	scale float32
 	host  Host
 	state *menuState
 	batch ui.Batch
@@ -50,10 +51,23 @@ func (s *menuSession) Step(dt float32) error {
 func (s *menuSession) Render(alpha float32, frame_dt float32) error {
 
 	_ = alpha
-	_ = frame_dt
+	if s.title == nil {
+
+		title, err := newTitleScene(s.host.Renderer(), s.host.Store())
+		if err == nil {
+			s.title = title
+		} else {
+			return err
+		}
+
+	}
+	s.title.draw(s.host.Renderer(), frame_dt)
 	w, h := float32(s.input.Width), float32(s.input.Height)
 	s.batch.Reset(w, h)
-	gamehud.DrawMenuBackdrop(&s.batch, w, h)
+	s.batch.PixelScale = s.scale
+	if s.state.screen != screenMain {
+		s.batch.Rect(0, 0, w, h, gameui.Shade)
+	}
 	switch s.state.screen {
 
 	case screenMain:
@@ -79,6 +93,13 @@ func (s *menuSession) Render(alpha float32, frame_dt float32) error {
 
 	}
 
+	for i := range s.batch.Vertices {
+
+		p := &s.batch.Vertices[i].Pos
+		p[0] *= s.scale
+		p[1] *= s.scale
+
+	}
 	s.host.Renderer().SetUI(s.batch.Vertices)
 	return nil
 
@@ -125,6 +146,7 @@ func (s *menuSession) handleAction(action menuAction, w, h float32) (bool, error
 
 	case actPlayLevel:
 		g.PlayUISound("shared/audio/audio/ui_click", 0.5)
+		s.title = nil
 		quit, err := st.playSelectedLevel(g)
 		if err != nil {
 
@@ -155,6 +177,7 @@ func (s *menuSession) handleAction(action menuAction, w, h float32) (bool, error
 			break
 
 		}
+		s.title = nil
 		quit, err := g.EditLevel(sel.ID)
 		if err != nil {
 
@@ -298,6 +321,7 @@ func (s *menuSession) handleAction(action menuAction, w, h float32) (bool, error
 
 		}
 		host := st.host
+		s.title = nil
 		_, quit, play_err := g.PlayArenaHost(levels.LevelID(level_id), host, players)
 		host.Close()
 		if play_err == nil {
@@ -315,6 +339,7 @@ func (s *menuSession) handleAction(action menuAction, w, h float32) (bool, error
 
 	case actSolo:
 		g.PlayUISound("shared/audio/audio/ui_click", 0.5)
+		s.title = nil
 		_, quit, play_err := g.PlayArena("arena")
 		if play_err == nil {
 			if quit == true {

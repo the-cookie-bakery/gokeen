@@ -678,10 +678,11 @@ def ground_dodge(arm, asset, frames):
     scene.frame_set(before)
 
 
-def create_actions(asset, rig, clip_specs):
+def create_actions(asset, rig, clip_specs, attention=True):
     sys.path.insert(0, os.path.dirname(__file__))
     import alert
-    alert.preview(asset, rig)
+    if attention:
+        alert.preview(asset, rig)
     arm = rig
     bpy.context.view_layer.objects.active = arm
     arm.select_set(True)
@@ -697,7 +698,8 @@ def create_actions(asset, rig, clip_specs):
             pb.scale = (1, 1, 1)
         action = bpy.data.actions.new(asset + "_" + clip_name)
         arm.animation_data.action = action
-        alert.key(arm, clip_name, frames)
+        if attention:
+            alert.key(arm, clip_name, frames)
         previous = None
         for f in range(frames + 1):
             t = f / float(frames)
@@ -724,7 +726,7 @@ def create_actions(asset, rig, clip_specs):
             for pb in arm.pose.bones:
                 pb.keyframe_insert(data_path="rotation_euler", frame=f)
                 pb.keyframe_insert(data_path="location", frame=f)
-                if pb.name in PROP_BONES:
+                if pb.name in PROP_BONES or (clip_name == "watch" and pb.name == "HandR"):
                     pb.keyframe_insert(data_path="scale", frame=f)
         if clip_name.startswith("dodge_"):
             ground_dodge(arm, asset, frames)
@@ -784,7 +786,8 @@ BALL_R = (-0.095, -0.055, 0.070)
 TOE_R = (-0.095, -0.165, 0.055)
 
 BOOK_BONES = ("BookL", "BookR", "Page")
-PROP_BONES = BOOK_BONES + ("Special",)
+ROOT_PROPS = BOOK_BONES + ("Special",)
+PROP_BONES = ROOT_PROPS + ("WatchHand",)
 BONES = [
     ("ROOT", (0, 0, 0.0), (0, 0, 0.12), None, False),
     ("PelvisC", (0, 0, 0.89), (0, 0, 1.01), "ROOT", True),
@@ -792,6 +795,8 @@ BONES = [
     ("ShoulderC", (0, 0, 1.15), (0, 0, 1.31), "Spine", True),
     ("Neck", (0, 0, 1.31), (0, 0, 1.38), "ShoulderC", True),
     ("Head", (0, 0, 1.38), (0, 0, 1.57), "Neck", True),
+    ("EyeL", (.056, -.225, 1.194), (.056, -.25, 1.194), "Head", True),
+    ("EyeR", (-.056, -.225, 1.194), (-.056, -.25, 1.194), "Head", True),
     ("ShoulderL", SH_L, EL_L, "ShoulderC", True),
     ("ElbowL", EL_L, WR_L, "ShoulderL", True),
     ("WristL", WR_L, HA_L, "ElbowL", True),
@@ -800,6 +805,7 @@ BONES = [
     ("ElbowR", EL_R, WR_R, "ShoulderR", True),
     ("WristR", WR_R, HA_R, "ElbowR", True),
     ("HandR", HA_R, HA_END_R, "WristR", True),
+    ("WatchHand", WR_R, HA_R, "WristR", True),
     ("PelvisL", HIP_L, KNEE_L, "PelvisC", True),
     ("KneeL", KNEE_L, ANK_L, "PelvisL", True),
     ("AnkleL", ANK_L, BALL_L, "KneeL", True),
@@ -809,7 +815,7 @@ BONES = [
     ("AnkleR", ANK_R, BALL_R, "KneeR", True),
     ("FootR", BALL_R, TOE_R, "AnkleR", True),
     ("Holster", (-.17, 0, .54), (-.17, 0, .4), "PelvisC", True),
-    *((name, (0, 0, .7), (0, 0, .8), "ROOT", True) for name in PROP_BONES),
+    *((name, (0, 0, .7), (0, 0, .8), "ROOT", True) for name in ROOT_PROPS),
 ]
 BONE_BY_NAME = {name: (head, tail) for (name, head, tail, _p, _d) in BONES}
 
@@ -1697,6 +1703,23 @@ def prop_pose(rig, state):
             p[lower] = {"matrix": Quaternion().slerp(q1.inverted() @ q2, weight).to_matrix()}
             return q2
 
+        if state == "watch":
+            lift = .009 * sin(4*pi*t)
+            tap = max(0, -cos(2*pi*t)) ** 12
+            p = {"Head": {"rot": (.45 + 2*lift + .05*tap, 0, .12 + .04*sin(2*pi*t))},
+                 "HandR": {"scale": .001}, "WatchHand": {"scale": 1}}
+            for side, sign in (("L", 1), ("R", -1)):
+                p["Eye"+side] = {"rot": (.53+.05*tap, 0, -.26*sign)}
+                shoulder = bones["Shoulder"+side].head_local
+                wrist = Vector((.035, -.29, .815+lift) if sign > 0 else
+                               (-.023+.019*tap, -.352+.029*tap, .829+lift-.024*tap))
+                arm = bend("Shoulder"+side, "Elbow"+side, shoulder, wrist,
+                           Vector((sign, .2, -1)), Quaternion())
+                if sign < 0:
+                    hand = Quaternion((0, 1, 0), -pi/2 + .12 + .08*tap)
+                    p["WristR"] = {"matrix": (arm.inverted() @ hand).to_matrix()}
+            return p
+
         if state.startswith("special"):
             # The tip remains at the origin. Compress the spring and bend
             # the knees around the shaft without adding root motion.
@@ -1804,6 +1827,7 @@ def build_keen(asset):
         "sit": (36, False, prop_pose(rig, "sit")),
         "alert": (18, False, keen_pose("alert")),
         "think": (150, True, prop_pose(rig, "think")),
+        "watch": (120, True, prop_pose(rig, "watch")),
         "stand": (18, False, prop_pose(rig, "stand")),
         "special": (22, True, prop_pose(rig, "special")),
         "special_jump": (38, False, prop_pose(rig, "special_jump")),

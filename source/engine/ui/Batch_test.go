@@ -2,6 +2,30 @@ package ui
 
 import "testing"
 
+func TestBoundedBitmapText(t *testing.T) {
+
+	b := Batch{PixelScale: .64}
+	for _, face := range []FontFace{FontDefault, FontGalactic} {
+
+		b.SetFont(face)
+		if TextWidthFace("AA\nBBBB\nC", 2, face) != TextWidthFace("BBBB", 2, face) {
+			t.Fatal("multiline extent must use the longest line")
+		}
+		width := TextWidthFace("ABCDE", b.TypeScale(2), face)
+		if got := b.FitLine("ABCDEFGHI", 2, width, false); got != "AB..." {
+			t.Fatalf("overflow label: %q", got)
+		}
+		if got := b.FitLine("ABøDEFGH_", 2, width, true); got != "EFGH_" {
+			t.Fatalf("lost active field suffix: %q", got)
+		}
+		if got := b.FitLine("A\nB", 2, width, false); got != "A B" {
+			t.Fatalf("untrusted row break: %q", got)
+		}
+
+	}
+
+}
+
 func TestFontAtlasAndBatch(t *testing.T) {
 
 	atlas := FontAtlas()

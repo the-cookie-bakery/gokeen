@@ -5,26 +5,22 @@ import engineui "gokeen/engine/ui"
 // DrawTextField draws a labeled single-line text field.
 func DrawTextField(b *engineui.Batch, r Rect, label, value string, is_active bool, scale float32) {
 
-	border := engineui.RGB(0.30, 0.36, 0.44)
-	label_color := engineui.ColorDim
-	value_color := engineui.ColorWhite
+	DrawInset(b, r, is_active)
+	label_color := Hint
 	if is_active == true {
-
-		border = engineui.ColorLine
-		label_color = engineui.ColorGold
-		value_color = engineui.ColorWhite
-
+		label_color = Gold
 	}
 
-	b.Rect(r.X, r.Y, r.W, r.H, engineui.RGBA(0.02, 0.035, 0.055, 0.96))
-	b.Outline(r.X, r.Y, r.W, r.H, 2, border)
-	b.Text(r.X+12, r.Y-RuneLineHeight(scale)*0.5-4, scale*0.8, label, label_color)
+	label_scale := b.TypeScale(scale * .8)
+	label = b.FitLine(label, label_scale, r.W-12, false)
+	b.Text(r.X+6, r.Y-RuneLineHeight(label_scale)-5, label_scale, label, label_color)
+	scale = b.TypeScale(scale)
 	shown := value
 	if is_active == true {
 
 		shown += "_"
 	}
 
-	b.Text(r.X+12, r.Y+(r.H-7*scale)*0.5, scale, shown, value_color)
+	b.Text(r.X+12, r.Y+(r.H-7*scale)*0.5, scale, b.FitLine(shown, scale, r.W-24, is_active), engineui.ColorWhite)
 
 }

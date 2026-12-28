@@ -4,14 +4,20 @@ package ui
 func TextWidthFace(text string, scale float32, face FontFace) float32 {
 
 	count := 0
+	longest := 0
 	for _, r := range text {
 
 		if r == '\n' {
+
+			longest = max(longest, count)
+			count = 0
 			continue
+
 		}
 		count++
 
 	}
+	count = max(count, longest)
 	advance := float32(6)
 	if face == FontGalactic {
 

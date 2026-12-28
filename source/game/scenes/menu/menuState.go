@@ -664,8 +664,8 @@ func (st *menuState) drawOptions(b *ui.Batch, w, h float32, in gameui.Input, g H
 	cx := w * 0.5
 	panel := optionPanelRect(w, h)
 	gameui.DrawPanel(b, panel.X, panel.Y, panel.W, panel.H)
-	b.TextCentered(cx, panel.Y+24, 4, "OPTIONS", ui.ColorWhite)
-	b.TextCentered(cx, panel.Y+70, 1.6, "CHANGES APPLY IMMEDIATELY AND ARE SAVED FOR THE NEXT RUN", ui.ColorDim)
+	gameui.DrawHeading(b, cx, panel.Y+19, 5, "OPTIONS")
+	b.TextCentered(cx, panel.Y+67, 1.8, "CHANGES APPLY IMMEDIATELY AND ARE SAVED", gameui.Hint)
 	s := g.Settings()
 	gore_names := []string{"OFF", "REDUCED", "FULL"}
 	on_off := func(is_v bool) string {
@@ -697,26 +697,24 @@ func (st *menuState) drawOptions(b *ui.Batch, w, h float32, in gameui.Input, g H
 
 		y := optionRowY(w, h, i)
 		selected := i == st.optionsSel
-		if selected == true {
-
-			b.Rect(panel.X+28, y-6, panel.W-56, 44, ui.RGBA(0.12, 0.26, 0.30, 0.6))
-			b.Outline(panel.X+28, y-6, panel.W-56, 44, 1, ui.ColorLine)
-
-		}
 		label_color := ui.ColorWhite
 		if selected == true {
-			label_color = ui.ColorGold
+
+			b.Rect(panel.X+28, y-5, panel.W-56, 42, gameui.Gold)
+			label_color = gameui.Ink
+
 		}
-		b.Text(panel.X+48, y, 2.1, labels[i], label_color)
+		text_y := y + 15 - 3.5*b.TypeScale(2.2)
+		b.Text(panel.X+48, text_y, 2.2, labels[i], label_color)
 		l, r := optionArrowRects(w, h, i)
 		gameui.DrawButton(b, l, "<", l.Contains(in.MouseX, in.MouseY), 2.6)
 		gameui.DrawButton(b, r, ">", r.Contains(in.MouseX, in.MouseY), 2.6)
-		b.TextCentered(cx+204, y, 2.1, values[i], ui.ColorWhite)
+		b.TextCentered(cx+204, text_y, 2.2, values[i], label_color)
 
 	}
 	back := optionBackRect(w, h)
 	gameui.DrawButton(b, back, "BACK", back.Contains(in.MouseX, in.MouseY), 2.5)
-	b.TextCentered(cx, panel.Y+panel.H-30, 1.5, "UP/DOWN SELECT   LEFT/RIGHT OR A/D ADJUST   ESC BACK", ui.ColorDim)
+	b.TextCentered(cx, panel.Y+panel.H-36, 1.8, "UP/DOWN SELECT   LEFT/RIGHT ADJUST   ESC BACK", gameui.Hint)
 
 }
 
@@ -862,14 +860,13 @@ func (st *menuState) drawLevels(b *ui.Batch, w, h float32, in gameui.Input) {
 
 	p := levelPanelRect(w, h)
 	gameui.DrawPanel(b, p.X, p.Y, p.W, p.H)
-	b.TextCentered(w*0.5, p.Y+18, 4, "LEVELS / EDITOR", ui.ColorWhite)
-	b.TextCentered(w*0.5, p.Y+54, 1.5, "SELECT A LEVEL TO PLAY OR EDIT. NEW LEVELS ARE STORED AS <NAME>.JSON", ui.ColorDim)
+	gameui.DrawHeading(b, w*.5, p.Y+14, 4, "LEVELS / EDITOR")
+	b.TextCentered(w*0.5, p.Y+54, 1.8, "SELECT A LEVEL TO PLAY OR EDIT", gameui.Hint)
 	list := levelListRect(w, h)
-	b.Rect(list.X, list.Y, list.W, list.H, ui.RGBA(0.015, 0.025, 0.04, 0.9))
-	b.Outline(list.X, list.Y, list.W, list.H, 2, ui.RGB(0.20, 0.30, 0.38))
+	gameui.DrawInset(b, list, false)
 	rows := levelRowRects(w, h, st.levelScroll, len(st.levels))
 	if len(st.levels) == 0 {
-		b.TextCentered(list.X+list.W*0.5, list.Y+list.H*0.5, 2, "NO LEVELS FOUND", ui.ColorDim)
+		b.TextCentered(list.X+list.W*0.5, list.Y+list.H*0.5, 2, "NO LEVELS FOUND", gameui.Hint)
 	} else {
 		for i, row := range rows {
 
@@ -880,18 +877,17 @@ func (st *menuState) drawLevels(b *ui.Batch, w, h float32, in gameui.Input) {
 			info := st.levels[idx]
 			hover := row.Contains(in.MouseX, in.MouseY)
 			selected := idx == st.levelSel
-			fill := ui.RGBA(0.07, 0.10, 0.15, 0.92)
-			border := ui.RGB(0.22, 0.32, 0.40)
+			fill := gameui.Button
+			tag_color := gameui.Hint
 			if selected == true {
 
-				fill = ui.RGBA(0.14, 0.32, 0.36, 0.96)
-				border = ui.ColorLine
+				fill = gameui.Gold
+				tag_color = gameui.Ink
 
 			} else if hover == true {
-				fill = ui.RGBA(0.10, 0.18, 0.24, 0.95)
+				fill = gameui.Edge
 			}
 			b.Rect(row.X, row.Y, row.W, row.H, fill)
-			b.Outline(row.X, row.Y, row.W, row.H, 1, border)
 			style_tag := ""
 			if info.Style != "" {
 				style_tag = "  [" + info.Style + "]"
@@ -901,18 +897,19 @@ func (st *menuState) drawLevels(b *ui.Batch, w, h float32, in gameui.Input) {
 			if info.Error != "" {
 
 				label = fmt.Sprintf("%s  -  %s  [ERROR]", info.ID, info.Name)
-				color = ui.ColorRed
+				color = gameui.Warning
 
 			}
 			if selected == true {
-				color = ui.ColorGold
+				color = gameui.Ink
 			}
-			b.Text(row.X+12, row.Y+9, 1.9, label, color)
 			tag := "disk"
 			if info.Embedded == true {
 				tag = "embedded"
 			}
-			b.TextRight(row.X+row.W-12, row.Y+11, 1.4, tag, ui.ColorDim)
+			room := row.W - 38 - ui.TextWidth(tag, b.TypeScale(1.4))
+			b.Text(row.X+12, row.Y+9, 1.9, b.FitLine(label, 1.9, room, false), color)
+			b.TextRight(row.X+row.W-12, row.Y+11, 1.4, tag, tag_color)
 
 		}
 	}
@@ -925,9 +922,9 @@ func (st *menuState) drawLevels(b *ui.Batch, w, h float32, in gameui.Input) {
 
 	}
 	if st.levelStatus != "" {
-		b.TextCentered(w*0.5, p.Y+p.H-28, 1.7, st.levelStatus, ui.ColorGold)
+		b.TextCentered(w*0.5, p.Y+p.H-32, 1.7, b.FitLine(st.levelStatus, 1.7, p.W-40, false), gameui.Gold)
 	} else {
-		b.TextCentered(w*0.5, p.Y+p.H-28, 1.5, "UP/DOWN OR CLICK SELECT   ENTER PLAY   ESC BACK", ui.ColorDim)
+		b.TextCentered(w*0.5, p.Y+p.H-32, 1.8, "UP/DOWN OR CLICK SELECT   ENTER PLAY   ESC BACK", gameui.Hint)
 	}
 
 }
@@ -1062,14 +1059,14 @@ func (st *menuState) drawLevelForm(b *ui.Batch, w, h float32, in gameui.Input, g
 		title = "RENAME LEVEL"
 
 	}
-	b.TextCentered(w*0.5, p.Y+20, 4, title, ui.ColorWhite)
+	gameui.DrawHeading(b, w*.5, p.Y+18, 4, title)
 	hint := "CREATES A BLANK 1M-GRID LEVEL IN THE CHOSEN STYLE"
 	if st.levelFormMode == 1 {
 		hint = "COPIES THE LEVEL IN THE CHOSEN STYLE"
 	} else if st.levelFormMode == 2 {
 		hint = "RENAMING UPDATES THE FILE NAME AND LEVEL ID"
 	}
-	b.TextCentered(w*0.5, p.Y+60, 1.5, hint, ui.ColorDim)
+	b.TextCentered(w*0.5, p.Y+60, 1.8, hint, gameui.Hint)
 	name_r := levelFormNameRect(w, h)
 	gameui.DrawTextField(b, name_r, "LEVEL NAME / FILE ID (LOWERCASE, DIGITS, _ OR -)", st.levelName, st.levelFormActive == 0, 2.2)
 	if st.levelFormMode != 2 {
@@ -1087,18 +1084,9 @@ func (st *menuState) drawLevelForm(b *ui.Batch, w, h float32, in gameui.Input, g
 			style_value = fmt.Sprintf("%s  -  %s", sel.ID, sel.Name)
 
 		}
-		style_color := ui.ColorWhite
-		border := ui.RGB(0.30, 0.36, 0.44)
-		if st.levelFormActive == 1 {
-
-			border = ui.ColorLine
-			style_color = ui.ColorGold
-
-		}
-		b.Text(style_r.X+12, style_r.Y-15, 1.5, style_label, ui.ColorDim)
-		b.Rect(style_r.X, style_r.Y, style_r.W, style_r.H, ui.RGBA(0.02, 0.035, 0.055, 0.96))
-		b.Outline(style_r.X, style_r.Y, style_r.W, style_r.H, 2, border)
-		b.Text(style_r.X+12, style_r.Y+12, 2.0, style_value, style_color)
+		gameui.DrawInset(b, style_r, st.levelFormActive == 1)
+		b.Text(style_r.X+6, style_r.Y-22, 1.8, style_label, gameui.Hint)
+		b.Text(style_r.X+12, style_r.Y+15, 2, b.FitLine(style_value, 2, style_r.W-24, false), ui.ColorWhite)
 		left_r, right_r := levelFormBaseArrows(w, h)
 		gameui.DrawButton(b, left_r, "<", left_r.Contains(in.MouseX, in.MouseY), 2.4)
 		gameui.DrawButton(b, right_r, ">", right_r.Contains(in.MouseX, in.MouseY), 2.4)
@@ -1114,9 +1102,9 @@ func (st *menuState) drawLevelForm(b *ui.Batch, w, h float32, in gameui.Input, g
 	gameui.DrawButton(b, ok_r, ok_label, ok_r.Contains(in.MouseX, in.MouseY), 2.4)
 	gameui.DrawButton(b, cancel_r, "CANCEL", cancel_r.Contains(in.MouseX, in.MouseY), 2.4)
 	if st.levelStatus != "" {
-		b.TextCentered(w*0.5, p.Y+p.H-108, 1.6, st.levelStatus, ui.ColorRed)
+		b.TextCentered(w*0.5, p.Y+p.H-120, 1.6, b.FitLine(st.levelStatus, 1.6, p.W-40, false), gameui.Warning)
 	}
-	b.TextCentered(w*0.5, p.Y+p.H-34, 1.4, "TAB FIELD   TYPE TO EDIT   LEFT/RIGHT PICK STYLE   ENTER CONFIRM   ESC BACK", ui.ColorDim)
+	b.TextCentered(w*0.5, p.Y+p.H-29, 1.7, "TAB FIELD   LEFT/RIGHT STYLE   ENTER CONFIRM   ESC BACK", gameui.Hint)
 
 }
 
@@ -1280,32 +1268,26 @@ func (st *menuState) playSelectedLevel(g Host) (quit bool, err error) {
 func (st *menuState) drawMain(b *ui.Batch, w, h float32, in gameui.Input) {
 
 	cx := w * 0.5
-	b.TextCentered(cx, h*0.13, 8, "GOKEEN", ui.ColorWhite)
-	b.TextCentered(cx, h*0.13+84, 2, "PRACTICE ARENA  /  KEENS VS ALIENS  /  LAN SKIRMISH", ui.ColorLine)
+	title_y := h*.5 - 310
+	gameui.DrawHeading(b, cx, title_y, 14, "GOKEEN")
+	b.TextCentered(cx, title_y+131, 2, "M A R O O N E D   O N   M A R S", gameui.Ink)
 	rects := mainButtonRects(w, h)
 	labels := []string{"SOLO PRACTICE", "LEVELS / EDITOR", "HOST LAN GAME", "JOIN LAN GAME", "OPTIONS", "QUIT"}
 	for i, label := range labels {
 
-		hovered := i == st.mainSel || rects[i].Contains(in.MouseX, in.MouseY)
-		scale := float32(3)
-		if hovered == true {
-			scale = 3.2
-		}
-		gameui.DrawButton(b, rects[i], label, hovered, scale)
+		gameui.DrawButton(b, rects[i], label, i == st.mainSel, 3)
 
 	}
 	if st.status != "" {
 
-		msg_w := ui.TextWidth(st.status, 2) + 36
-		if msg_w > w-80 {
-			msg_w = w - 80
-		}
-		b.Rect(cx-msg_w*0.5, h-112, msg_w, 44, ui.RGBA(0.02, 0.03, 0.05, 0.8))
-		b.TextCentered(cx, h-103, 2, st.status, ui.ColorGold)
+		msg := b.FitLine(st.status, 2, w-116, false)
+		msg_w := ui.TextWidth(msg, b.TypeScale(2)) + 36
+		b.Rect(cx-msg_w*.5, h-112, msg_w, 44, gameui.Ink)
+		b.TextCentered(cx, h-98, 2, msg, gameui.Gold)
 
 	}
-	b.TextCentered(cx, h-42, 1.6, "W/A/S/D MOVE   MOUSE AIM   F/LMB FIRE   R RELOAD   SPACE JUMP   ESC MENU", ui.ColorDim)
-	b.TextRight(w-30, h-42, 1.6, "GOKEEN", ui.RGB(0.24, 0.34, 0.42))
+	b.Rect(0, h-46, w, 46, ui.RGBA(.06, .025, .11, .84))
+	b.TextCentered(cx, h-29, 2, "UP / DOWN   SELECT      ENTER   CONFIRM", ui.ColorWhite)
 
 }
 
@@ -1314,10 +1296,10 @@ func (st *menuState) drawHostSetup(b *ui.Batch, w, h float32, in gameui.Input) {
 	cx, cy := w*0.5, h*0.5
 	pw, ph := float32(760), float32(650)
 	gameui.DrawPanel(b, cx-pw*0.5, cy-ph*0.5, pw, ph)
-	b.TextCentered(cx, cy-ph*0.5+24, 4, "HOST LAN GAME", ui.ColorWhite)
-	b.TextCentered(cx, cy-ph*0.5+70, 1.6, "PLAYERS ON YOUR LAN CAN FIND THIS GAME IN THE JOIN MENU", ui.ColorDim)
+	gameui.DrawHeading(b, cx, cy-ph*.5+19, 5, "HOST LAN GAME")
+	b.TextCentered(cx, cy-ph*0.5+70, 1.8, "LAN PLAYERS CAN FIND THIS GAME IN THE JOIN MENU", gameui.Hint)
 	fields := hostFieldRects(w, h)
-	labels := []string{"PLAYER NAME", "SERVER NAME", "PORT", "MAX HUMANS (INCLUDING YOU)", "YORP BOTS", "GARG BOTS", "SCORE LIMIT (0 = ENDLESS)", "LEVEL ID (E.G. ARENA)"}
+	labels := []string{"PLAYER NAME", "SERVER NAME", "PORT", "MAX PLAYERS (1-8)", "YORP BOTS", "GARG BOTS", "SCORE CAP (0: NONE)", "LEVEL ID (E.G. ARENA)"}
 	for i, r := range fields {
 		gameui.DrawTextField(b, r, labels[i], *st.hostFieldValue(i), i == st.hostActive, 2.2)
 	}
@@ -1325,9 +1307,9 @@ func (st *menuState) drawHostSetup(b *ui.Batch, w, h float32, in gameui.Input) {
 	gameui.DrawButton(b, start, "START HOSTING", start.Contains(in.MouseX, in.MouseY), 2.5)
 	gameui.DrawButton(b, back, "BACK", back.Contains(in.MouseX, in.MouseY), 2.5)
 	if st.status != "" {
-		b.TextCentered(cx, cy+ph*0.5-66, 2, st.status, ui.ColorRed)
+		b.TextCentered(cx, cy+ph*0.5-61, 2, b.FitLine(st.status, 2, pw-40, false), gameui.Warning)
 	}
-	b.TextCentered(cx, cy+ph*0.5-30, 1.5, "TAB NEXT FIELD   ENTER START   ESC BACK", ui.ColorDim)
+	b.TextCentered(cx, cy+ph*0.5-32, 1.8, "TAB NEXT FIELD   ENTER START   ESC BACK", gameui.Hint)
 
 }
 
@@ -1336,7 +1318,7 @@ func (st *menuState) drawJoin(b *ui.Batch, w, h float32, in gameui.Input) {
 	cx, cy := w*0.5, h*0.5
 	pw, ph := float32(760), float32(600)
 	gameui.DrawPanel(b, cx-pw*0.5, cy-ph*0.5, pw, ph)
-	b.TextCentered(cx, cy-ph*0.5+20, 4, "JOIN LAN GAME", ui.ColorWhite)
+	gameui.DrawHeading(b, cx, cy-ph*.5+24, 5, "JOIN LAN GAME")
 	name_r, addr_r := joinFieldRects(w, h)
 	gameui.DrawTextField(b, name_r, "PLAYER NAME", st.joinName, st.joinActive == 0, 2.2)
 	gameui.DrawTextField(b, addr_r, "HOST ADDRESS (IP:PORT)", st.joinAddr, st.joinActive == 1, 2.2)
@@ -1345,13 +1327,12 @@ func (st *menuState) drawJoin(b *ui.Batch, w, h float32, in gameui.Input) {
 	gameui.DrawButton(b, join_r, "JOIN", join_r.Contains(in.MouseX, in.MouseY), 2.3)
 	gameui.DrawButton(b, back_r, "BACK", back_r.Contains(in.MouseX, in.MouseY), 2.3)
 	list := joinListRect(w, h)
-	b.Rect(list.X, list.Y, list.W, list.H, ui.RGBA(0.015, 0.025, 0.04, 0.9))
-	b.Outline(list.X, list.Y, list.W, list.H, 2, ui.RGB(0.20, 0.30, 0.38))
-	b.Text(list.X+16, list.Y+12, 2.2, "LAN GAMES", ui.ColorDim)
+	gameui.DrawInset(b, list, false)
+	b.Text(list.X+16, list.Y+12, 2.2, "LAN GAMES", gameui.Gold)
 	if st.discovering == true {
-		b.TextRight(list.X+list.W-16, list.Y+12, 2.0, "SEARCHING...", ui.ColorGold)
+		b.TextRight(list.X+list.W-16, list.Y+12, 2.0, "SEARCHING...", gameui.Gold)
 	} else {
-		b.TextRight(list.X+list.W-16, list.Y+12, 2.0, fmt.Sprintf("%d FOUND", len(st.sessions)), ui.ColorDim)
+		b.TextRight(list.X+list.W-16, list.Y+12, 2.0, fmt.Sprintf("%d FOUND", len(st.sessions)), gameui.Hint)
 	}
 	rows := joinRowRects(w, h, len(st.sessions))
 	if len(st.sessions) == 0 {
@@ -1360,29 +1341,30 @@ func (st *menuState) drawJoin(b *ui.Batch, w, h float32, in gameui.Input) {
 		if st.discovering == true {
 			msg = "LISTENING FOR LAN BEACONS..."
 		}
-		b.TextCentered(cx, list.Y+list.H*0.5, 2.2, msg, ui.ColorDim)
+		b.TextCentered(cx, list.Y+list.H*0.5, 2.2, msg, gameui.Hint)
 
 	} else {
 		for i, row := range rows {
 
 			info := st.sessions[i]
 			hover := row.Contains(in.MouseX, in.MouseY)
-			fill := ui.RGBA(0.07, 0.10, 0.15, 0.92)
+			fill, text, detail := gameui.Button, ui.ColorWhite, gameui.Hint
 			if hover == true {
-				fill = ui.RGBA(0.14, 0.32, 0.36, 0.95)
+				fill, text, detail = gameui.Gold, gameui.Ink, gameui.Ink
 			}
 			b.Rect(row.X, row.Y, row.W, row.H, fill)
-			b.Outline(row.X, row.Y, row.W, row.H, 1, ui.RGB(0.25, 0.36, 0.44))
 			label := fmt.Sprintf("%s  -  HOST %s  -  %d/%d", info.ServerName, info.HostName, info.Humans, info.MaxPlayers)
-			b.Text(row.X+10, row.Y+8, 1.8, label, ui.ColorWhite)
-			b.TextRight(row.X+row.W-10, row.Y+8, 1.6, info.Addr, ui.ColorLine)
+			addr := b.FitLine(info.Addr, 1.6, row.W*.45, true)
+			room := row.W - 36 - ui.TextWidth(addr, b.TypeScale(1.6))
+			b.Text(row.X+10, row.Y+8, 1.8, b.FitLine(label, 1.8, room, false), text)
+			b.TextRight(row.X+row.W-10, row.Y+8, 1.6, addr, detail)
 
 		}
 	}
 	if st.status != "" {
-		b.TextCentered(cx, cy+ph*0.5-42, 1.9, st.status, ui.ColorGold)
+		b.TextCentered(cx, cy+ph*0.5-51, 1.9, b.FitLine(st.status, 1.9, pw-40, false), gameui.Gold)
 	}
-	b.TextCentered(cx, cy+ph*0.5-20, 1.4, "TAB NEXT FIELD   CLICK A GAME TO FILL ADDRESS   ENTER JOIN   ESC BACK", ui.ColorDim)
+	b.TextCentered(cx, cy+ph*0.5-28, 1.8, "TAB NEXT FIELD   CLICK TO SELECT   ENTER JOIN   ESC BACK", gameui.Hint)
 
 }
 
@@ -1398,27 +1380,26 @@ func (st *menuState) drawLobby(b *ui.Batch, w, h float32, in gameui.Input) {
 	} else if st.client != nil {
 		lobby = st.client.Lobby()
 	}
-	b.TextCentered(cx, cy-ph*0.5+22, 4, "LOBBY", ui.ColorWhite)
-	b.TextCentered(cx, cy-ph*0.5+68, 2.2, lobby.ServerName, ui.ColorLine)
+	gameui.DrawHeading(b, cx, cy-ph*.5+17, 5, "LOBBY")
+	b.TextCentered(cx, cy-ph*0.5+68, 2.2, b.FitLine(lobby.ServerName, 2.2, pw-40, false), ui.ColorWhite)
 	addr_text := "HOST: " + strings.TrimSpace(st.joinAddr)
 	if is_host == true {
 		addr_text = "LAN ADDRESS: " + shareAddress(lobby.Port)
 	} else if st.client != nil {
 		addr_text = "CONNECTED TO: " + st.client.HostAddr()
 	}
-	b.TextCentered(cx, cy-ph*0.5+100, 1.6, addr_text, ui.ColorDim)
+	b.TextCentered(cx, cy-ph*0.5+100, 1.8, b.FitLine(addr_text, 1.8, pw-40, false), gameui.Hint)
 
 	// Roster panel.
 	rx, ry, rw, rh := cx-330, cy-108, float32(380), float32(250)
-	b.Rect(rx, ry, rw, rh, ui.RGBA(0.02, 0.035, 0.055, 0.9))
-	b.Outline(rx, ry, rw, rh, 2, ui.RGB(0.20, 0.30, 0.38))
-	b.Text(rx+16, ry+12, 2.2, fmt.Sprintf("PLAYERS  %d/%d", lobby.HumanCount(), lobby.MaxPlayers), ui.ColorDim)
+	gameui.DrawInset(b, gameui.Rect{X: rx, Y: ry, W: rw, H: rh}, false)
+	b.Text(rx+16, ry+12, 2.2, fmt.Sprintf("PLAYERS  %d/%d", lobby.HumanCount(), lobby.MaxPlayers), gameui.Gold)
 	for i, p := range lobby.Players {
 
-		if i >= 6 {
+		if i >= netplay.MaxPlayersLimit {
 			break
 		}
-		y := ry + 52 + float32(i)*34
+		y := ry + 44 + float32(i)*25
 		tag := ""
 		if p.IsHost == true {
 			tag = "  [HOST]"
@@ -1433,17 +1414,16 @@ func (st *menuState) drawLobby(b *ui.Batch, w, h float32, in gameui.Input) {
 		line := fmt.Sprintf("%d   %s  [%s]%s", p.Slot+1, p.Name, team_tag, tag)
 		color := ui.ColorWhite
 		if p.Connected == false {
-			color = ui.ColorDim
+			color = gameui.Hint
 		}
-		b.Text(rx+22, y, 2.2, line, color)
+		b.Text(rx+16, y, 1.8, b.FitLine(line, 1.8, rw-32, false), color)
 
 	}
 
 	// Match settings panel.
 	sx, sy, sw, sh := cx+66, cy-108, float32(264), float32(250)
-	b.Rect(sx, sy, sw, sh, ui.RGBA(0.02, 0.035, 0.055, 0.9))
-	b.Outline(sx, sy, sw, sh, 2, ui.RGB(0.20, 0.30, 0.38))
-	b.Text(sx+16, sy+12, 2.2, "MATCH", ui.ColorDim)
+	gameui.DrawInset(b, gameui.Rect{X: sx, Y: sy, W: sw, H: sh}, false)
+	b.Text(sx+16, sy+12, 2.2, "MATCH", gameui.Gold)
 	limit := "ENDLESS"
 	if lobby.Settings.ScoreLimit > 0 {
 		limit = strconv.Itoa(lobby.Settings.ScoreLimit)
@@ -1458,14 +1438,14 @@ func (st *menuState) drawLobby(b *ui.Batch, w, h float32, in gameui.Input) {
 	}
 	lines := []string{
 		"MAP   " + strings.ToUpper(lobby.Level),
-		"TEAMS   " + team_mode + "  AUTO " + auto_text,
+		team_mode + "  AUTO " + auto_text,
 		"BOTS    ALIENS",
 		fmt.Sprintf("YORPS   %d", lobby.Settings.YorpCount),
 		fmt.Sprintf("GARGS   %d", lobby.Settings.GargCount),
 		"SCORE   " + limit,
 	}
 	for i, line := range lines {
-		b.Text(sx+20, sy+52+float32(i)*30, 2.0, line, ui.ColorWhite)
+		b.Text(sx+16, sy+52+float32(i)*30, 2.0, b.FitLine(line, 2, sw-32, false), ui.ColorWhite)
 	}
 
 	start_r, leave_r := lobbyButtonRects(w, h, is_host)
@@ -1478,16 +1458,16 @@ func (st *menuState) drawLobby(b *ui.Batch, w, h float32, in gameui.Input) {
 
 		_ = start_r
 		gameui.DrawButton(b, leave_r, "LEAVE LOBBY", true, 2.5)
-		b.TextCentered(cx, cy+168, 2.0, "WAITING FOR THE HOST TO START THE GAME...", ui.ColorGold)
+		b.TextCentered(cx, cy+168, 2.0, "WAITING FOR THE HOST TO START THE GAME...", gameui.Gold)
 
 	}
 	if is_host == true {
-		b.TextCentered(cx, cy+162, 1.5, "T TEAM MODE (COOP/PVP)   B AUTO-BALANCE   HOST TEAM CONTROLS", ui.ColorDim)
+		b.TextCentered(cx, cy+162, 1.8, "T TEAM MODE (COOP/PVP)   B AUTO-BALANCE", gameui.Hint)
 	}
 	if st.status != "" {
-		b.TextCentered(cx, cy+ph*0.5-30, 1.8, st.status, ui.ColorRed)
+		b.TextCentered(cx, cy+ph*0.5-30, 1.8, b.FitLine(st.status, 1.8, pw-40, false), gameui.Warning)
 	} else {
-		b.TextCentered(cx, cy+ph*0.5-28, 1.5, "ESC LEAVES THE LOBBY", ui.ColorDim)
+		b.TextCentered(cx, cy+ph*0.5-30, 1.8, "ESC LEAVES THE LOBBY", gameui.Hint)
 	}
 
 }

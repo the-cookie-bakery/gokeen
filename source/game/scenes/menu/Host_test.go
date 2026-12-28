@@ -15,6 +15,24 @@ type menuSmokeHost struct {
 	input gameui.Input
 }
 
+func TestMenuScaledClick(t *testing.T) {
+
+	for _, size := range [][2]int{{640, 480}, {1280, 720}, {2560, 1080}} {
+
+		host := &menuSmokeHost{input: gameui.Input{
+			Width: size[0], Height: size[1], Clicked: true,
+			ClickX: float32(size[0]) / 2, ClickY: float32(size[1]) * .68,
+		}}
+		session := &menuSession{host: host, state: newMenuState()}
+		driver := menuDriver{session: session}
+		if quit, err := driver.Poll(); err != nil || quit || session.state.screen != screenOptions {
+			t.Fatalf("options hit test at %v: screen %v, quit %v, err %v", size, session.state.screen, quit, err)
+		}
+
+	}
+
+}
+
 func (h *menuSmokeHost) Library() *levels.Library           { return nil }
 func (h *menuSmokeHost) Store() *assets.Store               { return nil }
 func (h *menuSmokeHost) Window() *sdl2.Window               { return nil }

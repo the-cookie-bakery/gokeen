@@ -1,11 +1,15 @@
 package ui
 
+import "math"
+import "strings"
 import "unicode"
 
 // Batch accumulates UI triangles for one frame.
 type Batch struct {
 	Width, Height float32
-	Vertices      []Vertex
+	// PixelScale converts logical menu coordinates to framebuffer pixels.
+	PixelScale float32
+	Vertices   []Vertex
 	// Font selects the atlas face used by Text and its centered/right helpers.
 	Font FontFace
 }
@@ -18,6 +22,7 @@ func (b *Batch) SetFont(face FontFace) {
 func (b *Batch) Reset(width, height float32) {
 
 	b.Width, b.Height = width, height
+	b.PixelScale = 0
 	b.Vertices = b.Vertices[:0]
 
 }
@@ -112,8 +117,61 @@ func (b *Batch) TextFace(x, y, scale float32, text string, c Color, face FontFac
 	return b.textFace(x, y, scale, text, c, face)
 }
 
+// TypeScale aligns bitmap strokes with whole physical pixels on scaled canvases.
+func (b *Batch) TypeScale(scale float32) float32 {
+
+	if b.PixelScale > 0 {
+		return max(1, float32(math.Floor(float64(scale*b.PixelScale+.26)))) / b.PixelScale
+	} else {
+		return scale
+	}
+
+}
+
+// FitLine bounds a single row. Editable fields keep the caret in view.
+func (b *Batch) FitLine(text string, scale, width float32, should_keep_tail bool) string {
+
+	text = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) == true {
+			return ' '
+		} else {
+			return r
+		}
+	}, text)
+	scale = b.TypeScale(scale)
+	if scale <= 0 || width <= 0 {
+		return ""
+	} else if TextWidthFace(text, scale, b.Font) <= width {
+		return text
+	} else {
+
+		advance := float32(6)
+		if b.Font == FontGalactic {
+			advance = 15
+		}
+		count := max(0, int((width/scale+1)/advance))
+		runes := []rune(text)
+		if should_keep_tail == true {
+			return string(runes[len(runes)-count:])
+		} else if count < 4 {
+			return string(runes[:count])
+		} else {
+			return string(runes[:count-3]) + "..."
+		}
+
+	}
+
+}
+
 func (b *Batch) textFace(x, y, scale float32, text string, c Color, face FontFace) float32 {
 
+	scale = b.TypeScale(scale)
+	pixel := b.PixelScale
+	if pixel <= 0 {
+		pixel = 1
+	}
+	x = float32(math.Round(float64(x*pixel))) / pixel
+	y = float32(math.Round(float64(y*pixel))) / pixel
 	cursor := x
 	col := [4]float32{c.R, c.G, c.B, c.A}
 	start_x := x
@@ -122,16 +180,12 @@ func (b *Batch) textFace(x, y, scale float32, text string, c Color, face FontFac
 	advance := float32(6)
 	line_height := float32(9)
 	atlas_x := float32(0)
-	inset_w := float32(GlyphCell - 1)
-	inset_h := float32(GlyphCell - 1)
 	if galactic == true {
 
 		cell_size = GalacticGlyphCell
 		advance = 15
 		line_height = 18
 		atlas_x = GalacticAtlasX
-		inset_w = GalacticGlyphCell - 1
-		inset_h = GalacticGlyphCell - 1
 
 	}
 	for _, raw := range text {
@@ -164,10 +218,12 @@ func (b *Batch) textFace(x, y, scale float32, text string, c Color, face FontFac
 			}
 		}
 		cell := int(r - 32)
-		u0 := (atlas_x + float32(cell%GlyphCols)*cell_size + 0.5) / AtlasWidth
-		v0 := (float32(cell/GlyphCols)*cell_size + 0.5) / AtlasHeight
-		u1 := u0 + inset_w/AtlasWidth
-		v1 := v0 + inset_h/AtlasHeight
+		// Rasterization samples at pixel centres. Map edges to texel edges
+		// so the first stem is as wide as the remaining stems.
+		u0 := (atlas_x + float32(cell%GlyphCols)*cell_size) / AtlasWidth
+		v0 := float32(cell/GlyphCols) * cell_size / AtlasHeight
+		u1 := u0 + cell_size/AtlasWidth
+		v1 := v0 + cell_size/AtlasHeight
 		x0, y0 := cursor, y
 		x1, y1 := cursor+cell_size*scale, y+cell_size*scale
 		if r != ' ' {
@@ -189,14 +245,14 @@ func (b *Batch) textFace(x, y, scale float32, text string, c Color, face FontFac
 
 func (b *Batch) TextCentered(cx, y, scale float32, text string, c Color) {
 
-	w := TextWidthFace(text, scale, b.Font)
+	w := TextWidthFace(text, b.TypeScale(scale), b.Font)
 	b.Text(cx-w*0.5, y, scale, text, c)
 
 }
 
 func (b *Batch) TextRight(x_right, y, scale float32, text string, c Color) {
 
-	w := TextWidthFace(text, scale, b.Font)
+	w := TextWidthFace(text, b.TypeScale(scale), b.Font)
 	b.Text(x_right-w, y, scale, text, c)
 
 }

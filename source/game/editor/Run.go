@@ -12,7 +12,7 @@ func Run(host Host, id levels.LevelID) (string, bool, error) {
 
 	level, _, err := host.Library().Load(id)
 	if err == nil {
-		if err := presentation.UploadLevelScene(host.Renderer(), host.Store(), level); err == nil {
+		if ships, err := presentation.UploadLevelScene(host.Renderer(), host.Store(), level); err == nil {
 
 			yaw, pitch := float32(0), float32(-0.15)
 			if level.Rules != nil {
@@ -42,6 +42,7 @@ func Run(host Host, id levels.LevelID) (string, bool, error) {
 				status:   fmt.Sprintf("EDITING %s", level.ID),
 			}
 			session := &editorSession{
+				ships:   ships,
 				host:    host,
 				ed:      ed,
 				palette: editorPaletteForMode(host.Store().Pack(), level.Style, level.EffectiveMode()),

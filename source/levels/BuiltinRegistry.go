@@ -30,6 +30,7 @@ func BuiltinRegistry() *Registry {
 	must(EntityDefinition{Type: "pickup", DisplayName: "Pickup", Category: "item", Decode: decodeAs[PickupProps]})
 	must(EntityDefinition{Type: "yorp", DisplayName: "Yorp", Category: "enemy", Decode: decodeAs[YorpProps]})
 	must(EntityDefinition{Type: "showcase", DisplayName: "Showcase", Category: "debug", Decode: decodeAs[ShowcaseProps]})
+	must(EntityDefinition{Type: "spaceship", DisplayName: "Spaceship", Category: "prop", Decode: decodeAs[SpaceshipProps]})
 	must(EntityDefinition{Type: "showcase_sign", DisplayName: "Showcase Sign", Category: "debug", Decode: decodeAs[ShowcaseSignProps]})
 	return r
 

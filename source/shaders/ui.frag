@@ -8,6 +8,8 @@ layout(location = 1) in vec4 vColor;
 layout(location = 0) out vec4 outColor;
 
 void main() {
-    vec4 texel = texture(uiTexture, vUV);
+    // The shared texture uploader uses linear filtering. Bitmap strokes must
+    // sample exactly one texel, including at the edges of adjacent cells.
+    vec4 texel = texelFetch(uiTexture, ivec2(vUV * textureSize(uiTexture, 0)), 0);
     outColor = texel * vColor;
 }

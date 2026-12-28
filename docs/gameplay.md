@@ -46,6 +46,14 @@ and collision meshes. Light tiles feed `TileLightSources` into the renderer.
 
 All entities are decoded through `levels.BuiltinRegistry()`.
 
+### Landing craft
+
+`spaceship` is a decorative entity. Its origin is at ground level, with
+the nose facing engine +Z. In the editor, toggle **Wrecked** in its
+properties (`"wrecked": true`) to select the damaged pose. Play and the
+title scene attach fire, smoke and light to the animated engine. The
+default `idle` state has no fire.
+
 ### Spawns and goals
 
 - `keen_spawn`: player/co-op spawn. Optional `slot` 1–4 selects an explicit

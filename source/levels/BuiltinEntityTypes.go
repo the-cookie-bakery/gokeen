@@ -10,7 +10,7 @@ func BuiltinEntityTypes() []EntityDefinition {
 		"keen_spawn", "yorp_spawn", "garg_spawn", "robot_spawn",
 		"vorticon_guard_spawn", "vorticon_grunt_spawn", "vorticon_ninja_spawn", "vorticon_woman_spawn", "vorticon_elder_spawn", "checkpoint",
 		"level_exit", "sublevel_door", "transport_door", "key_door",
-		"switch", "elevator",
+		"switch", "elevator", "spaceship",
 	}
 	by_type := make(map[string]EntityDefinition, len(out))
 	for _, def := range out {
